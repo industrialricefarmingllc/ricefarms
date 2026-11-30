@@ -1,4 +1,6 @@
 import QtQuick
+import Quickshell
+import Quickshell.Io
 import "../lucidwidgets"
 import qs
 import qs.lucidui
@@ -20,10 +22,35 @@ Item {
         for (let i = 0; i < page.wx.hours.length && out.length < 8; i += 3) out.push(page.wx.hours[i])
         return out;
     }
+    // tomorrow onward: the week ahead
+    readonly property var week: page.wx && page.wx.days ? page.wx.days.slice(1, 8) : []
 
     signal addRequested()
 
-    implicitHeight: Theme.dp(404)
+    property var allProgress: []
+    readonly property string todayKey: page.dateKey(page.now)
+    readonly property var todayProgress: page.allProgress.filter((entry) => {
+        return entry && entry.date === page.todayKey;
+    })
+
+    function dateKey(d) {
+        return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+
+    function addProgress() {
+        const text = todayProgressField.text.trim();
+        if (text === "")
+            return ;
+
+        Quickshell.execDetached([
+            Quickshell.env("HOME") + "/.local/bin/tsm-time",
+            "progress", "add", "--date", page.todayKey, "--", text
+        ]);
+        todayProgressField.text = "";
+        progressReload.restart();
+    }
+
+    implicitHeight: hero.height + Theme.dp(12) + progressCard.height + Theme.dp(12) + next.height
 
     // The cookie dial used to run a 500 ms RotationAnimation every second at
     // the monitor's full refresh rate (82 extra frames/s at 165 Hz). A 30 Hz
@@ -78,9 +105,40 @@ Item {
     Timer {
         interval: 1000
         repeat: true
-        running: page.visible
+        running: page.visible && !Theme.revealActive
         triggeredOnStart: true
         onTriggered: page.now = Loc.now()
+    }
+
+    FileView {
+        id: progressFile
+
+        path: Quickshell.env("HOME") + "/.local/share/tsm-time/progress.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                const data = JSON.parse(progressFile.text() || "{}");
+                page.allProgress = Array.isArray(data.entries) ? data.entries : [];
+            } catch (e) {
+                page.allProgress = [];
+            }
+        }
+    }
+
+    Timer {
+        id: progressReload
+
+        interval: 700
+        onTriggered: progressFile.reload()
+    }
+
+    Timer {
+        interval: 3000
+        repeat: true
+        running: true
+        onTriggered: progressFile.reload()
     }
 
     Rectangle {
@@ -215,6 +273,14 @@ Item {
         height: hero.height
         radius: Theme.shapeXl
         color: Theme.withBlur(Theme.surfaceHigh)
+
+        PatternOverlay {
+            anchors.fill: parent
+            radius: parent.radius
+            smoothing: 0
+            intensity: 0.75
+            surfaceFill: parent.color
+        }
 
         Column {
             visible: page.wx === null
@@ -414,37 +480,40 @@ Item {
                 width: parent.width
 
                 Repeater {
-                    model: page.wx && page.wx.days ? page.wx.days.slice(1, 6) : []
+                    model: page.week
 
-                    Row {
+                    Column {
                         required property var modelData
 
-                        width: daily.width / 5
+                        width: daily.width / Math.max(1, page.week.length)
                         spacing: Theme.dp(4)
 
-                        Column {
-                            spacing: 0
-
-                            LText {
-                                role: "labelMedium"
-                                text: new Date(modelData.date + Tr.t("T12:00")).toLocaleDateString(Qt.locale(), "ddd")
-                            }
-
-                            LText {
-                                role: "labelSmall"
-                                color: Theme.subtext
-                                text: Units.deg(modelData.maxC, modelData.maxF) + " " + Units.deg(modelData.minC, modelData.minF)
-                            }
-
-                        }
-
                         WeatherIcon {
-                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.horizontalCenter: parent.horizontalCenter
                             size: Theme.dp(24)
                             animate: false
                             kind: WeatherSource.kindFor(modelData.code, false)
                             tint: Theme.primary
                             cloudColor: Theme.subtext
+                        }
+
+                        Column {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            spacing: 0
+
+                            LText {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                role: "labelMedium"
+                                text: new Date(modelData.date + Tr.t("T12:00")).toLocaleDateString(Qt.locale(), "ddd")
+                            }
+
+                            LText {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                role: "labelSmall"
+                                color: Theme.subtext
+                                text: Units.deg(modelData.maxC, modelData.maxF) + " " + Units.deg(modelData.minC, modelData.minF)
+                            }
+
                         }
 
                     }
@@ -458,14 +527,164 @@ Item {
     }
 
     Rectangle {
-        id: next
+        id: progressCard
 
         anchors.top: hero.bottom
+        anchors.topMargin: Theme.dp(12)
+        width: parent.width
+        height: progressBody.implicitHeight + Theme.dp(28)
+        radius: Theme.shapeXl
+        color: Theme.withBlur(Theme.surfaceHigh)
+        clip: true
+
+        PatternOverlay {
+            anchors.fill: parent
+            radius: parent.radius
+            smoothing: 0
+            intensity: 0.75
+            surfaceFill: parent.color
+        }
+
+        Item {
+            anchors.fill: parent
+            anchors.margins: Theme.dp(14)
+
+            Column {
+                id: progressBody
+
+                width: parent.width
+                spacing: Theme.dp(6)
+
+                Row {
+                    width: parent.width
+                    spacing: Theme.dp(10)
+
+                    Item {
+                        width: Theme.dp(30)
+                        height: Theme.dp(30)
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        MaterialShape {
+                            anchors.fill: parent
+                            shape: "cookie9"
+                            color: Theme.secondaryContainer
+                        }
+
+                        Icon {
+                            anchors.centerIn: parent
+                            name: "check_circle"
+                            size: Theme.dp(18)
+                            fill: 1
+                            color: Theme.fgSecondaryContainer
+                        }
+
+                    }
+
+                    Column {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - Theme.dp(40)
+                        spacing: 0
+
+                        LText {
+                            role: "titleSmall"
+                            text: Tr.t("Progress") + (page.todayProgress.length > 0 ? "  ·  " + page.todayProgress.length : "")
+                        }
+
+                    }
+
+                }
+
+                Column {
+                    id: progressList
+
+                    x: Theme.dp(10)
+                    width: parent.width - Theme.dp(10)
+                    spacing: Theme.dp(4)
+                    bottomPadding: page.todayProgress.length > 0 ? Theme.dp(3) : 0
+
+                    Repeater {
+                        model: page.todayProgress
+
+                        Row {
+                            required property var modelData
+
+                            width: progressList.width
+                            spacing: Theme.dp(7)
+
+                            Icon {
+                                anchors.top: parent.top
+                                anchors.topMargin: Theme.dp(1)
+                                name: "check_circle"
+                                size: Theme.dp(14)
+                                fill: 1
+                                color: Theme.primary
+                            }
+
+                            LText {
+                                width: parent.width - Theme.dp(21)
+                                role: "bodySmall"
+                                color: Theme.text
+                                wrapMode: Text.WordWrap
+                                text: modelData.text
+                            }
+
+                        }
+
+                    }
+
+                }
+
+                Row {
+                    width: parent.width
+                    spacing: Theme.dp(8)
+
+                    TextField {
+                        id: todayProgressField
+
+                        width: parent.width - progressAddBtn.width - Theme.dp(8)
+                        variant: "search"
+                        icon: ""
+                        placeholder: Tr.t("Add another change")
+                        containerColor: Theme.withBlur(Theme.surfaceHighest)
+                        onAccepted: page.addProgress()
+                    }
+
+                    Button {
+                        id: progressAddBtn
+
+                        variant: "tonal"
+                        icon: "add"
+                        text: Tr.t("Add")
+                        anchors.verticalCenter: parent.verticalCenter
+                        disabled: todayProgressField.text.trim() === ""
+                        onClicked: page.addProgress()
+                    }
+
+                }
+
+            }
+
+        }
+
+    }
+
+    Rectangle {
+        id: next
+
+        anchors.top: progressCard.bottom
         anchors.topMargin: Theme.dp(12)
         width: parent.width
         height: Theme.dp(62)
         radius: Theme.shapeXl
         color: Theme.withBlur(Theme.surfaceHigh)
+
+        PatternOverlay {
+            anchors.fill: parent
+            radius: parent.radius
+            smoothing: 0
+            intensity: 0.75
+            surfaceFill: parent.color
+        }
 
         Row {
             anchors.left: parent.left

@@ -23,6 +23,14 @@ PanelWindow {
     property string previewSource: ""
     property real previewWidth: 0
     property real previewHeight: 0
+    // An avatar opened from a profile has a finite source; do not blow it up
+    // past that size just because the lightbox is larger.
+    property real maxSize: 0
+    // A profile avatar opened from the card gets the same depth treatment as
+    // the inline face.
+    property bool spatialAvatar: false
+    property var avatarAuthor: null
+    property string avatarSource: ""
     // The visible feed/thread viewport in the same coordinates as `from`.
     // Once the return animation reaches 20% of the opened size, the shrinking
     // media is clipped to this rectangle so it cannot spill over the widget.
@@ -92,6 +100,10 @@ PanelWindow {
         var top = Math.max(Theme.dp(64), Math.floor(sh * 0.10));
         var maxW = Math.max(1, sw - side * 2);
         var maxH = Math.max(1, sh - top * 2);
+        if (viewer.maxSize > 0) {
+            maxW = Math.min(maxW, viewer.maxSize);
+            maxH = Math.min(maxH, viewer.maxSize);
+        }
         var w = maxW;
         var h = w / viewer.aspect;
         if (h > maxH) {
@@ -325,10 +337,12 @@ PanelWindow {
                 // The exact texture the card decoded. Same URL and same sourceSize,
                 // so this is a pixmap-cache hit, not another download.
                 anchors.fill: parent
-                // Stay behind the full-resolution image until its fade-in
-                // finishes; hiding on status Ready exposed a one-frame gap.
+                // Stay behind the full-resolution image until it has decoded;
+                // hiding on status Ready exposed a one-frame gap.
                 visible: !viewer.isVideo && source !== ""
-                    && (viewer.gifLike ? fullGif.opacity < 0.999 : fullImage.opacity < 0.999)
+                    && (viewer.gifLike ? fullGif.status !== Image.Ready
+                        : fullImage.status !== Image.Ready)
+                opacity: viewer.spatialAvatar ? 1 - fullFace.reveal : 1
                 source: viewer.isVideo ? "" : viewer.previewSource
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
@@ -349,7 +363,8 @@ PanelWindow {
                 asynchronous: true
                 smooth: true
                 mipmap: true
-                opacity: status === Image.Ready ? 1 : 0
+                opacity: status === Image.Ready
+                    ? (viewer.spatialAvatar ? 1 - fullFace.reveal : 1) : 0
                 sourceSize.width: Math.max(1, Math.round(viewer.targetRect.width * 2))
                 sourceSize.height: Math.max(1, Math.round(viewer.targetRect.height * 2))
 
@@ -375,7 +390,8 @@ PanelWindow {
                 playing: visible
                 loops: AnimatedImage.Infinite
                 cache: true
-                opacity: status === Image.Ready ? 1 : 0
+                opacity: status === Image.Ready
+                    ? (viewer.spatialAvatar ? 1 - fullFace.reveal : 1) : 0
                 sourceSize.width: Math.max(1, Math.round(viewer.targetRect.width * 2))
                 sourceSize.height: Math.max(1, Math.round(viewer.targetRect.height * 2))
 
@@ -394,6 +410,21 @@ PanelWindow {
                 anchors.fill: parent
                 visible: viewer.isVideo
                 fillMode: VideoOutput.PreserveAspectFit
+            }
+
+            SpatialFace {
+                id: fullFace
+
+                anchors.fill: parent
+                source: viewer.imageSource
+                author: viewer.avatarAuthor
+                sourceId: viewer.avatarSource
+                size: Math.min(parent.width, parent.height)
+                radius: size / 2
+                smoothing: 0.5
+                active: viewer.spatialAvatar && Prefs.spatialWallpapers
+                    && Prefs.motionScale > 0 && viewer.shown
+                z: 2
             }
 
             LoadingIndicator {

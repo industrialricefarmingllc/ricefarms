@@ -120,10 +120,10 @@ Item {
     NumberAnimation {
         target: rig
         property: "eulerRotation.y"
-        running: view.spinning && view.ready
+        running: view.spinning && view.ready && Theme.animationsEnabled
         from: 0
         to: 360
-        duration: 22000
+        duration: Theme.ms(22000)
         loops: Animation.Infinite
     }
 

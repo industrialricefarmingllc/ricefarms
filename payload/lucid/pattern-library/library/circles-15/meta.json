@@ -1,0 +1,25 @@
+{
+  "id": "circles-15",
+  "title": "Circles - 15",
+  "tags": [
+    "circles"
+  ],
+  "mode": "stroke",
+  "colors": 2,
+  "tile": {
+    "width": 37.0,
+    "height": 29.25
+  },
+  "geometry": {
+    "ink": 0.256,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 156,
+    "opacity": 0.26
+  },
+  "source": "https://pattern.monster/circles-15",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

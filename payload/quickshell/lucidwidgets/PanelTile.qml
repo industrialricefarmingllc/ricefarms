@@ -72,6 +72,14 @@ Item {
 
         }
 
+        PatternOverlay {
+            anchors.fill: parent
+            radius: shell.radius
+            smoothing: Prefs.squircleF
+            intensity: 0.7
+            surfaceFill: Theme.withBlur(Theme.surfaceHigh)
+        }
+
         Item {
             id: stage
 

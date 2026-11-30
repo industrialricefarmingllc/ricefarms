@@ -1,0 +1,26 @@
+{
+  "id": "chinese-7",
+  "title": "Chinese Pattern - 7",
+  "tags": [
+    "chinese pattern",
+    "country"
+  ],
+  "mode": "stroke-join",
+  "colors": 4,
+  "tile": {
+    "width": 48.0,
+    "height": 48.0
+  },
+  "geometry": {
+    "ink": 0.181,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 256,
+    "opacity": 0.28
+  },
+  "source": "https://pattern.monster/chinese-7",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

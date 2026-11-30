@@ -286,36 +286,36 @@ Scope {
 
                             NumberAnimation {
                                 to: -16
-                                duration: 90
+                                duration: Theme.ms(90)
                                 easing.type: Easing.OutQuad
                             }
 
                             NumberAnimation {
                                 to: 14
-                                duration: 150
+                                duration: Theme.ms(150)
                                 easing.type: Easing.InOutQuad
                             }
 
                             NumberAnimation {
                                 to: -10
-                                duration: 130
+                                duration: Theme.ms(130)
                                 easing.type: Easing.InOutQuad
                             }
 
                             NumberAnimation {
                                 to: 6
-                                duration: 110
+                                duration: Theme.ms(110)
                                 easing.type: Easing.InOutQuad
                             }
 
                             NumberAnimation {
                                 to: 0
-                                duration: 90
+                                duration: Theme.ms(90)
                                 easing.type: Easing.OutQuad
                             }
 
                             PauseAnimation {
-                                duration: 2400
+                                duration: Theme.ms(2400)
                             }
 
                         }
@@ -447,7 +447,7 @@ Scope {
                                     property: "grow"
                                     from: 0
                                     to: ringWindow.reach - 4
-                                    duration: 620
+                                    duration: Theme.ms(620)
                                     easing.type: Easing.OutCubic
                                 }
 
@@ -456,7 +456,7 @@ Scope {
                                     property: "opacity"
                                     from: 0.95
                                     to: 0
-                                    duration: 620
+                                    duration: Theme.ms(620)
                                     easing.type: Easing.InQuad
                                 }
 

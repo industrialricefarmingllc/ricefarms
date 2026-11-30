@@ -1,0 +1,27 @@
+{
+  "id": "batik-2",
+  "title": "Batik Pattern - 2",
+  "tags": [
+    "batik pattern",
+    "floral",
+    "flower"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 80.0,
+    "height": 80.0
+  },
+  "geometry": {
+    "ink": 0.59,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 427,
+    "opacity": 0.18
+  },
+  "source": "https://pattern.monster/batik-2",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

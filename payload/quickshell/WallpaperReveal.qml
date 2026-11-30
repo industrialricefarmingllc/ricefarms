@@ -109,11 +109,64 @@ PanelWindow {
     // Drawing transition progress, 0..1, in skwd's own curve.
     property real drawT: 0
     property bool drawing: false
+    // Stage fractions of the drawing shader: paper fade, sketch build, pour.
+    readonly property real paperEnd: 0.08
+    readonly property real buildEnd: 0.64
+    // Eight seconds of drawing (25% faster than the original ten). The order
+    // map is re-timed in the sketch shader so the dense subject band does not
+    // burst in the first second and the background/hatching keeps arriving
+    // through the second half.
+    readonly property int drawMs: 8000
+    // The apply can report ready mid-sketch. Freeze the sketch at its current
+    // phase and pour over it; the shader draws the partial sketch under the
+    // pour. Fast-forwarding the remaining strokes into a few hundred ms was
+    // the choppy part of the transition.
+    readonly property int pourMs: 800
+    property real buildPhase: 0
+    property bool pouring: false
+    property bool pourDone: false
+    property double pourStartAt: 0
+    // The stroke-order bake is done while the paper iris is still growing, so
+    // the first drawn frame does not wait on a full-screen shader pass. The
+    // covered marker is held for a moment after the drawing starts: the apply
+    // script then begins its palette/depth work only once the opening strokes
+    // are already on screen.
+    property bool sketchWarm: false
+    readonly property int coveredHoldMs: 350
     // The picture on screen when the apply started (the previous target), so
     // the drawing opens on it instead of cutting to the new wallpaper.
     property string lastWallpaper: ""
     property string fromRevealSource: ""
     property bool useFrom: false
+    property bool sketchReady: false
+    // skwd's prepared drawing artifact for the current picture.
+    property string artDir: ""
+    property real artW: 0
+    property real artH: 0
+    property bool useArtifact: false
+    readonly property string drawingsCurrent: Quickshell.env("HOME") + "/.cache/liquid-shell/drawings/current.json"
+    readonly property string drawingPrep: Quickshell.env("HOME") + "/.config/quickshell/luciddocks/drawing-prep.sh"
+    // One reveal instance writes the shared markers and starts the preparation;
+    // the others only read the published files. Compare by name: the Screen
+    // objects are not guaranteed to be the same QML object across the model.
+    readonly property bool firstOutput: {
+        if (!root.screen || Quickshell.screens.length === 0)
+            return true;
+        return root.screen.name === Quickshell.screens[0].name;
+    }
+    // Fill-crop rect that maps the full artwork to this surface.
+    readonly property vector4d inkRect: {
+        if (!root.useArtifact || root.artW <= 0 || root.artH <= 0)
+            return Qt.vector4d(0, 0, 1, 1);
+        var sa = root.artW / root.artH;
+        var da = root.sw / Math.max(1, root.sh);
+        if (sa > da) {
+            var w = da / sa;
+            return Qt.vector4d((1 - w) / 2, 0, w, 1);
+        }
+        var h = sa / da;
+        return Qt.vector4d(0, (1 - h) / 2, 1, h);
+    }
     // Only the output the user is looking at runs the animated shader. The
     // others hold a still cover; that is what keeps three 4K layers from
     // stalling the machine while the apply is working.
@@ -123,6 +176,21 @@ PanelWindow {
     property bool closeRequested: false
     property real closeFade: 0
     property bool leaving: false
+    // Dark wallpapers invert the e-ink page: dark paper, cream ink.
+    property bool dark: false
+    // Space the spatial mesh occupies: its imageZoom default is 1.16. The
+    // reveal's flat drawing must use the same centre zoom to avoid a snap when
+    // the pour lands on the spatial wallpaper. Side outputs have no mesh.
+    property real requestedZoom: 1.0
+    readonly property bool mainOutput: !Monitors.mainScreen || !root.screen
+        || root.screen.name === Monitors.mainScreen.name
+    readonly property real drawingZoom: root.mainOutput ? root.requestedZoom : 1.0
+    readonly property vector4d paperColor: root.dark
+        ? Qt.vector4d(0.10, 0.10, 0.12, 1.0)
+        : Qt.vector4d(0.743922, 0.723922, 0.663922, 1.0)
+    readonly property vector4d inkColor: root.dark
+        ? Qt.vector4d(0.743922, 0.723922, 0.663922, 1.0)
+        : Qt.vector4d(0.10, 0.10, 0.12, 1.0)
 
     // One animator instead of three: the same single progress drives centre and
     // radius, so a frame writes one property and one uniform set.
@@ -180,26 +248,25 @@ PanelWindow {
         return root.radius >= d + 2;
     }
 
-    function beginReveal(id, path) {
+    function beginReveal(id, path, mode, zoom) {
         // A duplicate IPC delivery for the same selection must not reset the
         // animation halfway through.
         if (root.active && root.lastId === id)
             return;
+        // The apply script passes the wallpaper's measured/requested mode.
+        // If it has not measured one yet, use the current session mode.
+        root.dark = (mode === "dark")
+            || (mode !== "light" && currentModeFile.text().trim() === "dark");
+        root.requestedZoom = Math.max(1.0, Number(zoom) || 1.0);
         // Stop the previous run's animators before reusing them.
         inAnim.stop();
         outAnim.stop();
         drawTicker.stop();
         closeTicker.stop();
-        prepareTimer.stop();
         startDelayTimer.stop();
-        coveredTimer.stop();
-        holdTimer.stop();
+        coveredMarkTimer.stop();
+        prewarmTimer.stop();
 
-        // The picture on screen right now becomes the drawing's paper source.
-        // That is the target of the previous reveal; a fresh shell has none,
-        // and then the drawing starts from the new picture itself.
-        const previous = root.lastWallpaper;
-        const wasDrawing = root.drawing && root.active;
         root.lastWallpaper = path || "";
         // The shell maps a single reveal surface (see shell.qml: three
         // fullscreen Vulkan layers crashed the NVIDIA driver), so it is
@@ -209,7 +276,6 @@ PanelWindow {
         root.animateHere = true;
 
         root.lastId = id;
-        Theme.revealActive = true;
         root.wallpaper = path || "";
         root.active = true;
         root.pendingIn = true;
@@ -221,24 +287,39 @@ PanelWindow {
         root.leaving = false;
         root.cover = 0;
         root.outT = 0;
-        // A new pick during a drawing must not make the overlay transparent
-        // while the new picture decodes. Hold the finished frame; it is the
-        // previous target, which is also the new drawing's first frame.
-        root.drawing = wasDrawing && root.animateHere;
-        root.drawT = wasDrawing && root.animateHere ? 1 : 0;
+        root.drawing = false;
+        root.drawT = 0;
+        root.buildPhase = 0;
         root.drawStartAt = 0;
+        root.sketchReady = false;
         root.useFrom = false;
         root.fromRevealSource = "";
-        if (previous && previous !== path)
-            root.fromRevealSource = "file://" + encodeURI(previous);
+        root.pouring = false;
+        root.pourDone = false;
+        root.pourStartAt = 0;
+        root.sketchWarm = false;
 
-        Quickshell.execDetached(["sh", "-c", "rm -f \"$0\" \"$1\"", root.readyPath, root.coveredPath]);
+        // Publish an already-prepared artifact if one exists. This only hashes
+        // the file and points current.json at its cache; it never runs the
+        // model. The idle warm sweep owns preparing wallpapers that are not
+        // cached yet.
+        if (root.firstOutput)
+            Quickshell.execDetached(["/bin/sh", "-c",
+                "SKWD_DRAW_CACHE_ONLY=1 exec \"$0\" \"$1\"",
+                root.drawingPrep, root.wallpaper]);
         // Force the Image through Null/Loading so a Ready status from the
         // previous wallpaper cannot start the new animation early. The decode
-        // is asynchronous; startDraw runs from the status handler once the
+        // is asynchronous; the grow starts from the status handler once the
         // texture exists.
         root.revealSource = "";
         root.revealSource = "file://" + encodeURI(root.wallpaper);
+        root.useArtifact = false;
+        root.artDir = "";
+        inkImage.source = "";
+        orderImage.source = "";
+        // The warm sweep may already have published this wallpaper while
+        // root.wallpaper was empty; re-read the same file now that it matches.
+        drawingsView.reload();
         if (image.status === Image.Ready)
             Qt.callLater(root.imageReady);
     }
@@ -250,66 +331,125 @@ PanelWindow {
         // reveal, so there is no reason to re-render it every frame.
         // Only the animated output samples this texture; the still covers on
         // the other outputs would otherwise pay for a full-screen grab each.
-        if (root.animateHere)
+        if (root.animateHere) {
             wallpaperSource.scheduleUpdate();
+            // Bake the sketch into its FBO while the paper iris is growing.
+            // The result is not visible yet, so any shader compile or
+            // full-screen pass is hidden by the entry instead of landing on
+            // the first drawn frames.
+            prewarmTimer.restart();
+        }
         if (!root.pendingIn)
             return;
-        if (!root.animateHere) {
-            root.pendingIn = false;
-            root.drawing = false;
-            root.drawT = 0;
-            return ;
+        root.startGrow();
+    }
+
+    // Only hand the artifact to the sketch once both textures exist; an empty
+    // shader source would bake a blank page.
+    function maybeArtifact() {
+        if (root.artDir !== "" && inkImage.status === Image.Ready
+                && orderImage.status === Image.Ready) {
+            root.useArtifact = true;
+            if (root.active) {
+                sketchSource.scheduleUpdate();
+                root.sketchWarm = true;
+            }
         }
-        prepareTimer.restart();
     }
 
-    // Start the drawing as soon as the new picture exists. It is the cover
-    // now, not a closing flourish: the overlay is opaque from its first frame
-    // and the commit happens underneath it.
-    function startDraw() {
-        if (!root.pendingIn || !root.active)
-            return;
-        root.pendingIn = false;
-        root.drawing = true;
-        root.drawT = 0;
-        // A conceal that arrived before the decode (a failed apply closing
-        // early) must still let the drawing play out, then close.
-        if (root.concealRequested)
-            root.closeRequested = true;
-        root.drawStartAt = Date.now();
-        root.drawT = 0;
-        drawTicker.start();
-    }
-
-    // Fallback when the picture never decoded: the old iris grow, which can
-    // still cover the commit and then shrink away.
+    // Entry: the original iris. It grows from the bottom-right until it
+    // covers the screen, and the apply runs underneath it.
     function startGrow() {
         if (!root.pendingIn)
             return;
         root.pendingIn = false;
-        if (!root.animateHere)
-            return ;
         root.drawing = false;
         root.cover = 0;
-        Quickshell.execDetached(["sh", "-c", "touch \"$0\"", root.readyPath]);
+        // FileView.setText did not reliably recreate a marker that the shell
+        // had removed, which made the apply wait out both ten-second marker
+        // timeouts. A single touch on the first output is cheap and reliable.
+        if (root.firstOutput)
+            Quickshell.execDetached(["/usr/bin/touch", root.readyPath]);
         inAnim.restart();
     }
 
+    function markCovered() {
+        coveredMarkTimer.stop();
+        if (root.firstOutput)
+            Quickshell.execDetached(["/usr/bin/touch", root.coveredPath]);
+    }
+
+    // Drawing: starts as soon as the iris has covered the screen with paper,
+    // not when the apply finishes. The apply keeps loading underneath while
+    // the sketch progresses, so the transition is never a blank hold.
+    function startDrawing() {
+        if (root.leaving || !root.active || root.drawing
+                || image.status !== Image.Ready)
+            return;
+        root.pendingIn = false;
+        root.drawing = true;
+        // The covered iris is blank paper, so the drawing opens on paper and
+        // skips the old picture -> paper fade entirely.
+        root.drawT = root.paperEnd;
+        root.buildPhase = 0;
+        root.useFrom = false;
+        root.pouring = false;
+        root.pourDone = false;
+        root.drawStartAt = 0;
+        // Re-bake with whatever artifact/source is current now. The paper
+        // frame is still on screen, so the 120 ms start delay hides the pass;
+        // an artifact that landed during the grow must not leave a stale bake.
+        sketchSource.scheduleUpdate();
+        root.sketchWarm = true;
+        root.sketchReady = true;
+        // Give the opening strokes a short head start before the apply's
+        // palette, depth and mesh work competes for the machine. This is a
+        // few hundred milliseconds, not a fixed wait for the animation. If
+        // the apply is already ready, do not hold it at all.
+        if (root.closeRequested || root.concealRequested)
+            root.markCovered();
+        else
+            coveredMarkTimer.restart();
+        startDelayTimer.restart();
+    }
+
+    // Begin the pour, which is the last fifth of the shader's timeline.
+    function beginPour(now) {
+        if (root.pouring)
+            return;
+        root.pouring = true;
+        root.pourDone = false;
+        root.pourStartAt = now;
+        root.drawT = root.buildEnd;
+    }
+
+    // The apply reports ready. Freeze the sketch at its current phase and
+    // pour over it; do not fast-forward the remaining strokes.
     function startOut() {
-        if (root.leaving)
+        if (root.leaving || !root.active)
             return;
-        if (!root.animateHere) {
-            root.startClose();
-            return;
-        }
         if (root.drawing) {
-            // A commit that already arrived lets the drawing finish; only a
-            // silent apply is closed on top of whatever frame it is showing.
-            if (drawTicker.running && root.closeRequested)
-                return ;
-            root.startClose();
+            root.closeRequested = true;
+            root.markCovered();
+            // The eight-second cover already poured to the photo and is holding
+            // it: the apply's readiness is now the only thing left to wait for.
+            if (root.pourDone) {
+                root.startClose();
+                return;
+            }
+            // The paper bake may still be holding the ticker; it starts the
+            // clock itself, and will see closeRequested on its first tick.
+            if (!drawTicker.running && !startDelayTimer.running)
+                drawTicker.start();
             return;
         }
+        if (root.cover >= 1 && image.status === Image.Ready) {
+            root.startDrawing();
+            root.closeRequested = true;
+            root.markCovered();
+            return;
+        }
+        // The picture never decoded; retreat the iris instead of drawing.
         root.leaving = true;
         root.outT = root.tLeave;
         outAnim.restart();
@@ -335,16 +475,20 @@ PanelWindow {
         outAnim.stop();
         drawTicker.stop();
         closeTicker.stop();
-        prepareTimer.stop();
         startDelayTimer.stop();
-        coveredTimer.stop();
-        holdTimer.stop();
+        coveredMarkTimer.stop();
+        prewarmTimer.stop();
         root.pendingIn = false;
         root.concealRequested = false;
         root.closeRequested = false;
         root.completing = false;
         root.leaving = false;
         root.drawing = false;
+        root.sketchReady = false;
+        root.sketchWarm = false;
+        root.buildPhase = 0;
+        root.pouring = false;
+        root.pourDone = false;
         root.drawT = 0;
         root.closeFade = 0;
         root.cover = 0;
@@ -353,31 +497,19 @@ PanelWindow {
         root.fromRevealSource = "";
         root.useFrom = false;
         root.revealSource = "";
-        Theme.revealActive = false;
         root.active = false;
     }
 
     function endReveal(id) {
         if (id !== root.lastId || !root.active)
             return;
-        if (!root.animateHere) {
-            root.closeRequested = true;
-            root.startClose();
-            return;
-        }
-        // The drawing is the cover now. If the commit lands while it is still
-        // playing, let the pour finish before fading out; if it is still
-        // decoding, defer as before.
-        if (root.drawing) {
-            root.closeRequested = true;
-            if (!drawTicker.running)
-                root.startClose();
-            return;
-        }
+        // A conceal that arrives before the iris has covered the screen is
+        // deferred; the paint must not open halfway through the grow.
         if (root.pendingIn || inAnim.running) {
             root.concealRequested = true;
             return;
         }
+        // The apply is ready: pour now, even if the sketch is mid-way.
         root.startOut();
     }
 
@@ -392,14 +524,20 @@ PanelWindow {
         easing.type: Easing.OutCubic
 
         // The moment the last corner is covered the remaining easing only moves
-        // the edge further off-screen. Jump to the end so the covered marker is
-        // touched (and the palette commit can start) without drawing frames
-        // that cannot change a pixel.
+        // the edge further off-screen. Jump to the end, mark the screen covered
+        // (so the apply can start its palette/depth work) and draw immediately.
+        // If the apply already finished, pour as soon as the paper frame is up.
         onFinished: {
-            Quickshell.execDetached(["sh", "-c", "touch \"$0\"", root.coveredPath]);
+            if (image.status !== Image.Ready) {
+                // The picture never decoded; retreat the paper iris instead
+                // of drawing a blank page.
+                root.startOut();
+                return ;
+            }
+            root.startDrawing();
             if (root.concealRequested) {
                 root.concealRequested = false;
-                holdTimer.start();
+                root.closeRequested = true;
             }
         }
     }
@@ -409,30 +547,6 @@ PanelWindow {
             root.completing = true;
             inAnim.complete();
             root.completing = false;
-        }
-    }
-
-    // The overlay is up as soon as the drawing paints. "covered" is held back
-    // until the drawing has finished: it gates the palette and depth work,
-    // and that work blocks the shell's event loop for over a second. Under
-    // the finished frame that stall is invisible; during the animation it is
-    // a visible freeze.
-    Timer {
-        id: coveredTimer
-
-        interval: 60
-        repeat: false
-        onTriggered: Quickshell.execDetached(["sh", "-c", "touch \"$0\"", root.readyPath])
-    }
-
-    Timer {
-        id: holdTimer
-
-        interval: 50
-        repeat: false
-        onTriggered: {
-            if (root.active && !outAnim.running)
-                root.startOut();
         }
     }
 
@@ -450,79 +564,105 @@ PanelWindow {
         onFinished: root.forceClose()
     }
 
-    // skwd-wall's drawing transition, driven at 30 Hz: the reveal is a
-    // full-screen shader on every output, and this now runs while the apply
-    // is using the machine. A pencil drawing does not need 60 fps, and
-    // halving the frames is what keeps it smooth under that load. Progress is
-    // read from the clock, so a late tick never stretches the animation.
-    readonly property int drawMs: 3000
+    // skwd-wall's drawing transition. It runs on the compositor's frame clock
+    // instead of a timer, so a 33 ms timer cannot beat against the display and
+    // make the opening strokes choppy. Updates are capped at ~120/s on a
+    // 165 Hz output (and follow a 60 Hz one): the reveal is the only thing the
+    // user can see, but 165 updates of a fullscreen shader on three outputs buy
+    // little over that. Progress is read from the clock, so a late frame never
+    // stretches the animation.
     property double drawStartAt: 0
 
-    Timer {
+    FrameAnimation {
         id: drawTicker
 
-        interval: 33
-        repeat: true
+        property double last: 0
         running: false
         onTriggered: {
             var now = Date.now();
-            var p = Math.min(1, (now - root.drawStartAt) / root.drawMs);
-            root.drawT = p;
-            if (p < 1)
+            if (now - last < 8)
                 return ;
-            drawTicker.stop();
-            // The apply's mode detection, palette, depth and wallpaper work
-            // all start here, on the finished frame. None of it can stall the
-            // drawing because the drawing is over.
-            Quickshell.execDetached(["sh", "-c", "touch \"$0\" \"$1\"", root.readyPath, root.coveredPath]);
-            // Hold the finished photo until the apply commits; when it has
-            // already finished, close now.
-            if (root.closeRequested)
-                root.startClose();
-        }
-    }
-
-    // Give the wallpaper its FBO frame, then bake the sketch and the stroke
-    // order before the animated pass needs them (the first 8 % only shows the
-    // old picture fading to paper).
-    Timer {
-        id: prepareTimer
-
-        interval: 80
-        repeat: false
-        onTriggered: {
-            if (!root.pendingIn)
+            last = now;
+            if (root.pouring) {
+                var pour = Math.min(1, (now - root.pourStartAt) / root.pourMs);
+                root.drawT = root.buildEnd + (1 - root.buildEnd) * pour;
+                if (pour < 1)
+                    return ;
+                root.pourDone = true;
+                drawTicker.stop();
+                // The pour is the end of the visible transition. If the apply
+                // is ready, fade now; otherwise hold the new photo until its
+                // conceal arrives.
+                if (root.closeRequested)
+                    root.startClose();
                 return ;
-            sketchSource.scheduleUpdate();
-            root.useFrom = root.fromRevealSource !== "" && fromImage.status === Image.Ready;
-            if (root.useFrom)
-                fromSource.scheduleUpdate();
-            startDelayTimer.restart();
+            }
+            var elapsed = now - root.drawStartAt;
+            var phase = Math.min(1, elapsed / root.drawMs);
+            root.buildPhase = phase;
+            root.drawT = root.paperEnd + (root.buildEnd - root.paperEnd) * phase;
+            if (root.closeRequested || elapsed >= root.drawMs) {
+                // Freeze the sketch where it is (the shader draws that partial
+                // phase under the pour) instead of fast-forwarding the rest.
+                root.beginPour(now);
+            }
         }
     }
 
     // The sketch grab, and on the first apply of a shell session the shader
-    // pipelines and FBOs, are created here. Holding the drawing back for a
-    // few frames keeps that cost out of the first visible frames.
+    // pipelines and FBOs, are created here. Holding the paper frame for a few
+    // frames keeps that cost out of the first visible strokes.
     Timer {
         id: startDelayTimer
 
         interval: 120
         repeat: false
-        onTriggered: root.startDraw()
+        onTriggered: {
+            if (!root.drawing || root.leaving)
+                return ;
+            root.drawStartAt = Date.now();
+            drawTicker.last = Date.now();
+            drawTicker.start();
+        }
+    }
+
+    // The apply script waits on this marker before it starts palette, depth
+    // and mesh work. A short hold keeps those competing jobs off the opening
+    // strokes; it is not tied to the drawing's eight-second cover.
+    Timer {
+        id: coveredMarkTimer
+
+        interval: root.coveredHoldMs
+        repeat: false
+        onTriggered: {
+            if (root.active && root.drawing)
+                root.markCovered();
+        }
+    }
+
+    // Bake the sketch during the paper grow, not on the first drawn frame.
+    Timer {
+        id: prewarmTimer
+
+        interval: 60
+        repeat: false
+        onTriggered: {
+            if (!root.active || root.drawing)
+                return ;
+            sketchSource.scheduleUpdate();
+            root.sketchWarm = true;
+        }
     }
 
     // The only way the drawing leaves the screen: a short crossfade, never a
-    // cut, because the last frame is the new wallpaper. Driven at 30 Hz like
-    // the drawing: a 180 ms fade is six frames, not thirty at 165 Hz.
+    // cut, because the last frame is the new wallpaper. Frame-driven so the
+    // fade follows the display rather than a 30 Hz grid.
     readonly property int closeMs: 180
     property double closeStartAt: 0
 
-    Timer {
+    FrameAnimation {
         id: closeTicker
 
-        interval: 33
-        repeat: true
         running: false
         onTriggered: {
             var p = Math.min(1, (Date.now() - root.closeStartAt) / root.closeMs);
@@ -672,8 +812,12 @@ PanelWindow {
         height: root.sh
         visible: true
         property variant wallpaperTex: wallpaperSource
+        property variant inkTex: inkSource
+        property variant orderTex: orderSource
         property vector2d itemSize: Qt.vector2d(width, height)
         property vector2d screenSize: Qt.vector2d(root.sw, root.sh)
+        property vector4d inkRect: root.inkRect
+        property real useArtifact: root.useArtifact ? 1 : 0
         fragmentShader: Qt.resolvedUrl("wallpaper_sketch.frag.qsb")
     }
 
@@ -686,6 +830,111 @@ PanelWindow {
         recursive: false
     }
 
+    // skwd's prepared ink map and per-pixel stroke order. They are only
+    // loaded when drawing-prep.sh has an artifact for the wallpaper being
+    // shown; otherwise the XDoG fallback in the sketch shader is used.
+    Image {
+        id: inkImage
+
+        visible: false
+        asynchronous: true
+        cache: true
+        onStatusChanged: {
+            if (status === Image.Ready) {
+                inkSource.scheduleUpdate();
+                root.maybeArtifact();
+            }
+        }
+    }
+
+    ShaderEffectSource {
+        id: inkSource
+
+        sourceItem: inkImage
+        hideSource: true
+        live: false
+        recursive: false
+    }
+
+    Image {
+        id: orderImage
+
+        visible: false
+        asynchronous: true
+        cache: true
+        onStatusChanged: {
+            if (status === Image.Ready) {
+                orderSource.scheduleUpdate();
+                root.maybeArtifact();
+            }
+        }
+    }
+
+    ShaderEffectSource {
+        id: orderSource
+
+        sourceItem: orderImage
+        hideSource: true
+        live: false
+        recursive: false
+    }
+
+    // Fallback when the apply has not measured/passed a mode yet.
+    FileView {
+        id: currentModeFile
+
+        path: Quickshell.env("HOME") + "/.cache/current_mode"
+        blockLoading: false
+        printErrors: false
+    }
+
+    FileView {
+        id: drawingsView
+
+        path: root.drawingsCurrent
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                const d = JSON.parse(text());
+                if (d && d.source === root.wallpaper && d.dir) {
+                    root.artW = Number(d.width) || 0;
+                    root.artH = Number(d.height) || 0;
+                    root.artDir = String(d.dir);
+                    root.useArtifact = false;
+                    inkImage.source = "file://" + root.artDir + "/drawing.png";
+                    orderImage.source = "file://" + root.artDir + "/order.png";
+                    root.maybeArtifact();
+                }
+            } catch (e) {
+            }
+        }
+    }
+
+    // Compile the drawing program while the paper iris is still growing. The
+    // real effect is kept near-transparent until the drawing starts; a 1x1
+    // visible instance guarantees the pipeline is built even if the renderer
+    // culls the near-transparent one.
+    ShaderEffect {
+        x: 0
+        y: 0
+        width: 1
+        height: 1
+        visible: root.active
+        property variant wallpaperTex: wallpaperSource
+        property variant fromTex: wallpaperSource
+        property variant sketchTex: sketchSource
+        property vector2d itemSize: Qt.vector2d(root.sw, root.sh)
+        property vector2d drawFocus: Qt.vector2d(0.5, 0.5)
+        property real stage: 0
+        property real buildPhase: 0
+        property real zoom: root.drawingZoom
+        property vector4d paper: root.paperColor
+        property vector4d ink: root.inkColor
+        fragmentShader: Qt.resolvedUrl("wallpaper_drawing.frag.qsb")
+    }
+
     ShaderEffect {
         x: 0
         y: 0
@@ -696,27 +945,33 @@ PanelWindow {
         property vector2d itemSize: Qt.vector2d(root.sw, root.sh)
         property vector2d center: Qt.vector2d(root.cx, root.cy)
         property real radius: root.radius
+        property vector4d paperColor: root.paperColor
         fragmentShader: Qt.resolvedUrl("wallpaper_circle.frag.qsb")
     }
 
     // The reveal itself. It opens on the picture that was on screen, turns it
     // into paper, draws the ink sketch of the new one, then pours the photo.
+    // It stays in the scene at 1 % opacity during the grow so its shader
+    // pipeline and texture bindings are compiled before the first stroke,
+    // instead of hitching exactly when the drawing becomes visible.
     ShaderEffect {
         x: 0
         y: 0
         width: root.sw
         height: root.sh
-        visible: root.active && root.drawing
-        opacity: root.drawing ? 1 - root.closeFade : 1
+        visible: root.active
+        opacity: root.drawing ? 1 - root.closeFade : 0.01
         property variant wallpaperTex: wallpaperSource
         property variant fromTex: root.useFrom ? fromSource : wallpaperSource
         property variant sketchTex: sketchSource
         property vector2d itemSize: Qt.vector2d(root.sw, root.sh)
         property vector2d drawFocus: Qt.vector2d(0.5, 0.5)
         property real stage: root.drawT
+        property real buildPhase: root.buildPhase
+        property real zoom: root.drawingZoom
         // The e-ink palette from reading_mode.glsl.
-        property vector4d paper: Qt.vector4d(0.743922, 0.723922, 0.663922, 1.0)
-        property vector4d ink: Qt.vector4d(0.10, 0.10, 0.12, 1.0)
+        property vector4d paper: root.paperColor
+        property vector4d ink: root.inkColor
         fragmentShader: Qt.resolvedUrl("wallpaper_drawing.frag.qsb")
     }
 

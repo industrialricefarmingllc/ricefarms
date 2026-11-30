@@ -1,4 +1,6 @@
 import QtQuick
+import qs as Lucid
+import qs.lucidui
 import "squircle"
 
 // One chat turn. User turns sit on the right in the primary container; replies
@@ -11,6 +13,12 @@ Item {
     property string text: ""
     property string languageName: ""
     property int order: 0
+
+    // Selecting a turn moves the keyboard into its text so Ctrl+C works. Any
+    // normal typing goes back to the launcher field instead of being swallowed
+    // by the read-only document.
+    signal inputRequested()
+    signal typed(string text)
 
     readonly property bool user: root.kind === "user"
     readonly property bool error: root.kind === "error"
@@ -82,17 +90,36 @@ Item {
 
             }
 
-            Text {
+            PatternOverlay {
+                anchors.fill: parent
+                radius: parent.radius
+                topLeftRadius: parent.topLeftRadius
+                topRightRadius: parent.topRightRadius
+                bottomLeftRadius: parent.bottomLeftRadius
+                bottomRightRadius: parent.bottomRightRadius
+                smoothing: Lucid.Prefs.squircleF
+                intensity: 0.6
+                surfaceFill: root.fill
+            }
+
+            TextEdit {
                 id: body
 
                 x: root.padH
                 y: root.padV
                 width: bubble.width - root.padH * 2
                 text: root.text
-                textFormat: root.markdown ? Text.MarkdownText : Text.PlainText
-                wrapMode: Text.Wrap
+                textFormat: root.markdown ? TextEdit.MarkdownText : TextEdit.PlainText
+                wrapMode: TextEdit.Wrap
                 color: root.ink
-                linkColor: Theme.accent
+                readOnly: true
+                selectByMouse: true
+                selectByKeyboard: true
+                persistentSelection: true
+                cursorVisible: false
+                activeFocusOnPress: true
+                selectionColor: Theme.alpha(root.ink, 0.28)
+                selectedTextColor: root.ink
                 onLinkActivated: (link) => {
                     if (/^https?:\/\//i.test(link))
                         Qt.openUrlExternally(link);
@@ -103,7 +130,28 @@ Item {
                 font.italic: root.instruction
                 // Keep the line box at the font's natural height; a larger
                 // multiplier adds visible space below the last line.
-                lineHeight: 1.0
+                // (TextEdit has no lineHeight, its default is 1.0.)
+                Keys.onPressed: (event) => {
+                    if (event.key === Qt.Key_Escape) {
+                        body.deselect();
+                        root.inputRequested();
+                        event.accepted = true;
+                        return ;
+                    }
+                    if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                        root.inputRequested();
+                        event.accepted = true;
+                        return ;
+                    }
+                    // Leave copy, select-all and the other shortcuts to the
+                    // TextEdit itself.
+                    if ((event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) !== 0)
+                        return ;
+                    if (event.text !== "" && event.text.charCodeAt(0) >= 32) {
+                        root.typed(event.text);
+                        event.accepted = true;
+                    }
+                }
             }
 
         }

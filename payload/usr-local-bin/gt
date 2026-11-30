@@ -1,0 +1,576 @@
+#!/bin/bash
+# gt — graphics-thrift mode for Lucid.
+#
+# One command to stop the four things that keep the desktop moving:
+#
+#   1. liquid glass + workspace goo
+#      Same crash-safe pref flips as `lg --off` / `lg --goo-off`; the plugin
+#      stays loaded and its hooks early-out.
+#
+#   2. Wallpaper Engine / video animation
+#      Freeze the current frame into a still and apply it through skwd. The
+#      daemon then runs `skwd-wall-still` (wl_shm, no GPU) instead of the live
+#      `skwd-wall-vk` scene/video renderer, so the picture stays on screen
+#      without paying for animation.
+#
+#   3. lucid's depth engine / fake-3D mesh
+#      spatialWallpapers=false hides SpatialWall and stops depth/matte/mesh
+#      generation. Running workers are killed too, so an in-flight build does
+#      not keep the GPU busy after the switch.
+#
+#   4. the Lucid shell service
+#      quickshell.service is stopped too (bar, dock, widgets, launcher
+#      surfaces). A marker in ~/.cache/lucid/gt keeps hyprland.lua's guard
+#      from restarting it until `gt off`.
+#
+# gt saves the pre-gt choices and the wallpaper that was moving. Running `gt`
+# again (or `gt --restore`) puts them back and re-applies that wallpaper
+# (scene, video or still).
+#
+# Usage:
+#   gt                 toggle thrift mode
+#   gt on              enter thrift mode
+#   gt off             leave thrift mode and restore the saved state
+#   gt --status        print glass / goo / depth / wallpaper state
+#   gt --help          this help
+#
+# No `hyprctl plugin unload` here: unloading liquid-glass-hypr live SEGVs the
+# compositor. Only the in-render-pass early-outs are flipped, exactly as lg
+# does it.
+
+set -u
+
+# Record every invocation, with its parent command, so a mystery toggle can be
+# traced to a keybind, a terminal, or the game-mode service.
+GT_INV_LOG="${XDG_STATE_HOME:-$HOME/.local/state}/lucid/gt-invocations.log"
+mkdir -p "$(dirname "$GT_INV_LOG")" 2>/dev/null || true
+case "${1:-toggle}" in
+    --status|status|--help|-h|help|--version|version) ;;
+    *)
+        {
+            printf '%s args=%s ppid=%s parent=%s\n' \
+                "$(date -Is)" "$*" "$PPID" \
+                "$(tr '\0' ' ' < "/proc/$PPID/cmdline" 2>/dev/null | sed 's/ *$//')"
+        } >>"$GT_INV_LOG" 2>/dev/null || true
+        ;;
+esac
+
+# A bare "gt" in a terminal (or a keybind that types it) must not park the
+# shell in the middle of a game. The game-mode service opts in explicitly.
+gt_game_alive() {
+    local p c
+    for p in /proc/[0-9]*/comm; do
+        { read -r c <"$p"; } 2>/dev/null || continue
+        [ "$c" = "SkyrimSE.exe" ] && return 0
+    done
+    return 1
+}
+
+case "${1:-toggle}" in
+    --status|status|--help|-h|help|--version|version) ;;
+    *)
+        if [ "${GT_FROM_GAMEMODE:-0}" != "1" ] && [ "${GT_ALLOW_MANUAL:-0}" != "1" ]; then
+            gt_state="$HOME/.local/state/lucid/gt.json"
+            gt_active=0
+            if [ -f "$gt_state" ] && jq -e '.active == true' "$gt_state" >/dev/null 2>&1; then
+                gt_active=1
+            fi
+            want_on=1
+            case "${1:-toggle}" in
+                ""|toggle|--toggle) [ "$gt_active" = "1" ] && want_on=0 ;;
+                off|--off|restore|--restore|disable|stop) want_on=0 ;;
+            esac
+            if [ "$want_on" = "1" ] && { [ -f "$HOME/.local/state/lucid/gamemode/engaged" ] || gt_game_alive; }; then
+                echo "gt: a game is running; refusing to enable thrift mode (GT_ALLOW_MANUAL=1 to override)" >&2
+                exit 0
+            fi
+        fi
+        ;;
+esac
+
+HOME_DIR="${HOME:-/home/nicerice}"
+PREFS="$HOME_DIR/.config/quickshell/lucidprefs/prefs.json"
+STATE_DIR="${XDG_STATE_HOME:-$HOME_DIR/.local/state}/lucid"
+STATE="$STATE_DIR/gt.json"
+LIVE_FILE="$HOME_DIR/.cache/current_live_wallpaper"
+WALL_FILE="$HOME_DIR/.cache/current_wallpaper"
+LIVE_INDEX="$HOME_DIR/.cache/lucid/live-previews/index.json"
+GT_CACHE="$HOME_DIR/.cache/lucid/gt"
+SHELL_UNIT="quickshell.service"
+SHELL_MARK="$GT_CACHE/shell-paused"
+LG="${LG:-$(command -v lg 2>/dev/null || echo /usr/local/bin/lg)}"
+
+usage() {
+    cat <<'EOF'
+Usage: gt [on|off|--toggle|--status|--help]
+
+  gt / gt --toggle  toggle thrift mode
+  gt on             freeze the wallpaper, turn off liquid glass + goo,
+                    disable lucid's depth engine / fake-3D mesh, switch every
+                    shell animation off (Theme.motionScale = 0), and stop the
+                    Lucid shell (bar/dock/desktop) to free its VRAM
+  gt off            restore the glass/goo/spatial/motion preferences,
+                    re-apply the wallpaper that was moving, and start the
+                    shell again
+  gt --status       show current state
+  gt --help         this help
+
+The wallpaper stays visible: skwd switches from its live GPU renderer to the
+lightweight wl_shm still renderer. Running `gt` again brings the animation back.
+
+Toggling is silent. Set GT_NOTIFY=1 to also show a short Hyprland toast.
+EOF
+}
+
+die() { echo "gt: $*" >&2; exit 1; }
+
+require_prefs() {
+    [ -f "$PREFS" ] || die "prefs not found: $PREFS"
+    command -v jq >/dev/null 2>&1 || die "jq is required"
+}
+
+# --- prefs helpers (same semantics as lg: missing key = default) ------------
+pref_bool() { # $1 = key, $2 = default true|false
+    jq -r --arg k "$1" --arg d "$2" \
+        'if .[$k] == false then "false" elif .[$k] == true then "true" else $d end' \
+        "$PREFS" 2>/dev/null || echo "$2"
+}
+
+pref_num() { # $1 = key, $2 = default number
+    jq -r --arg k "$1" --argjson d "$2" \
+        'if (.[$k] | type) == "number" then .[$k] else $d end' \
+        "$PREFS" 2>/dev/null || echo "$2"
+}
+
+write_pref_num() { # $1 = key, $2 = number
+    local key="$1" val="$2" tmp
+    mkdir -p "$(dirname "$PREFS")" || return 1
+    tmp=$(mktemp "$(dirname "$PREFS")/.gt-prefs.XXXXXX") || return 1
+    if jq --arg k "$key" --argjson v "$val" '.[$k] = $v' "$PREFS" >"$tmp" 2>/dev/null; then
+        mv -f "$tmp" "$PREFS"
+    else
+        rm -f "$tmp"
+        return 1
+    fi
+}
+
+write_pref_bools() { # pairs of key=true|false
+    local expr="." pair key val tmp
+    for pair in "$@"; do
+        key="${pair%%=*}"
+        val="${pair#*=}"
+        case "$val" in true|false) ;; *) die "invalid boolean for $key: $val" ;; esac
+        expr="$expr | .[\"$key\"] = $val"
+    done
+    mkdir -p "$(dirname "$PREFS")" || return 1
+    tmp=$(mktemp "$(dirname "$PREFS")/.gt-prefs.XXXXXX") || return 1
+    if jq "$expr" "$PREFS" >"$tmp" 2>/dev/null; then
+        mv -f "$tmp" "$PREFS"
+    else
+        rm -f "$tmp"
+        return 1
+    fi
+}
+
+notify() {
+    # Toggling is silent by default: the wallpaper/layout change is the
+    # feedback, and the automatic game-mode switch should never pop a toast
+    # over a game. GT_NOTIFY=1 brings the Hyprland notification back.
+    [ "${GT_NOTIFY:-0}" = "1" ] || return 0
+    command -v hyprctl >/dev/null 2>&1 &&
+        hyprctl notify 5 2500 0 "$1" >/dev/null 2>&1 || true
+}
+
+run_lg() {
+    if [ -x "$LG" ]; then
+        LG_NOTIFY=0 "$LG" "$@" >/dev/null 2>&1 || echo "gt: warning: lg $* failed" >&2
+    else
+        echo "gt: warning: lg not found at $LG" >&2
+    fi
+}
+
+# --- find a still for whatever is currently on screen ----------------------
+# current_live_wallpaper is two lines: the moving target (skwd:we:<id> or a
+# video path, empty for a still) and the still that stands in for it.
+usable_image() {
+    case "${1,,}" in
+        *.jpg|*.jpeg|*.png|*.webp|*.avif) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+resolve_still() { # $1 = live label, $2 = current_wallpaper, $3 = line 2
+    local live="$1" wall="$2" line2="$3" id scene cand src out key
+    local -a cands=()
+
+    if [[ "$live" =~ ^(skwd:)?we:([0-9]+)$ ]]; then
+        id="${BASH_REMATCH[2]}"
+        scene="$HOME_DIR/.local/share/Steam/steamapps/workshop/content/431960/$id"
+        # The live recording's full-resolution poster is the best still.
+        cands+=("$HOME_DIR/.cache/lucid/live-previews/we-$id.jpg")
+        if [ -f "$LIVE_INDEX" ]; then
+            cand=$(jq -r --arg k "we:$id" '.[$k].jpg // empty' "$LIVE_INDEX" 2>/dev/null | head -n1)
+            [ -n "$cand" ] && cands+=("$cand")
+        fi
+        cands+=("$line2" "$wall" "$scene/preview.jpg" "$scene/preview.png")
+    elif [ -n "$live" ]; then
+        cands+=("$line2" "$wall" "$live")
+    else
+        cands+=("$line2" "$wall")
+    fi
+
+    for cand in "${cands[@]}"; do
+        [ -n "$cand" ] && [ -s "$cand" ] && usable_image "$cand" && {
+            printf '%s\n' "$cand"
+            return 0
+        }
+    done
+
+    # GIF preview or video source: cut one frame with ffmpeg.
+    src=""
+    for cand in "${cands[@]}"; do
+        [ -n "$cand" ] && [ -s "$cand" ] && { src="$cand"; break; }
+    done
+    [ -n "$src" ] || return 1
+    command -v ffmpeg >/dev/null 2>&1 || return 1
+
+    mkdir -p "$GT_CACHE" || return 1
+    key=$(printf '%s|%s' "$src" "$(stat -c '%Y|%s' "$src" 2>/dev/null || echo 0)" |
+        sha1sum | cut -c1-16)
+    out="$GT_CACHE/freeze-$key.jpg"
+    if [ ! -s "$out" ]; then
+        if ffmpeg -v error -y -i "$src" -frames:v 1 -q:v 2 "$out.$$.tmp" </dev/null; then
+            mv -f "$out.$$.tmp" "$out"
+        else
+            rm -f "$out.$$.tmp"
+            return 1
+        fi
+    fi
+    [ -s "$out" ] && { printf '%s\n' "$out"; return 0; }
+    return 1
+}
+
+# --- state -----------------------------------------------------------------
+save_state() { # $1 = live, $2 = still
+    local live="$1" still="$2" glass goo spatial motion tmp
+    glass=$(pref_bool liquidGlassEnabled true)
+    goo=$(pref_bool gooWorkspacesEnabled true)
+    spatial=$(pref_bool spatialWallpapers true)
+    motion=$(pref_num motionScale 1)
+    mkdir -p "$STATE_DIR" || return 1
+    tmp="$STATE.$$.tmp"
+    jq -n \
+        --arg live "$live" --arg still "$still" \
+        --argjson glass "$glass" --argjson goo "$goo" \
+        --argjson spatial "$spatial" --argjson motion "$motion" \
+        --argjson at "$(date +%s)" \
+        '{active:true, saved_at:$at, live:$live, still:$still,
+          prefs:{liquidGlassEnabled:$glass, gooWorkspacesEnabled:$goo,
+                 spatialWallpapers:$spatial, motionScale:$motion}}' >"$tmp" &&
+        mv -f "$tmp" "$STATE"
+}
+
+state_get() { jq -r "$1 // empty" "$STATE" 2>/dev/null; }
+
+is_active() {
+    [ -f "$STATE" ] && [ "$(state_get '.active')" = "true" ]
+}
+
+update_state_target() { # $1 = live, $2 = still
+    local tmp="$STATE.$$.tmp"
+    jq --arg live "$1" --arg still "$2" --argjson at "$(date +%s)" \
+        '.live = $live | .still = $still | .saved_at = $at' \
+        "$STATE" >"$tmp" && mv -f "$tmp" "$STATE"
+}
+
+# --- wallpaper freeze ------------------------------------------------------
+apply_still() { # $1 = image
+    if command -v skwd-helm >/dev/null 2>&1; then
+        skwd-helm apply "$1" >/dev/null 2>&1
+        return $?
+    fi
+    if command -v awww >/dev/null 2>&1; then
+        awww img "$1" >/dev/null 2>&1
+        return $?
+    fi
+    return 1
+}
+
+wait_for_static_renderer() {
+    local i json live
+    command -v skwd-helm >/dev/null 2>&1 || return 0
+    # The daemon switches renderers asynchronously, and the live renderer can
+    # still be *starting* when this is called. Checking for its absence is a
+    # race: it returns before the handoff, and the scene keeps the GPU busy
+    # (skwd started skwd-wall-vk ~0.9 s after the apply, then took ~9 s to
+    # hand off to the static renderer). Wait for the daemon itself to report
+    # every connected output on the static renderer.
+    for i in {1..200}; do
+        json=$(skwd-helm current --json 2>/dev/null) || { sleep 0.1; continue; }
+        live=$(printf '%s' "$json" |
+            jq -r '[.outputs[] | select(.connected and .type != "static")] | length' 2>/dev/null)
+        [ "$live" = "0" ] && return 0
+        sleep 0.1
+    done
+    echo "gt: warning: daemon still on a live renderer after 20s" >&2
+    return 1
+}
+
+stop_spatial_workers() {
+    local dir="$HOME_DIR/.config/quickshell/luciddocks"
+    pkill -f "$dir/depth-engine.py" 2>/dev/null || true
+    pkill -f "$dir/spatial-prep.py" 2>/dev/null || true
+    pkill -f "$dir/spatial-assets.py" 2>/dev/null || true
+    pkill -f "$dir/spatial-warm.py" 2>/dev/null || true
+}
+
+# --- the Lucid shell -------------------------------------------------------
+# The bar, dock, desktop widgets and the pre-created launcher surfaces cost
+# ~3 GB of VRAM and 1-1.7 cores, which is exactly what a game needs. Stop
+# the service while thrift mode is on. The marker also tells hyprland.lua's
+# start-up guard not to resurrect the shell on a config reload.
+shell_pause() {
+    mkdir -p "$GT_CACHE" || return 1
+    # This marker is the "keep the shell down" intent. Write it even when the
+    # shell is already stopped: systemd's ConditionPathExists and the Hyprland
+    # / hotplug guards use it to refuse later starts.
+    printf '%s\n' "$$" >"$SHELL_MARK"
+    systemctl --user is-active --quiet "$SHELL_UNIT" || return 0
+    systemctl --user stop "$SHELL_UNIT" >/dev/null 2>&1 || true
+    return 0
+}
+
+shell_resume() {
+    [ -f "$SHELL_MARK" ] || return 0
+    rm -f "$SHELL_MARK"
+    systemctl --user stop quickshell-launcher.service >/dev/null 2>&1 || true
+    systemctl --user start "$SHELL_UNIT" >/dev/null 2>&1 || true
+    return 0
+}
+
+# Keep the desktop/launcher available: make sure the shell is up and clear a
+# parking marker left by a previous manual thrift toggle.
+shell_ensure() {
+    rm -f "$SHELL_MARK"
+    systemctl --user stop quickshell-launcher.service >/dev/null 2>&1 || true
+    systemctl --user is-active --quiet "$SHELL_UNIT" ||
+        systemctl --user start "$SHELL_UNIT" >/dev/null 2>&1 || true
+    return 0
+}
+
+shell_paused() { [ -f "$SHELL_MARK" ]; }
+
+# --- actions ---------------------------------------------------------------
+enter_thrift() {
+    require_prefs
+    local live line2 wall still glass goo spatial
+
+    live=$(sed -n '1p' "$LIVE_FILE" 2>/dev/null || true)
+    line2=$(sed -n '2p' "$LIVE_FILE" 2>/dev/null || true)
+    wall=$(cat "$WALL_FILE" 2>/dev/null || true)
+
+    # Already active? Keep the original pre-gt preferences. If a new wallpaper
+    # was applied since gt ran, adopt it as the target to restore later.
+    if is_active; then
+        local state_at live_mtime wall_mtime saved_live saved_still
+        state_at=$(state_get '.saved_at'); state_at="${state_at:-0}"
+        live_mtime=$(stat -c %Y "$LIVE_FILE" 2>/dev/null || echo 0)
+        wall_mtime=$(stat -c %Y "$WALL_FILE" 2>/dev/null || echo 0)
+        saved_live=$(state_get '.live')
+        saved_still=$(state_get '.still')
+        if [ "$live_mtime" -gt "$state_at" ] || [ "$wall_mtime" -gt "$state_at" ]; then
+            still=$(resolve_still "$live" "$wall" "$line2") ||
+                still="$saved_still"
+            [ -n "$still" ] && update_state_target "$live" "$still"
+        else
+            live="$saved_live"
+            still=$(resolve_still "$live" "$wall" "$line2") ||
+                still="$saved_still"
+            [ -n "$still" ] && [ "$still" != "$saved_still" ] &&
+                update_state_target "$live" "$still"
+        fi
+    else
+        still=$(resolve_still "$live" "$wall" "$line2") || true
+        [ -n "$still" ] || die "could not find a still for the current wallpaper (live='$live')"
+        save_state "$live" "$still" || die "could not write $STATE"
+    fi
+
+    # 1. glass + goo off (plugin stays loaded; hooks early-out)
+    run_lg --off
+    run_lg --goo-off
+
+    # 2. no depth engine / fake-3D mesh on the still we are about to show.
+    # Motion is switched off globally too: Theme.motionScale = 0 turns every
+    # Theme.dur*/ms() transition into an instant step for the bar, dock,
+    # widgets, launcher and OSD. The old value is kept in gt.json and put back
+    # by `gt off`.
+    write_pref_bools spatialWallpapers=false ||
+        echo "gt: warning: could not set spatialWallpapers=false" >&2
+    write_pref_num motionScale 0 ||
+        echo "gt: warning: could not set motionScale=0" >&2
+    stop_spatial_workers
+
+    # 3. swap the live renderer for the wl_shm still renderer
+    if ! apply_still "$still"; then
+        echo "gt: warning: could not apply still $still; wallpaper left as-is" >&2
+        notify "gt: glass/depth off; wallpaper freeze failed"
+        return 1
+    fi
+    wait_for_static_renderer
+    # The still apply can start a fresh depth job for the path it just
+    # committed; the first stop ran before apply_still, so stop again after
+    # the handoff.
+    stop_spatial_workers
+
+    local now_glass now_goo now_spatial now_motion
+    now_glass=$(pref_bool liquidGlassEnabled true)
+    now_goo=$(pref_bool gooWorkspacesEnabled true)
+    now_spatial=$(pref_bool spatialWallpapers true)
+    now_motion=$(pref_num motionScale 1)
+
+    notify "gt: static wallpaper, glass off, depth off"
+    cat <<EOF
+gt: thrift mode on
+  liquid glass : $(human "$now_glass")
+  workspace goo: $(human "$now_goo")
+  depth / mesh : $(human "$now_spatial")
+  animations   : $(awk -v v="$now_motion" 'BEGIN { print (v > 0 ? "on" : "off") }')
+  wallpaper    : static still
+                 $still
+EOF
+    if [ -n "$(state_get '.live')" ]; then
+        echo "  saved live   : $(state_get '.live')  (restore with: gt --restore)"
+    fi
+    if [ "${GT_KEEP_SHELL:-0}" = "1" ]; then
+        shell_ensure
+    else
+        shell_pause
+    fi
+    return 0
+}
+
+leave_thrift() {
+    require_prefs
+    if [ ! -f "$STATE" ]; then
+        # a previous run may have parked the shell without saving state
+        shell_resume
+        die "no saved gt state; nothing to restore"
+    fi
+    [ "$(state_get '.active')" = "true" ] || die "gt is not active"
+
+    local glass goo spatial motion live still target
+    glass=$(state_get '.prefs.liquidGlassEnabled')
+    goo=$(state_get '.prefs.gooWorkspacesEnabled')
+    spatial=$(state_get '.prefs.spatialWallpapers')
+    motion=$(state_get '.prefs.motionScale')
+    live=$(state_get '.live')
+    still=$(state_get '.still')
+
+    # goo first: lg --on/--off applies the effective goo state it finds.
+    case "$goo" in
+        true) run_lg --goo-on ;;
+        false) run_lg --goo-off ;;
+    esac
+    case "$glass" in
+        true) run_lg --on ;;
+        false) run_lg --off ;;
+    esac
+
+    if [ -n "$live" ]; then
+        case "$live" in
+            skwd:*) target="${live#skwd:}" ;;
+            *) target="$live" ;;
+        esac
+    else
+        target="$still"
+    fi
+
+    # Put the wallpaper back before re-enabling spatial: if the saved wallpaper
+    # is a scene, SpatialWall must see the scene and never build depth for the
+    # still that was on screen during thrift mode.
+    if [ -n "$target" ] && { [ -e "$target" ] || [ "${target#we:}" != "$target" ]; }; then
+        if command -v skwd-helm >/dev/null 2>&1; then
+            skwd-helm apply "$target" >/dev/null 2>&1 ||
+                echo "gt: warning: could not re-apply $target" >&2
+        elif command -v awww >/dev/null 2>&1 && [ -f "$target" ]; then
+            awww img "$target" >/dev/null 2>&1 || true
+        fi
+    fi
+
+    case "$spatial" in
+        true) write_pref_bools spatialWallpapers=true ;;
+        false) write_pref_bools spatialWallpapers=false ;;
+    esac
+
+    # Put the animation speed back exactly as it was before thrift mode.
+    case "$motion" in
+        ''|*[!0-9.]*) motion=1 ;;
+    esac
+    write_pref_num motionScale "$motion" ||
+        echo "gt: warning: could not restore motionScale" >&2
+
+    rm -f "$STATE"
+    # start the shell before the toast: it owns org.freedesktop.Notifications
+    shell_resume
+    notify "gt: restored glass/shader state and live wallpaper"
+    cat <<EOF
+gt: thrift mode off
+  liquid glass : $(human "${glass:-true}")
+  workspace goo: $(human "${goo:-true}")
+  depth / mesh : $(human "${spatial:-true}")
+  wallpaper    : ${target:-unchanged}
+EOF
+}
+
+human() { [ "$1" = "true" ] && echo on || echo off; }
+
+show_status() {
+    require_prefs
+    local spatial glass goo motion live still
+    glass=$(pref_bool liquidGlassEnabled true)
+    goo=$(pref_bool gooWorkspacesEnabled true)
+    spatial=$(pref_bool spatialWallpapers true)
+    motion=$(pref_num motionScale 1)
+    live=$(sed -n '1p' "$LIVE_FILE" 2>/dev/null || true)
+    still=$(sed -n '2p' "$LIVE_FILE" 2>/dev/null || true)
+
+    echo "liquid glass : $(human "$glass")"
+    echo "workspace goo: $(human "$goo")"
+    echo "depth / mesh : $(human "$spatial")"
+    echo "animations   : $(awk -v v="$motion" 'BEGIN { print (v > 0 ? "on" : "off") }')"
+    echo "lucid shell  : $(shell_paused && echo paused || echo running)"
+    if is_active; then
+        echo "gt           : active (saved $(state_get '.saved_at'))"
+        echo "saved live   : $(state_get '.live')"
+    else
+        echo "gt           : inactive"
+    fi
+    local types
+    types=$(skwd-helm current --json 2>/dev/null |
+        jq -r '[.outputs[] | select(.connected) | .type] | unique | join(",")' 2>/dev/null)
+    case "$types" in
+        "") echo "renderer     : unknown" ;;
+        static) echo "renderer     : static (all connected outputs)" ;;
+        *) echo "renderer     : live ($types)" ;;
+    esac
+    [ -n "$still" ] && echo "still        : $still"
+    [ -n "$live" ] && echo "live target  : $live"
+    return 0
+}
+
+case "${1:-toggle}" in
+    ""|toggle|--toggle)
+        if is_active; then leave_thrift; else enter_thrift; fi ;;
+    on|--on|enable|start)
+        enter_thrift ;;
+    off|--off|restore|--restore|disable|stop)
+        leave_thrift ;;
+    status|--status)
+        show_status ;;
+    help|-h|--help)
+        usage ;;
+    *)
+        echo "gt: unknown argument '$1'" >&2
+        usage >&2
+        exit 2 ;;
+esac

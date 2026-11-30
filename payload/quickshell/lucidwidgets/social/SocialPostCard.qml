@@ -213,6 +213,123 @@ Item {
     }
     readonly property var visualMedia: card.mediaList.filter((m) => m.kind !== "link" && m.kind !== "embed").concat(card.bodyGifMedia).concat(card.bodyVideoMedia)
     readonly property bool hideExternalLinks: card.visualMedia.some((m) => m.kind === "video")
+    // Any post with a still image uses that image as the card background:
+    // uniformly scaled, centred, cropped to the card (never stretched). The
+    // inline image slot stays in the flow as empty space.
+    readonly property var coverMedia: {
+        var media = card.mediaList;
+        for (var i = 0; i < media.length; i++) {
+            var value = media[i] || ({});
+            if (String(value.kind || "") !== "image")
+                continue;
+            var mime = String(value.mime || "").toLowerCase();
+            var url = String(value.url || value.thumbnail_url || "").toLowerCase();
+            // Animated pictures keep their player in the inline row instead
+            // of freezing as a background.
+            if (mime === "image/gif" || /\.gif(?:[?#]|$)/.test(url))
+                continue;
+            return value;
+        }
+        return null;
+    }
+    // Load the cheapest rendition first, then the original as soon as the
+    // first one is on screen. The full image overlays the thumbnail, so the
+    // card never waits for the largest file to show a picture.
+    readonly property string coverThumbSource: {
+        var value = card.coverMedia;
+        if (value === null)
+            return "";
+        return String(value.thumbnail_url || value.url || "");
+    }
+    readonly property string coverFullSource: {
+        var value = card.coverMedia;
+        if (value === null)
+            return "";
+        return String(value.url || value.thumbnail_url || "");
+    }
+    readonly property string coverSource: card.coverFullSource
+    readonly property bool coverActive: (card.coverThumbSource !== "" || card.coverFullSource !== "")
+        && (coverImage.status !== Image.Error || coverFullImage.status !== Image.Error)
+    readonly property real coverSlotHeight: {
+        var value = card.coverMedia;
+        if (!card.coverActive || value === null)
+            return 0;
+        var width = Number(value.width || 0);
+        var height = Number(value.height || 0);
+        // Same height the inline image used to reserve: the cover stays in the
+        // flow as an empty slot, while the picture itself is the card
+        // background.
+        var ratio = width > 0 && height > 0 ? height / width : 0.5625;
+        if (!(width > 0 && height > 0) && coverImage.implicitWidth > 0
+                && coverImage.implicitHeight > 0)
+            ratio = coverImage.implicitHeight / coverImage.implicitWidth;
+        else if (!(width > 0 && height > 0) && coverFullImage.implicitWidth > 0
+                && coverFullImage.implicitHeight > 0)
+            ratio = coverFullImage.implicitHeight / coverFullImage.implicitWidth;
+        return Math.max(Theme.dp(96), mediaColumn.width * ratio);
+    }
+    readonly property color cardFill: card.hovered ? Theme.surfaceHighest : Theme.surfaceHigh
+    readonly property real coverLuminance: {
+        var extra = card.post.extra || ({});
+        var value = extra.cover_luminance;
+        if (value !== undefined && value !== null) {
+            var number = Number(value);
+            if (isFinite(number) && number >= 0)
+                return number;
+        }
+        return coverTone.measured ? coverTone.luminance : -1;
+    }
+    readonly property bool coverMeasured: card.coverLuminance >= 0
+    readonly property real coverToneLuminance: coverTone.measured ? coverTone.luminance : -1
+    // Mean luma at or above this reads as a light cover: use dark ink.
+    readonly property bool coverLight: card.coverMeasured && card.coverLuminance >= 0.58
+    readonly property real coverTopFadeHeight: Math.min(Theme.dp(200), card.height)
+    readonly property real coverBottomFadeHeight: Math.min(
+        Theme.dp((card.commentCount > 0 || card.previewComments.length > 0) ? 200 : 50),
+        card.height)
+    // While the pointer rests on the expand target, fade the edge gradients
+    // away so the whole picture can be inspected before opening it.
+    property bool coverHovered: false
+    // A measured light cover gets dark ink; everything else gets white ink
+    // over a dark scrim. That covers remote images too, whose Canvas pixels
+    // are cross-origin and cannot be measured reliably.
+    readonly property bool coverDarkInk: card.coverActive && card.coverMeasured && card.coverLight
+    readonly property bool coverNeedsScrim: card.coverActive && !card.coverDarkInk
+    readonly property color cardInk: card.coverActive
+        ? (card.coverDarkInk ? "#151515" : "#ffffff")
+        : (card.host ? card.host.ink : Theme.text)
+    readonly property color cardInkDim: card.coverActive
+        ? (card.coverDarkInk ? Qt.rgba(0, 0, 0, 0.72) : Qt.rgba(1, 1, 1, 0.86))
+        : (card.host ? card.host.inkDim : Theme.subtext)
+    readonly property color cardInkFaint: card.coverActive
+        ? (card.coverDarkInk ? Qt.rgba(0, 0, 0, 0.58) : Qt.rgba(1, 1, 1, 0.68))
+        : (card.host ? card.host.inkFaint : Theme.subtextDim)
+    readonly property color cardLink: card.coverActive
+        ? (card.coverDarkInk ? "#0b57d0" : "#9ecbff")
+        : Theme.primary
+    readonly property color chromeInk: card.coverActive ? card.cardInk : (card.host ? card.host.ink : Theme.text)
+    readonly property color chromeInkDim: card.coverActive ? card.cardInkDim : (card.host ? card.host.inkDim : Theme.subtext)
+    readonly property color chromeInkFaint: card.coverActive ? card.cardInkFaint : (card.host ? card.host.inkFaint : Theme.subtextDim)
+    // Keep the link media in bodyUrl, but do not paint the cover twice in the
+    // inline media row.
+    readonly property var inlineMedia: {
+        var all = card.visualMedia;
+        // If the background copy could not be decoded, fall back to painting
+        // the picture in the inline row instead of losing it altogether.
+        if (card.coverMedia === null || !card.coverActive)
+            return all;
+        var coverId = String(card.coverMedia.id || "");
+        var out = [];
+        for (var i = 0; i < all.length; i++) {
+            var item = all[i];
+            if (item === card.coverMedia)
+                continue;
+            if (coverId !== "" && String(item.id || "") === coverId)
+                continue;
+            out.push(item);
+        }
+        return out;
+    }
     readonly property var linkedUrlList: {
         var out = [];
         for (var key in card.linkedUrls)
@@ -392,13 +509,41 @@ Item {
         return text.replace(/\n/g, "<br>");
     }
 
+    function openCover() {
+        if (!card.coverActive || card.coverMedia === null || !card.host
+                || !card.host.openMediaViewer)
+            return ;
+        var board = card.host.board;
+        if (!board)
+            return ;
+        var origin = card.mapToItem(board, 0, 0);
+        card.host.openMediaViewer(card.coverMedia,
+            Qt.rect(origin.x, origin.y, card.width, card.height),
+            card.coverFullSource !== "" ? card.coverFullSource : card.coverThumbSource,
+            Math.max(1, Math.round(card.width)),
+            Math.max(1, Math.round(card.height)), 0);
+    }
+
     SquircleRect {
         anchors.fill: parent
         radius: Theme.rad(20)
-        fillColor: card.hovered ? Theme.surfaceHighest : Theme.surfaceHigh
+        fillColor: card.cardFill
         borderWidth: 1
-        borderColor: Theme.alpha(card.host ? card.host.ink : Theme.text, card.hovered ? 0.14 : 0.07)
+        borderColor: Theme.alpha(card.cardInk, card.hovered ? 0.14 : 0.07)
         smoothing: Prefs.squircleF
+
+        PatternOverlay {
+            anchors.fill: parent
+            radius: parent.radius
+            smoothing: Prefs.squircleF
+            intensity: 0.7
+            surfaceFill: parent.fillColor
+            // The pattern is a full-card layer + shader. It is decoration, not
+            // content, so it can step aside while the list is moving. Use the
+            // stable scroll flag, not the per-notch moving/wheel state.
+            allowed: !(card.host && (card.host.feedScrolling
+                || card.host.threadScrolling))
+        }
 
         Behavior on fillColor {
             ColorAnimation {
@@ -436,6 +581,114 @@ Item {
         }
     }
 
+    // Nexus covers paint the whole card, behind every row. The image is
+    // uniformly scaled and centred (crop, never stretch); the top and bottom
+    // 50 px fade into the card fill so the card edges stay soft.
+    SquircleClip {
+        id: coverLayer
+
+        anchors.fill: parent
+        radius: Theme.rad(20)
+        smoothing: Prefs.squircleF
+        color: "transparent"
+        visible: card.coverActive
+
+        Image {
+            id: coverImage
+
+            anchors.fill: parent
+            source: card.coverThumbSource
+            fillMode: Image.PreserveAspectCrop
+            horizontalAlignment: Image.AlignHCenter
+            verticalAlignment: Image.AlignVCenter
+            asynchronous: true
+            smooth: true
+            mipmap: true
+            cache: true
+            visible: status === Image.Ready
+        }
+
+        // The original lands over the thumbnail as soon as the thumbnail is
+        // ready; the card keeps showing the small copy until then.
+        Image {
+            id: coverFullImage
+
+            anchors.fill: parent
+            source: card.coverFullSource !== "" && card.coverFullSource !== card.coverThumbSource
+                && (card.coverThumbSource === "" || coverImage.status === Image.Ready
+                    || coverImage.status === Image.Error)
+                ? card.coverFullSource : ""
+            fillMode: Image.PreserveAspectCrop
+            horizontalAlignment: Image.AlignHCenter
+            verticalAlignment: Image.AlignVCenter
+            asynchronous: true
+            smooth: true
+            mipmap: true
+            cache: true
+            visible: status === Image.Ready
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            color: "#000000"
+            opacity: 0.28
+            visible: card.coverNeedsScrim
+        }
+
+        Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            height: card.coverTopFadeHeight
+            opacity: card.coverHovered ? 0 : 1
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: Theme.alpha(card.cardFill, 0.5) }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Theme.durSlowEffects
+                    easing.type: Easing.OutCubic
+                }
+
+            }
+
+        }
+
+        Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: card.coverBottomFadeHeight
+            opacity: card.coverHovered ? 0 : 1
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 1.0; color: Theme.alpha(card.cardFill, 0.5) }
+            }
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Theme.durSlowEffects
+                    easing.type: Easing.OutCubic
+                }
+
+            }
+
+        }
+
+    }
+
+    SquircleRect {
+        anchors.fill: parent
+        radius: Theme.rad(20)
+        fillColor: "transparent"
+        borderWidth: 1
+        borderColor: Theme.alpha(card.cardInk, card.hovered ? 0.14 : 0.07)
+        smoothing: Prefs.squircleF
+        visible: card.coverActive
+    }
+
     ColumnLayout {
         id: column
 
@@ -447,11 +700,58 @@ Item {
             Layout.fillWidth: true
             spacing: Theme.dp(9)
 
-            SocialAvatar {
+            Item {
                 Layout.alignment: Qt.AlignTop
-                author: card.post.author || ({})
-                source: card.post.source || ""
-                size: card.detail ? Theme.dp(42) : Theme.dp(34)
+                Layout.preferredWidth: card.detail ? Theme.dp(42) : Theme.dp(34)
+                Layout.preferredHeight: card.detail ? Theme.dp(42) : Theme.dp(34)
+
+                SocialAvatar {
+                    id: postAuthorAvatar
+
+                    anchors.fill: parent
+                    author: card.post.author || ({})
+                    source: card.post.source || ""
+                    size: parent.width
+                    sourceScale: 6
+                    // Decode off the main thread. A recycled delegate can show
+                    // the previous face for a frame, but a synchronous decode
+                    // of every new avatar is a visible stall while scrolling.
+                    asyncLoad: true
+                    online: card.host ? card.host.companionOnline(
+                        String(card.post.source || ""),
+                        String((card.post.author || {}).id || ""),
+                        String(card.post.created_at || "")) : false
+                    statusVisible: String(card.post.source || "") !== ""
+                    opacity: 1 - postFace.reveal
+                }
+
+                SpatialFace {
+                    id: postFace
+
+                    anchors.fill: parent
+                    source: postAuthorAvatar.pictureSource
+                    author: card.post.author || ({})
+                    sourceId: card.post.source || ""
+                    size: parent.width
+                    radius: postAuthorAvatar.radius
+                    smoothing: postAuthorAvatar.smoothing
+                    // Feed faces are 34–42 px. The real-depth shader reads the
+                    // same depth map without a per-card View3D, which is the
+                    // difference between a smooth list and a GPU queue.
+                    meshEnabled: false
+                    // The feed face is 34–42 px. Spawning the depth engine for
+                    // every card put a pool of Python workers on the CPU at the
+                    // exact moment content was loading in; a radial map is
+                    // visually identical at this size and costs one shader.
+                    syntheticDepth: true
+                    revealDuration: 200
+                    online: postAuthorAvatar.online
+                    statusVisible: postAuthorAvatar.statusVisible
+                    active: Prefs.spatialWallpapers && Prefs.motionScale > 0
+                        && !(card.host && (card.host.feedScrolling
+                            || card.host.threadScrolling))
+                    z: 1
+                }
 
                 TapHandler {
                     acceptedButtons: Qt.LeftButton
@@ -463,6 +763,19 @@ Item {
 
                 HoverHandler {
                     cursorShape: Qt.PointingHandCursor
+                    onPointChanged: {
+                        var p = point.position;
+                        postFace.pointerX = Math.max(-1, Math.min(1,
+                            (p.x / Math.max(1, width)) * 2 - 1));
+                        postFace.pointerY = Math.max(-1, Math.min(1,
+                            (p.y / Math.max(1, height)) * 2 - 1));
+                    }
+                    onHoveredChanged: {
+                        if (!hovered) {
+                            postFace.pointerX = 0;
+                            postFace.pointerY = 0;
+                        }
+                    }
                 }
 
             }
@@ -485,7 +798,7 @@ Item {
                             width: Math.min(parent.width, implicitWidth)
                             role: "titleSmall"
                             text: (card.post.author || {}).display_name || (card.post.author || {}).handle || Tr.t("Someone")
-                            color: card.host ? card.host.ink : Theme.text
+                            color: card.chromeInk
                             elide: Text.ElideRight
                         }
 
@@ -533,7 +846,7 @@ Item {
                         Layout.alignment: Qt.AlignVCenter
                         role: "labelSmall"
                         text: card.host ? card.host.ago(card.host.feedTimeText(card.post)) : ""
-                        color: card.host ? card.host.inkFaint : Theme.subtextDim
+                        color: card.chromeInkFaint
                     }
 
                 }
@@ -551,7 +864,7 @@ Item {
                 Layout.fillWidth: true
                 role: card.detail ? "titleMedium" : "titleSmall"
                 text: card.titleText
-                color: card.host ? card.host.ink : Theme.text
+                color: card.cardInk
                 wrapMode: Text.Wrap
             }
 
@@ -594,7 +907,8 @@ Item {
                     stripUrls: card.gifUrls
                     maxChars: card.detail ? 0 : 280
                     lineHeight: 1.12
-                    ink: card.host ? card.host.inkDim : Theme.subtext
+                    ink: card.cardInkDim
+                    linkColor: card.cardLink
                     onLinkActivated: (link) => card.host.openContentLink(link, card.post.source, card.post)
                     onClicked: card.activated()
                 }
@@ -619,11 +933,30 @@ Item {
             id: mediaColumn
 
             Layout.fillWidth: true
-            Layout.topMargin: card.visualMedia.length > 0 ? Theme.dp(2) : 0
+            Layout.topMargin: (card.inlineMedia.length > 0 || card.coverActive) ? Theme.dp(2) : 0
             spacing: Theme.dp(8)
+            visible: card.inlineMedia.length > 0 || card.coverActive
+
+            // The inline picture used to occupy this height. Keep the slot so
+            // the card layout does not change; the cover now paints behind it.
+            Item {
+                width: mediaColumn.width
+                height: card.coverActive ? card.coverSlotHeight : 0
+                visible: card.coverActive
+
+                HoverHandler {
+                    cursorShape: Qt.PointingHandCursor
+                    onHoveredChanged: card.coverHovered = hovered
+                }
+
+                TapHandler {
+                    acceptedButtons: Qt.LeftButton
+                    onTapped: card.openCover()
+                }
+            }
 
             Repeater {
-                model: card.visualMedia
+                model: card.inlineMedia
 
                 SocialMedia {
                     required property var modelData
@@ -633,7 +966,7 @@ Item {
                     value: modelData
                     host: card.host
                     maxHeight: Number.POSITIVE_INFINITY
-                    ink: card.host ? card.host.ink : Theme.text
+                    ink: card.cardInk
                     onExpandRequested: (value, from, previewSource, previewWidth, previewHeight) => card.host.openMediaViewer(value, from, previewSource, previewWidth, previewHeight)
                 }
 
@@ -646,6 +979,8 @@ Item {
             Layout.topMargin: Theme.dp(2)
             target: card.post
             host: card.host
+            ink: card.chromeInk
+            inkDim: card.chromeInkDim
             compact: true
             showAddButton: false
         }
@@ -661,7 +996,7 @@ Item {
                 liked: card.liked
                 count: card.likeCount
                 enabled: card.canLike
-                ink: card.host ? card.host.inkDim : Theme.subtext
+                ink: card.chromeInkDim
                 onClicked: card.likeClicked()
             }
 
@@ -679,7 +1014,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         name: "chat"
                         size: Theme.dp(18)
-                        color: card.host ? card.host.inkDim : Theme.subtext
+                        color: card.chromeInkDim
                     }
 
                     LText {
@@ -687,14 +1022,14 @@ Item {
                         role: "labelMedium"
                         text: card.commentCount >= 0 ? card.commentCount : ""
                         visible: !card.detail && card.commentCount >= 0
-                        color: card.host ? card.host.inkDim : Theme.subtext
+                        color: card.chromeInkDim
                     }
 
                 }
 
                 StateLayer {
                     radius: Theme.pill(height)
-                    tint: card.host ? card.host.inkDim : Theme.subtext
+                    tint: card.chromeInkDim
                     onClicked: card.replyClicked()
                 }
 
@@ -712,12 +1047,12 @@ Item {
                     anchors.centerIn: parent
                     name: "mood"
                     size: Theme.dp(17)
-                    color: card.host ? card.host.inkDim : Theme.subtext
+                    color: card.chromeInkDim
                 }
 
                 StateLayer {
                     radius: Theme.pill(height)
-                    tint: card.host ? card.host.inkDim : Theme.subtext
+                    tint: card.chromeInkDim
                     onClicked: {
                         if (card.host && card.host.requestEmojiCatalog)
                             card.host.requestEmojiCatalog();
@@ -739,7 +1074,7 @@ Item {
             LText {
                 role: "labelSmall"
                 text: (card.post.extra || {}).views ? (card.host ? card.host.count(card.post.extra.views) + " views" : card.post.extra.views + " views") : ""
-                color: card.host ? card.host.inkFaint : Theme.subtextDim
+                color: card.chromeInkFaint
                 visible: text !== ""
             }
 
@@ -799,7 +1134,7 @@ Item {
                                     width: Math.min(parent.width, implicitWidth)
                                     role: "labelLarge"
                                     text: (modelData.author || {}).display_name || (modelData.author || {}).handle || Tr.t("Someone")
-                                    color: card.host ? card.host.ink : Theme.text
+                                    color: card.chromeInk
                                     elide: Text.ElideRight
                                 }
 
@@ -830,7 +1165,7 @@ Item {
                                     ? card.host.previewRich(body, Theme.typeSize("bodySmall") + 2)
                                     : body.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
                             }
-                            color: card.host ? card.host.inkDim : Theme.subtext
+                            color: card.chromeInkDim
                             wrapMode: Text.Wrap
                             maximumLineCount: card.post.source === "discord" ? 3 : 2
                             elide: Text.ElideRight
@@ -892,5 +1227,19 @@ Item {
             }
         }
     }
+
+    // Painted last and nearly transparent so Canvas is on-screen enough to
+    // run; the 8x8 readback feeds the text-colour choice.
+    CoverTone {
+        id: coverTone
+
+        x: 0
+        y: 0
+        width: 8
+        height: 8
+        opacity: 0.01
+        source: card.coverSource.indexOf("file://") === 0 ? card.coverSource : ""
+    }
+
 
 }

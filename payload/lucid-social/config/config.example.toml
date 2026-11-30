@@ -1,0 +1,111 @@
+# Copy to ~/.config/lucid-social/config.toml and keep secrets in the environment.
+# Every string supports ${VAR} and ${VAR:-fallback} expansion.
+
+schema = 1
+
+[feed]
+limit = 20              # cards per widget fetch
+comment_preview = 3     # comments included in the feed payload
+max_comments = 60       # comments loaded when a post is opened
+refresh_seconds = 60   # widget refresh cadence
+
+[cache]
+ttl_seconds = 45
+streams_ttl_seconds = 3600
+emoji_ttl_seconds = 21600   # launcher emoji inventory
+gif_ttl_seconds = 21600     # launcher favourite GIFs
+
+# The widget posts through the service.  If your Lucid commenting system owns
+# posting, point this at it; it receives a JSON request on stdin and returns a
+# canonical Comment on stdout.  See docs/COMMENTING.md.
+[comments]
+relay_command = []
+allow_local_outbox = true
+
+[sources.hackernews]
+enabled = true
+streams = ["front_page", "new", "best", "ask", "show"]
+users = []              # ["pg", "dang"]
+min_new_score = 7        # the "new" stream hides stories below this score
+
+[sources.bluesky]
+enabled = true
+handle = ""             # your handle, needed for the Following timeline
+app_password = "${LUCID_BSKY_APP_PASSWORD}"
+handles = ["bsky.app"]  # public author streams
+feeds = []              # at://did:.../app.bsky.feed.generator/...
+searches = []
+home = false            # requires handle + app_password
+
+[sources.youtube]
+enabled = true
+api_key = "${YOUTUBE_API_KEY}"     # optional; RSS streams work without it
+channels = []           # UC...
+playlists = []          # PL...
+searches = []
+
+[sources.nexusmods]
+enabled = true
+api_key = "${NEXUS_API_KEY}"
+# The only stream is "notifications": updates to the mods you track.
+
+[sources.discord]
+enabled = true
+# Personal user tokens only. Discord does not officially allow third-party
+# clients, so this can put the account at risk.
+user_token = "${DISCORD_USER_TOKEN}"
+guilds = []             # every viewable text/news channel becomes a stream
+channels = []           # explicit channel ids, in addition to guilds
+auto_guilds = true      # list every guild you are a member of
+include_channel_streams = false  # one stream per server; enable for per-channel rows
+max_guilds = 50
+include_dms = true      # direct and group DMs become streams
+max_dms = 20
+group_window_seconds = 7200
+# The local Discord instance this account belongs to. Empty = ~/.config/discord.
+# local_data_dir = "~/.config/discord-alt1"
+# local_binary = "/usr/bin/discord"
+
+# Multiple accounts. The source sheet can add these too; in config they look
+# like this. Each entry inherits the keys above and overrides locally.
+# [[sources.discord.accounts]]
+# name = "personal"
+# user_token = "${DISCORD_USER_TOKEN}"
+# local_data_dir = "~/.config/discord"
+# include_dms = true
+# auto_guilds = true
+#
+# [[sources.discord.accounts]]
+# name = "alt"
+# user_token = "${DISCORD_TOKEN_ALT}"
+# local_data_dir = "~/.config/discord-alt1"
+# include_dms = true
+
+# Browser sign-in for X and YouTube. These are app registrations, not user
+# tokens: register an OAuth client once and every user only clicks "Sign in".
+# The redirect URI must match the one registered with the provider.
+[oauth.x]
+client_id = "${LUCID_X_CLIENT_ID}"
+client_secret = "${LUCID_X_CLIENT_SECRET}"   # optional for a public PKCE client
+redirect_uri = "http://127.0.0.1:17654/callback"
+
+[oauth.youtube]
+client_id = "${LUCID_GOOGLE_CLIENT_ID}"
+client_secret = "${LUCID_GOOGLE_CLIENT_SECRET}"
+redirect_uri = "http://127.0.0.1:17655/callback"
+
+[sources.twitter]
+enabled = true
+# Read the rendered timeline from a logged-in browser instead of paying for API
+# reads. Start Helium/Chromium with --remote-debugging-port=9222 on loopback.
+# This is read-only, can break when X changes its markup, and scraping may
+# violate X's terms.
+# browser_cdp = "http://127.0.0.1:9222"
+# browser_actions = false   # allow like/reply through the browser
+# browser_refresh_seconds = 300  # 3-7 min, randomized skew toward 3
+bearer_token = "${X_BEARER_TOKEN}"       # app-only reads: users, search, lists
+user_token = "${X_USER_TOKEN}"           # user context: home, like, reply
+users = []              # ["jack"]
+lists = []
+queries = []            # ["lucid -filter:retweets"]
+home = false

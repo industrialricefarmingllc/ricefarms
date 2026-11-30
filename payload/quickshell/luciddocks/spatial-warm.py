@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Warm the spatial cache for a folder, one wallpaper at a time.
+"""Warm the spatial and drawing caches for a folder, one wallpaper at a time.
 
     spatial-warm.py --model da3-mono --dir ~/Pictures/wallpapers/matugen
 
-Runs the same depth + matte pipeline the picker/apply path uses, so a wallpaper
-that has already been warmed applies without generating anything. It is meant
-to run at nice 19 on AC power; Lucid stops it on battery and while a real
-wallpaper is being generated.
+Runs the same depth + matte pipeline the picker/apply path uses, and prepares
+skwd's drawing artifact (ink map + per-pixel stroke order) for the wallpaper
+apply transition. A wallpaper that has already been warmed therefore applies
+without generating either. It is meant to run at nice 19 on AC power; Lucid
+stops it on battery and while a real wallpaper is being generated.
 
 Prints one JSON object per line so a caller can follow it.
 """
@@ -109,6 +110,8 @@ def main() -> int:
     parser.add_argument("--image-zoom", type=float, default=1.16)
     parser.add_argument("--mesh-tool",
                         default=str(Path.home() / ".local/bin/kos-mesh-cache"))
+    parser.add_argument("--drawing-prep",
+                        default=str(Path.home() / ".config/quickshell/luciddocks/drawing-prep.sh"))
     args = parser.parse_args()
 
     queue = []
@@ -134,6 +137,7 @@ def main() -> int:
     if not mesh_tool.is_file():
         fallback = HERE.parent / "lucidspatial3d/build/out/kos-mesh-cache"
         mesh_tool = fallback if fallback.is_file() else None
+    drawing_prep = Path(args.drawing_prep).expanduser()
     state_path = depth_engine.cache_root() / "warm-state-v1.json"
     state = load_state(state_path)
     signature = {
@@ -142,12 +146,41 @@ def main() -> int:
         "image_zoom": float(args.image_zoom),
     }
 
+    def warm_drawing(path: Path) -> bool:
+        """Prepare skwd's drawing artifact for this wallpaper.
+
+        drawing-prep.sh is cache-aware (content SHA under
+        ~/.cache/liquid-shell/drawings), so a repeat sweep only hashes the
+        file. The script's own flock makes a live reveal and this sweep hand
+        the work to whichever got there first instead of both running the
+        ONNX pack on the same picture.
+        """
+        global _child
+        if not drawing_prep.is_file():
+            return True
+        try:
+            _child = subprocess.Popen([str(drawing_prep), str(path)],
+                                      stdout=subprocess.DEVNULL,
+                                      stderr=subprocess.DEVNULL)
+            _child.wait()
+            ok = _child.returncode == 0
+            _child = None
+            return ok
+        except Exception as error:  # noqa: BLE001
+            _child = None
+            emit({"state": "drawing-error", "path": str(path), "error": str(error)})
+            return False
+
     done = 0
     warmed = 0
     for path in queue:
         if args.limit and warmed >= args.limit:
             break
         try:
+            # Drawing preparation first: it is what the user sees the moment
+            # the wallpaper is applied, and it does not depend on depth. A
+            # cached depth entry therefore still gets its drawing warmed.
+            warm_drawing(path)
             marker = identity(path)
             entry = state.get(str(path))
             if (entry and all(entry.get(key) == value for key, value in marker.items())

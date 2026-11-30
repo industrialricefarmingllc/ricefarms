@@ -1,0 +1,27 @@
+{
+  "id": "halloween-2",
+  "title": "Halloween Pattern - 2",
+  "tags": [
+    "halloween",
+    "bats",
+    "skull"
+  ],
+  "mode": "fill",
+  "colors": 4,
+  "tile": {
+    "width": 150.0,
+    "height": 150.0
+  },
+  "geometry": {
+    "ink": 0.492,
+    "seam_ratio": 0.765,
+    "seam_step": 0.0312
+  },
+  "defaults": {
+    "scale": 512,
+    "opacity": 0.2
+  },
+  "source": "https://pattern.monster/halloween-2",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

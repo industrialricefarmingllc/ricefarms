@@ -133,6 +133,15 @@ Item {
             onClicked: Capture.setSystem(!Capture.system)
         }
 
+        ShotButton {
+            anchors.verticalCenter: parent.verticalCenter
+            icon: "mouse"
+            tip: Capture.cursor ? "The pointer is in it" : "The pointer is left out"
+            tipAbove: pill.tipAbove
+            checked: Capture.cursor
+            onClicked: Capture.setCursor(!Capture.cursor)
+        }
+
         Button {
             anchors.verticalCenter: parent.verticalCenter
             variant: "filled"

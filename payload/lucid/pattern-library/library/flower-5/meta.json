@@ -1,0 +1,26 @@
+{
+  "id": "flower-5",
+  "title": "Flower - 5",
+  "tags": [
+    "flower",
+    "floral"
+  ],
+  "mode": "fill",
+  "colors": 5,
+  "tile": {
+    "width": 50.0,
+    "height": 50.0
+  },
+  "geometry": {
+    "ink": 0.284,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 267,
+    "opacity": 0.25
+  },
+  "source": "https://pattern.monster/flower-5",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

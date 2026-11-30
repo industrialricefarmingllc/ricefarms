@@ -44,7 +44,7 @@ namespace {
 #define LG_NAME "liquid-glass-hypr"
 #define LG_DESC "Real-time liquid glass for layers + windows (in-render-pass) + gooey workspace morph"
 #define LG_AUTHOR "Lucid"
-#define LG_VERSION "0.8.36"
+#define LG_VERSION "0.8.37"
 
 HANDLE PHANDLE = nullptr;
 CFunctionHook* G_HOOK = nullptr;
@@ -78,6 +78,47 @@ void pruneDeadWindows() {
 
 CHyprSignalListener G_MOUSE_MOVE;
 CHyprSignalListener G_RIM_STAGE;
+
+// The cursor is drawn into the work buffer after the glass pass. On the next
+// frame a small pointer move damages only the cursor rect, so a capture blit
+// can still read the old cursor/shadow pixels and leave a dark rectangular
+// trail until the pointer stops. Damage the whole body of any layer whose
+// glass is under (or within the shadow reach of) the pointer, forcing the
+// scene beneath to repaint before the capture.
+void damageGlassUnderPointer() {
+    if (!g_pInputManager)
+        return;
+    const Vector2D cur = g_pInputManager->getMouseCoordsInternal();
+    if (!std::isfinite(cur.x) || !std::isfinite(cur.y))
+        return;
+    static Vector2D last{std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN()};
+    const bool hadLast = std::isfinite(last.x) && std::isfinite(last.y);
+    // 64 px covers a large cursor plus its shadow. The cold path only runs
+    // while the pointer is actually over/near a glass surface.
+    auto touch = [](const Vector2D& p) {
+        for (const auto& [_, layer] : *LAYERS)
+            if (layer)
+                layer->damageBodyIfNear(p, 64.0);
+        for (const auto& [_, glass] : *WINDOWS)
+            if (glass)
+                glass->damageBodyIfNear(p, 64.0);
+        // Software cursors (cursor:no_hardware_cursors=1, needed on this
+        // NVIDIA setup so the pointer does not vanish when idle) are painted
+        // into the work buffer. Any capture taken this frame -- the shared
+        // pre-window backdrop, an opaque window's border/shadow ring -- can
+        // still read the previous frame's cursor there even when no tracked
+        // glass body contains it. Repaint a cursor-sized box over the old and
+        // new positions before those captures run. Cheap: two small boxes per
+        // throttled pointer event, no scene-wide invalidation.
+        g_pHyprRenderer->damageBox(CBox{p.x - 64.0, p.y - 64.0, 128.0, 128.0});
+    };
+    touch(cur);
+    // A warp (tablet, pointer jump) leaves the old ghost behind: damage the
+    // previous position as well so the trail is cleared in the same frame.
+    if (hadLast && (std::abs(last.x - cur.x) > 0.5 || std::abs(last.y - cur.y) > 0.5))
+        touch(last);
+    last = cur;
+}
 
 // Pointer motion must rotate the rim on every glass surface, not only the one
 // under the pointer. Damage the known edge bands of every tracked surface.
@@ -121,14 +162,54 @@ void onMouseMove(Vector2D, Event::SCallbackInfo&) {
     if (s_lastMoveDamage.time_since_epoch().count() != 0 && now - s_lastMoveDamage < std::chrono::milliseconds(16))
         return;
     s_lastMoveDamage = now;
+    damageGlassUnderPointer();
     damageAllGlassRims();
+}
+
+// The plugin's window border glass draws its drop shadow well outside the
+// window box, and Hyprland only damages the window + its own decoration. When
+// a window moves or resizes, the outer part of that soft shadow used to stay
+// on screen as a dark, perfectly rectangular rectangle. Track the last padded
+// box per window and damage the old one when the geometry changes or the
+// window disappears.
+static std::unordered_map<const void*, CBox> s_lastShadowHalos;
+
+static void trackWindowShadowHalos() {
+    if (lg::getInt("plugin:liquidglass:enabled", 1) == 0)
+        return;
+    const float shBlur = lg::getFloat("plugin:liquidglass:shadow_blur", 57.0f) * 0.25f;
+    const float shX = lg::getFloat("plugin:liquidglass:shadow_offset_x", 0.0f);
+    const float shY = lg::getFloat("plugin:liquidglass:shadow_offset_y", 20.0f) * 0.5f;
+    const double pad = (double)(shBlur * 2.2f + std::max(std::fabs(shX), std::fabs(shY)) + 8.0f) + 4.0;
+    std::unordered_map<const void*, CBox> cur;
+    for (const auto& w : Desktop::windowState()->windows()) {
+        if (!w || !w->mapped() || w->isHidden())
+            continue;
+        const Vector2D pos = w->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
+        const Vector2D size = w->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
+        if (size.x <= 0 || size.y <= 0)
+            continue;
+        cur[w.get()] = CBox{pos.x - pad, pos.y - pad, size.x + 2 * pad, size.y + 2 * pad};
+    }
+    auto changed = [](const CBox& a, const CBox& b) {
+        return std::fabs(a.x - b.x) > 0.5 || std::fabs(a.y - b.y) > 0.5 ||
+               std::fabs(a.w - b.w) > 0.5 || std::fabs(a.h - b.h) > 0.5;
+    };
+    for (const auto& [key, old] : s_lastShadowHalos) {
+        const auto it = cur.find(key);
+        if (it == cur.end() || changed(old, it->second))
+            g_pHyprRenderer->damageBox(old);
+    }
+    s_lastShadowHalos = std::move(cur);
 }
 
 // The input event can be absent for some devices / consumed motions. The
 // render stage always runs for the frame the cursor move scheduled; compare
 // the global pointer there and damage every glass rim when it actually moved.
-void onRimStage(const Event::SRenderStageEvent&) {
-    if (!g_pInputManager || lg::getInt("plugin:liquidglass:rim_follow", 1) == 0)
+void onRimStage(const Event::SRenderStageEvent& ev) {
+    if (ev.stage == RENDER_PRE_WINDOWS)
+        trackWindowShadowHalos();
+    if (!g_pInputManager)
         return;
     static Vector2D last{-1e9, -1e9};
     const Vector2D cur = g_pInputManager->getMouseCoordsInternal();
@@ -137,7 +218,9 @@ void onRimStage(const Event::SRenderStageEvent&) {
     if (std::abs(cur.x - last.x) < 0.5 && std::abs(cur.y - last.y) < 0.5)
         return;
     last = cur;
-    damageAllGlassRims();
+    damageGlassUnderPointer();
+    if (lg::getInt("plugin:liquidglass:rim_follow", 1) != 0)
+        damageAllGlassRims();
 }
 
 // CHyprOpenGLImpl::end() is end(CRenderContext&): the hook must forward the
@@ -265,17 +348,31 @@ void hkRenderWindow(Render::IHyprRenderer* self, Render::CRenderContext& ctx, PH
     // deliberately NO on-top/rim overdraw pass anymore (removed): edge glass
     // over regular windows is gone entirely.
     const bool glassEnabled = lg::getInt("plugin:liquidglass:enabled", 1) != 0;
-    if (mainPass && glassEnabled && window && lg::windowAllowed(window->metadata().appID())) {
-        pruneDeadWindows();
-        auto* raw = window.get();
-        auto it = WINDOWS->find(raw);
-        if (it == WINDOWS->end() || !it->second->get())
-            it = WINDOWS->emplace(raw, std::make_shared<CWindowGlass>(window)).first;
-        // Geometry snapshot NOW (hook-time renderModif), pixels LATER in the
-        // element (proven target space). Skips damage inside and yield null.
-        if (auto draw = it->second->snapshot(monitor, presentation)) {
-            CWindowGlassPassElement::SData data{it->second, *draw, false};
-            ctx.m_pass.add(makeUnique<CWindowGlassPassElement>(data));
+    if (mainPass && window) {
+        if (!glassEnabled) {
+            // Glass master off: make sure no queue entry keeps a native shadow
+            // cancelled, and clear the last pane so re-enabling starts from a
+            // clean, damaged backdrop (the transition skip then handles the
+            // first frame).
+            if (auto it = WINDOWS->find(window.get()); it != WINDOWS->end() && it->second)
+                it->second->dropQueues();
+        } else if (lg::windowAllowed(window->metadata().appID())) {
+            pruneDeadWindows();
+            auto* raw = window.get();
+            auto it = WINDOWS->find(raw);
+            if (it == WINDOWS->end() || !it->second->get())
+                it = WINDOWS->emplace(raw, std::make_shared<CWindowGlass>(window)).first;
+            // Geometry snapshot NOW (hook-time renderModif), pixels LATER in the
+            // element (proven target space). Skips damage inside and yield null.
+            if (auto draw = it->second->snapshot(monitor, presentation)) {
+                CWindowGlassPassElement::SData data{it->second, *draw, false};
+                ctx.m_pass.add(makeUnique<CWindowGlassPassElement>(data));
+            }
+        } else if (auto it = WINDOWS->find(window.get()); it != WINDOWS->end() && it->second) {
+            // Rules/namespaces can drop a window from the glass set at runtime.
+            // Clear its queue so the shadow hook stops cancelling the native
+            // shadow, and repaint the pane so no stale glass or halo remains.
+            it->second->dropQueues();
         }
     }
 
@@ -326,6 +423,18 @@ void hkRenderWindow(Render::IHyprRenderer* self, Render::CRenderContext& ctx, PH
 } // namespace
 
 namespace lg {
+bool windowGlassQueued(PHLWINDOW window, PHLMONITOR monitor) {
+    if (!window || !monitor)
+        return false;
+    auto it = WINDOWS->find(window.get());
+    if (it == WINDOWS->end() || !it->second || !it->second->glassQueued(monitor->m_id))
+        return false;
+    // A queue entry is only meaningful while the window is still glass-eligible.
+    // Without this, a namespace/rule change could keep the native shadow
+    // cancelled until the next snapshot happens to run for that monitor.
+    return lg::windowAllowed(window->metadata().appID()) && window->mapped() && !window->isHidden();
+}
+
 bool glassWindowBorderAt(const CBox& box, PHLMONITOR monitor) {
     // Rim-only (glass master off): no glass pane exists to own the edge, so a
     // stale tracked pane must never suppress the renderBorder rim.

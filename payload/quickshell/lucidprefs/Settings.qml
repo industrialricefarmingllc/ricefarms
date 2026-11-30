@@ -12,6 +12,16 @@ FloatingWindow {
         active: win.visible
     }
 
+    PatternOverlay {
+        anchors.fill: parent
+        radius: 0
+        smoothing: 0
+        intensity: 0.55
+        surfaceFill: win.color
+        allowed: win.visible
+        z: -1
+    }
+
     readonly property int wheelStep: 190
     readonly property int flickDecel: 6000
     readonly property int maxFlick: 9000
@@ -1060,6 +1070,14 @@ FloatingWindow {
             radius: Theme.shapeXl
             clip: true
 
+            PatternOverlay {
+                anchors.fill: parent
+                radius: parent.radius
+                smoothing: 0
+                intensity: 0.6
+                surfaceFill: parent.color
+            }
+
             Repeater {
                 id: panes
 
@@ -1309,6 +1327,16 @@ FloatingWindow {
                         duration: Theme.durShort
                     }
 
+                }
+
+                PatternOverlay {
+                    anchors.fill: parent
+                    radius: 0
+                    topLeftRadius: parent.topLeftRadius
+                    topRightRadius: parent.topRightRadius
+                    smoothing: 0
+                    intensity: 0.6
+                    surfaceFill: parent.color
                 }
 
                 MouseArea {

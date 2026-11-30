@@ -247,4 +247,9 @@ do
     end
 end
 
+-- Expose the keeper to `hyprctl eval` so the shell's control-centre tile can
+-- toggle the same Reading Mode as SUPER+K instead of maintaining a second
+-- shader state machine.
+LucidShader = M
+
 return M

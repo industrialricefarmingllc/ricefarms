@@ -181,6 +181,14 @@ Item {
                             borderWidth: 1
                             borderColor: Theme.alpha(Theme.text, 0.08)
                             smoothing: Prefs.squircleF
+
+                            PatternOverlay {
+                                anchors.fill: parent
+                                radius: parent.radius
+                                smoothing: Prefs.squircleF
+                                intensity: 0.65
+                                surfaceFill: parent.fillColor
+                            }
                         }
 
                         Column {

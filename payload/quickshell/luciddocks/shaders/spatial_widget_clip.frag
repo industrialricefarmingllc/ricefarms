@@ -14,11 +14,9 @@ void main() {
     vec2 local = qt_TexCoord0 * u.rect.zw;
     vec2 uv = (u.rect.xy + local) / u.viewport;
     vec4 c = texture(source, uv);
-    // The quad is grown by the glass shadow margin so the subject covers the
-    // shadow halo. On hover only the card itself may come forward: keep the
-    // margin fully covered, otherwise the revealed backdrop (the glass shadow
-    // and the darker main mesh) darkens a card+pad-sized area of the scene.
-    float inCard = step(u.inner.x, local.x) * step(local.x, u.inner.x + u.inner.z)
-                 * step(u.inner.y, local.y) * step(local.y, u.inner.y + u.inner.w);
-    fragColor = c * u.qt_Opacity * mix(1.0, u.hover, inCard);
+    // On hover the whole quad fades, pad included: the card's glass shadow
+    // belongs to the card that came forward, and keeping the pad painted over
+    // it made a rectangle of wallpaper sit on top of the lifted card. Neighbour
+    // quads that overlap it are dropped in QML (see underHoveredCard).
+    fragColor = c * u.qt_Opacity * u.hover;
 }

@@ -17,6 +17,15 @@ Item {
     readonly property int pill: Math.round(34 * head.cs)
     readonly property int glyph: Math.round(20 * head.cs)
     readonly property int gap: Math.round(4 * head.cs)
+    // All entries share the tallest row so a mode with a larger mark (the GIF
+    // tab is drawn at 2x) does not sit a few pixels lower than its neighbours.
+    readonly property int rowHeight: {
+        var tallest = head.glyph;
+        for (var i = 0; i < head.modes.length; i++)
+            tallest = Math.max(tallest, Math.round(head.glyph * (head.modes[i].iconScale || 1)));
+
+        return Math.max(head.pill, tallest);
+    }
 
     // bumped by the face when the panel opens, so the set assembles rather
     // than simply being there
@@ -105,11 +114,14 @@ Item {
                 required property var modelData
                 readonly property bool on: head.current === entry.modelData.key
                 readonly property color content: entry.on ? Theme.fgAccent : Theme.subtext
+                // Most modes use the shared 20dp glyph; the GIF mark is asked
+                // to read twice as large as its neighbours.
+                readonly property int glyphSize: Math.round(head.glyph * (entry.modelData.iconScale || 1))
 
                 required property int index
 
-                width: entry.on ? Math.round(12 * head.cs) + head.glyph + Math.round(7 * head.cs) + label.implicitWidth + Math.round(14 * head.cs) : head.pill
-                height: head.pill
+                width: entry.on ? Math.round(12 * head.cs) + entry.glyphSize + Math.round(7 * head.cs) + label.implicitWidth + Math.round(14 * head.cs) : Math.max(head.pill, entry.glyphSize + Math.round(4 * head.cs))
+                height: head.rowHeight
                 transformOrigin: Item.Center
 
                 Connections {
@@ -125,7 +137,7 @@ Item {
                     id: arrive
 
                     PauseAnimation {
-                        duration: Theme.ms(30 + entry.index * 34)
+                        duration: Theme.ms(entry.index * 18)
                     }
 
                     NumberAnimation {
@@ -133,7 +145,10 @@ Item {
                         property: "scale"
                         from: 0.6
                         to: 1
-                        duration: Theme.ms(933)
+                        // The entrance used to hold the launcher's frame loop
+                        // for 933 ms after the panel was already up; the head
+                        // settles with the drawer instead.
+                        duration: Theme.ms(220)
                         easing.type: Easing.Bezier
                         easing.bezierCurve: Theme.curveDefaultSpatial
                     }
@@ -141,7 +156,10 @@ Item {
                 }
 
                 Rectangle {
-                    anchors.fill: parent
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width
+                    height: head.pill
                     radius: Theme.shapeFull
                     color: entry.on ? Theme.accent : "transparent"
                     border.width: head.keyboardFocused && entry.on ? 2 : 0
@@ -165,10 +183,10 @@ Item {
                 Icon {
                     id: sym
 
-                    x: entry.on ? Math.round(12 * head.cs) : Math.round((entry.width - head.glyph) / 2)
+                    x: entry.on ? Math.round(12 * head.cs) : Math.round((entry.width - entry.glyphSize) / 2)
                     anchors.verticalCenter: parent.verticalCenter
                     name: entry.modelData.icon
-                    size: head.glyph
+                    size: entry.glyphSize
                     fill: entry.on ? 1 : 0
                     color: entry.content
 

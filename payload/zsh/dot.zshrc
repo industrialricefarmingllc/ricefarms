@@ -194,7 +194,17 @@ alias lsw="~/lsw.sh"
 alias migrate="~/migrate.sh"
 alias rmb="~/rmb.sh"
 alias n="nvim"
-alias cp='f(){ mkdir -p "$(dirname "$@: -1")" && command cp "$@"; }; f'
+# cp: create the destination's parent directories before copying
+unalias cp 2>/dev/null
+cp() {
+  local dest="${@: -1}"
+  if [[ "$dest" == */ ]]; then
+    mkdir -p -- "$dest"
+  else
+    mkdir -p -- "$(dirname -- "$dest")"
+  fi
+  command cp "$@"
+}
 alias ff="fastfetch"
 
 # t: attach to main via per-TTY grouped session (avoids 7-row overflow from tty3 213x60 vs pts/0 213x53)
@@ -236,7 +246,6 @@ alias tree="git log --oneline --graph --decorate --all"
 alias warp="~/warp.sh"
 alias tun="~/tun.sh"
 alias cc="concision check"
-alias f="~/f.sh"
 alias sw="/home/nicerice/sw.sh"
 alias windows="~/windows.sh"
 alias fw="~/fw.sh"
@@ -421,3 +430,6 @@ export PATH="$JAVA_HOME/bin:$PATH"
 export ANDROID_HOME="$HOME/Android/Sdk"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+
+# SSH shortcut to the Raspberry Pi (find ip + stable session, see ~/pi.sh)
+alias pi='$HOME/pi.sh'

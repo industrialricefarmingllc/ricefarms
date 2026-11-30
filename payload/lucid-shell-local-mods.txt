@@ -1,3 +1,4 @@
+ M lucidbar/TimeTodayChip.qml
 ?? SpatialShake.qml.bak.dragperf.20261110_170206
 ?? SpatialSurface.qml.bak.dragperf.20261110_170206
 ?? Widgets.qml.bak.dragperf.20261110_170206

@@ -1,0 +1,27 @@
+{
+  "id": "stripes-1",
+  "title": "Stripes - 1",
+  "tags": [
+    "straight lines",
+    "stripes",
+    "lines"
+  ],
+  "mode": "fill",
+  "colors": 5,
+  "tile": {
+    "width": 150.0,
+    "height": 150.0
+  },
+  "geometry": {
+    "ink": 0.691,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 512,
+    "opacity": 0.15
+  },
+  "source": "https://pattern.monster/stripes-1",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

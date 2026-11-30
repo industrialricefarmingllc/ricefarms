@@ -6,7 +6,19 @@ All notable changes to Lucid are recorded here, newest first.
 
 ### New
 
-- **Long-press alternate spellings.** Holding a letter for 300 ms raises a
+- **Favourite GIFs in the launcher.** A new GIFs tab gathers the GIF-picker
+  favourites from every configured Discord account (via `lucid-social gifs`,
+  which reads Discord's frecency settings protobuf) and dedupes them. The
+  selected GIF is a full-width hero; the following GIFs pack into justified
+  rows whose tile widths come from each source aspect, so the collage fills
+  the width without empty slots. Every preview is downloaded to
+  `~/.cache/lucid-social/gifs/`; the tab loads them only while it is open and
+  keeps no image cache after it closes. The wheel, drag and arrows loop
+  forever past the ends, `Ctrl+R` jumps to a random GIF (`Ctrl+Shift+R` goes
+  back), the tab's head icon is twice the usual size, Enter copies the link
+  Discord would send in chat, `>gif` opens the tab from the field, `SUPER+G`
+  opens it directly, and `qs ipc call launcher gifs` is available to scripts.
+- **Long-press alternate spellings.** Holding a letter for 150 ms raises a
   glass capsule above the dock with every precomposed spelling
   of that letter (accents, dots, rings, ligatures, Cyrillic variants) in the
   same case as the key. Hyprland's repeat delay is used to stop the app's own
@@ -56,16 +68,54 @@ All notable changes to Lucid are recorded here, newest first.
   and bento card stacks follow the finger card by card; and the Tiles picker,
   widget catalogue and result list keep their flick on the panel. Mouse drags
   take the same paths, so the launcher behaves the same with either pointer.
-- **Drawing transition when applying a wallpaper.** The full-screen cover now
-  plays skwd-wall's paper-and-ink transition as soon as the new picture
-  decodes: the old wallpaper becomes paper, the new one draws itself in as an
-  e-ink page (the same tone curve, paper fibres, speckle, Bayer dither and
-  vignette as Reading Mode), then a liquid pour lands on the colour photo.
-  The palette and wallpaper commit underneath it, and it crossfades back to
-  the desktop when the apply finishes. The drawing and its stroke order are
-  baked once per apply, and the cover is a single surface (three fullscreen
-  Vulkan layers crashed the NVIDIA driver), so the apply is never stalled by
-  large screens.
+- **Drawing transition when applying a wallpaper.** Every output now plays
+  skwd-wall's own paper-and-ink transition as soon as the new picture decodes:
+  the screen becomes an e-ink page (Reading Mode's paper fibres, directional
+  grain, speckle, Bayer dither, vignette and palette; dark wallpapers invert it
+  to a dark page with cream ink), skwd's prepared ink map
+  draws itself in the order of its real `strokes.bin` plan — subject first,
+  then the world and hatching — and a liquid pour lands on the colour photo.
+  The palette and wallpaper commit underneath the drawing, which starts as
+  soon as the paper cover is up and keeps moving for up to eight seconds. The
+  stroke order is re-timed so the dense subject band does not burst and the
+  background and hatching keep arriving through the second half. When the
+  apply reports ready the sketch freezes at its current phase and the pour
+  fires over it, so nothing waits on a finished frame and no strokes are
+  fast-forwarded. If the apply is still
+  working at eight seconds, the sketch pours to the new photo and holds it until
+  the apply's conceal arrives; the eight seconds are the cover, not a fixed
+  transition. The reveal runs in its own Quickshell process
+  (`lucid-reveal.service`), so the main shell's palette, Dock and widget work
+  cannot stall it; those consumers park on the reveal-active flag, and the
+  theme fanout including `hyprctl reload` is deferred until after the drawing.
+  The shell pauses the competing clock, media, network,
+  live-wallpaper and skwd redraws while the transition is the only visible
+  surface, and runs the reveal on the compositor frame clock. The main output's
+  flat drawing uses the spatial mesh's 1.16 centre zoom, so the pour lands on
+  the 3D wallpaper without a framing snap; side outputs stay at 1.0. The apply also
+  waits for the per-wallpaper widget board to be switched and placed before
+  the reveal closes, so cards do not pop in after the transition. The spatial warm
+  sweep now also prepares the drawing artifact and no longer stops just
+  because music is playing. Drawing preparation uses the pack's native WebGPU
+  provider through Vulkan on the GPU, with a CPU fallback. The depth, matte and
+  IS-Net workers use a separate CUDA 12 ONNX Runtime (`onnxruntime-gpu` 1.24
+  with cuDNN 9.8) whose cubins still include Pascal, through `ort-python.sh`,
+  with automatic CPU fallback. The system Python runtime remains CPU-only
+  because CUDA 13 dropped sm_61. The pack still pins a set of line-art nodes to
+  CPU; forcing all of them onto WebGPU runs the device out of memory, and the
+  mesh builder and image post-processing remain CPU/OpenCV. `drawing.png` and the per-pixel stroke order are prepared
+  once per wallpaper by the spatial warm sweep (cached by content hash), so
+  later applies use the real artifact without a preparation stall.
+- **Wallpaper search no longer stalls on every keystroke.** The picker used
+  to reconcile its filtered models with a nested search through the whole list
+  for every row, around a quarter of a million ListModel lookups for a folder
+  of a few hundred wallpapers. It now refreshes the rows linearly and only
+  rebuilds the model when the result count changes.
+- **The main output no longer keeps a stale 3D wallpaper.** Switching from a
+  still to a Workshop scene or video could leave the previous spatial layer on
+  the main monitor, covering the new wallpaper there while the side outputs
+  changed. The spatial layer now recognises the current skwd scene/video kind,
+  not only the last requested path, and clears itself.
 - **skwd-wall can own the desktop wallpaper.** When the skwd suite is
   installed, *Settings → Theme → skwd-wall engine* hands images, videos and
   Wallpaper Engine scenes to `skwd-walld` and its GPU renderers. Lucid's

@@ -1,0 +1,14 @@
+[Unit]
+Description=Universal Android MTP mount to /mnt/android (all users)
+After=multi-user.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=no
+TimeoutStartSec=30
+TimeoutStopSec=5
+ExecStart=/usr/local/bin/android-mtp-mount.sh mount
+ExecStop=/bin/sh -c "/bin/fusermount -u /mnt/android 2>/dev/null || /bin/fusermount3 -u /mnt/android 2>/dev/null || /bin/umount /mnt/android 2>/dev/null || true; /bin/chmod 777 /mnt/android 2>/dev/null || true"
+
+[Install]
+WantedBy=multi-user.target

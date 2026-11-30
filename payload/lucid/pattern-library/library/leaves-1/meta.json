@@ -1,0 +1,25 @@
+{
+  "id": "leaves-1",
+  "title": "Leaves - 1",
+  "tags": [
+    "leaves"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 50.0,
+    "height": 50.0
+  },
+  "geometry": {
+    "ink": 0.252,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 267,
+    "opacity": 0.26
+  },
+  "source": "https://pattern.monster/leaves-1",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

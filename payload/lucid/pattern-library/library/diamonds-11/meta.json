@@ -1,0 +1,27 @@
+{
+  "id": "diamonds-11",
+  "title": "Diamonds - 11",
+  "tags": [
+    "diamonds",
+    "rhombus",
+    "triangles"
+  ],
+  "mode": "stroke",
+  "colors": 2,
+  "tile": {
+    "width": 30.0,
+    "height": 65.912
+  },
+  "geometry": {
+    "ink": 0.139,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 160,
+    "opacity": 0.29
+  },
+  "source": "https://pattern.monster/diamonds-11",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

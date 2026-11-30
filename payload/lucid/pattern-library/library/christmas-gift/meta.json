@@ -1,0 +1,32 @@
+{
+  "id": "christmas-gift",
+  "title": "Christmas Gift",
+  "tags": [
+    "christmas",
+    "jingle",
+    "bells",
+    "holidays",
+    "tree",
+    "gift",
+    "leaves",
+    "santaclaus"
+  ],
+  "mode": "fill",
+  "colors": 4,
+  "tile": {
+    "width": 80.0,
+    "height": 40.0
+  },
+  "geometry": {
+    "ink": 0.384,
+    "seam_ratio": 0.741,
+    "seam_step": 0.0117
+  },
+  "defaults": {
+    "scale": 213,
+    "opacity": 0.23
+  },
+  "source": "https://pattern.monster/christmas-gift",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

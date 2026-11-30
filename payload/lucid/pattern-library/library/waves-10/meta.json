@@ -1,0 +1,26 @@
+{
+  "id": "waves-10",
+  "title": "Waves - 10",
+  "tags": [
+    "waves",
+    "curves"
+  ],
+  "mode": "fill",
+  "colors": 5,
+  "tile": {
+    "width": 260.0,
+    "height": 180.0
+  },
+  "geometry": {
+    "ink": 0.744,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 512,
+    "opacity": 0.14
+  },
+  "source": "https://pattern.monster/waves-10",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

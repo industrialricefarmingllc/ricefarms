@@ -1,0 +1,25 @@
+{
+  "id": "triangles-14",
+  "title": "Triangles - 14",
+  "tags": [
+    "triangles"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 65.5,
+    "height": 55.2
+  },
+  "geometry": {
+    "ink": 0.717,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 294,
+    "opacity": 0.15
+  },
+  "source": "https://pattern.monster/triangles-14",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

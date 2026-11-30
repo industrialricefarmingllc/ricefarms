@@ -1,0 +1,27 @@
+{
+  "id": "tribal-5",
+  "title": "Tribal Pattern - 5",
+  "tags": [
+    "tribal pattern",
+    "greek key",
+    "country"
+  ],
+  "mode": "fill",
+  "colors": 5,
+  "tile": {
+    "width": 87.0,
+    "height": 100.0
+  },
+  "geometry": {
+    "ink": 0.392,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 464,
+    "opacity": 0.23
+  },
+  "source": "https://pattern.monster/tribal-5",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

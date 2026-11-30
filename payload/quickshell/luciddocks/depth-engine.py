@@ -256,12 +256,61 @@ def model_size(width: int, height: int) -> tuple[int, int]:
 
 _SESSIONS = {}
 
+# Use an accelerator whenever the installed onnxruntime exposes one, falling
+# back to CPU for the whole graph or for individual unsupported nodes. The
+# stock Python onnxruntime here is CPU-only, so this currently selects CPU;
+# a CUDA/TensorRT build would be picked up without another code change.
+PROVIDER_PRIORITY = (
+    "CUDAExecutionProvider",
+    "ROCMExecutionProvider",
+    "CoreMLExecutionProvider",
+    "DmlExecutionProvider",
+    "CPUExecutionProvider",
+)
+# Pascal has no TF32, and the heuristic search avoids the cuDNN frontend path
+# that fails on sm_61 with newer cuDNN builds.
+CUDA_OPTIONS = {
+    "cudnn_conv_algo_search": "HEURISTIC",
+    "cudnn_conv_use_max_workspace": "0",
+    "use_tf32": "0",
+}
 
-def session_for(model: Path):
+
+def ort_providers(ort):
+    available = set(ort.get_available_providers())
+    chosen = [name for name in PROVIDER_PRIORITY if name in available]
+    return chosen or ["CPUExecutionProvider"]
+
+
+def open_session(ort, model: str, options, providers=None):
+    """Create a session on the best provider, falling back to plain CPU.
+
+    A GPU provider can exist but fail on this driver/architecture; the depth
+    pipeline must keep working rather than losing the whole apply.
+    """
+    providers = providers or ort_providers(ort)
+    if providers == ["CPUExecutionProvider"]:
+        return ort.InferenceSession(model, sess_options=options,
+                                    providers=providers)
+    provider_options = [
+        CUDA_OPTIONS if name == "CUDAExecutionProvider" else {}
+        for name in providers
+    ]
+    try:
+        return ort.InferenceSession(model, sess_options=options,
+                                    providers=providers,
+                                    provider_options=provider_options)
+    except Exception:
+        return ort.InferenceSession(model, sess_options=options,
+                                    providers=["CPUExecutionProvider"])
+
+
+def session_for(model: Path, force_cpu: bool = False):
     """One ONNX session per model per process (batch warming reuses it)."""
     import onnxruntime as ort
 
-    key = str(model)
+    providers = ["CPUExecutionProvider"] if force_cpu else ort_providers(ort)
+    key = (str(model), tuple(providers))
     if key in _SESSIONS:
         return _SESSIONS[key]
     options = ort.SessionOptions()
@@ -271,7 +320,7 @@ def session_for(model: Path):
         threads = 4
     options.intra_op_num_threads = max(1, threads)
     options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-    session = ort.InferenceSession(key, sess_options=options, providers=["CPUExecutionProvider"])
+    session = open_session(ort, key[0], options, providers)
     _SESSIONS[key] = session
     return session
 
@@ -473,7 +522,15 @@ def generate(source: Path, progress_file: str, model_name: str = DEFAULT_MODEL) 
         feeds = {inputs[0].name: tensor}
         out_name = outputs[0].name
 
-    result = session.run([out_name], feeds)[0]
+    try:
+        result = session.run([out_name], feeds)[0]
+    except Exception:
+        # The provider may have been listed but fail at execution time on this
+        # GPU or operator. Prepare the map on CPU instead of losing the apply.
+        if session.get_providers() == ["CPUExecutionProvider"]:
+            raise
+        session = session_for(model, force_cpu=True)
+        result = session.run([out_name], feeds)[0]
     raw = np.asarray(result, dtype=np.float32)
     if raw.shape != expected_out:
         raise RuntimeError(f"depth model returned an unexpected shape: {raw.shape}")

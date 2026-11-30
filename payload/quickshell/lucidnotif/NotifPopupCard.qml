@@ -1,5 +1,6 @@
 import QtQuick
 import qs
+import qs.lucidui
 
 // one waiting notification. it swipes up, back towards the bar it came from,
 // because it lives inside the module's own clipping surface.
@@ -50,6 +51,14 @@ Item {
         radius: popupCard.radius
         color: popupCard.surfaceColor
         clip: true
+
+        PatternOverlay {
+            anchors.fill: parent
+            radius: parent.radius
+            smoothing: 0
+            intensity: 0.7
+            surfaceFill: parent.color
+        }
 
         Item {
             id: sled

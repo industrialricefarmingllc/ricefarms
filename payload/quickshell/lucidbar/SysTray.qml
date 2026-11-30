@@ -94,7 +94,9 @@ BarPill {
     compactWidth: compactRow.implicitWidth + root.horizontalPadding * 2
     panelWidth: Math.min(Theme.dp(300), root.screenW - Theme.dp(34))
     panelHeight: Math.min(root.maxPanelHeight, expandedColumn.implicitHeight + Theme.dp(28))
-    expandedRadius: Theme.radiusLg
+    // the expanded panel keeps the resting pill's corner radius, like the media
+    // pill: radiusLg made the open surface rounder than the tab it grows from
+    expandedRadius: root.closedRadius
     compactCollapseScale: 0.94
 
     onTrayCountChanged: {
@@ -480,6 +482,14 @@ BarPill {
                         easing.bezierCurve: Theme.easeEmphasizedDecel
                     }
 
+                }
+
+                PatternOverlay {
+                    anchors.fill: parent
+                    radius: parent.radius
+                    smoothing: Prefs.squircleF
+                    intensity: 0.7
+                    surfaceFill: parent.fillColor
                 }
 
                 MouseArea {

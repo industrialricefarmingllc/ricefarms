@@ -1,0 +1,6 @@
+#!/bin/sh
+# Toggle the Lucid ambient dimming effect.
+#   dim          toggle
+#   dim on|off   force
+#   dim status
+exec "$HOME/.local/bin/lucid-ambient-eink" --dim "$@"

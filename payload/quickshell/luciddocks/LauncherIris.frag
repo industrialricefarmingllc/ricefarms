@@ -17,6 +17,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 rimColor;
     float rimStrength;
     float rimWidth;
+    float rectBottom;
 };
 
 layout(binding = 1) uniform sampler2D source;
@@ -27,6 +28,12 @@ void main() {
     float dist = length(d);
     float aa = max(fwidth(dist), 0.00001);
     float alpha = 1.0 - smoothstep(max(0.0, radius - aa), radius + aa, dist);
+    // Once the reveal reaches the head's midline, the body below it is a
+    // full-width rectangle straight down to the bottom of the panel. Opening a
+    // tab must not leave its lower-left/right corners clipped by the circle
+    // while the top half is still growing.
+    float belowHead = step(center.y, qt_TexCoord0.y);
+    alpha = mix(alpha, 1.0, belowHead * rectBottom);
     vec4 col = texture(source, qt_TexCoord0) * qt_Opacity * alpha;
 
     if (rimStrength > 0.0) {
@@ -37,6 +44,8 @@ void main() {
         vec2 dir = d / max(dist, 1e-5);
         float light = 0.62 + 0.38 * dot(dir, normalize(vec2(-0.7071, -0.7071)));
         float a = clamp(ring * rimStrength * light * rimColor.a, 0.0, 1.0);
+        // The rectangular lower body has no circular edge to light.
+        a *= 1.0 - belowHead * rectBottom;
         // Premultiplied source-over.
         col = vec4(rimColor.rgb * a, a) + col * (1.0 - a);
     }

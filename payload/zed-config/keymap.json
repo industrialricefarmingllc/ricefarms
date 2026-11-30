@@ -175,7 +175,7 @@
   {
     "context": "Editor",
     "bindings": {
-      "f12": "editor::GoToDefinitionSplit",
+      "f1": "editor::GoToDefinitionSplit",
     },
   },
   {
@@ -301,7 +301,7 @@
   {
     "context": "!AcpThread > Editor && mode == full",
     "bindings": {
-      "f12": "editor::OpenExcerptsSplit",
+      "f1": "editor::OpenExcerptsSplit",
     },
   },
   {
@@ -313,7 +313,7 @@
   {
     "context": "OutlinePanel && not_editing",
     "bindings": {
-      "f12": "editor::OpenExcerptsSplit",
+      "f1": "editor::OpenExcerptsSplit",
     },
   },
   {
@@ -337,7 +337,7 @@
   {
     "context": "Editor",
     "bindings": {
-      "xf86launch5": "editor::FindAllReferences",
+      "alt-f1": "editor::FindAllReferences",
     },
   },
   {

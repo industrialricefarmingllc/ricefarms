@@ -1,0 +1,25 @@
+{
+  "id": "circles-20",
+  "title": "Circles - 20",
+  "tags": [
+    "circles"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 35.0,
+    "height": 35.0
+  },
+  "geometry": {
+    "ink": 0.453,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 187,
+    "opacity": 0.21
+  },
+  "source": "https://pattern.monster/circles-20",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

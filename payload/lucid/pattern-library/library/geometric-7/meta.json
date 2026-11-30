@@ -1,0 +1,25 @@
+{
+  "id": "geometric-7",
+  "title": "Geometric Pattern - 7",
+  "tags": [
+    "geometric"
+  ],
+  "mode": "fill",
+  "colors": 4,
+  "tile": {
+    "width": 100.0,
+    "height": 100.0
+  },
+  "geometry": {
+    "ink": 0.482,
+    "seam_ratio": 0.301,
+    "seam_step": 0.0156
+  },
+  "defaults": {
+    "scale": 512,
+    "opacity": 0.2
+  },
+  "source": "https://pattern.monster/geometric-7",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

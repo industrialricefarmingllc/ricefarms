@@ -1,0 +1,25 @@
+{
+  "id": "triangles-23",
+  "title": "Triangles - 23",
+  "tags": [
+    "triangles"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 50.0,
+    "height": 48.0
+  },
+  "geometry": {
+    "ink": 0.134,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 256,
+    "opacity": 0.29
+  },
+  "source": "https://pattern.monster/triangles-23",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

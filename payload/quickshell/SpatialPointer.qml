@@ -18,10 +18,11 @@ Singleton {
     // While every output has a focused client window the wallpaper is frozen,
     // so polling Hyprland's cursor IPC would only burn CPU for coordinates no
     // shader or camera reads. Start again as soon as a surface can move.
-    readonly property bool wanted: Prefs.spatialWallpapers
-        && (SpatialWall.hasVisual || SpatialWall.isScene)
-        && SpatialWall.displaysAwake
-        && !SpatialWall.allScreensFocused
+    readonly property bool wanted: Theme.patternOn
+        || (Prefs.spatialWallpapers
+            && (SpatialWall.hasVisual || SpatialWall.isScene)
+            && SpatialWall.displaysAwake
+            && !SpatialWall.allScreensFocused)
 
     onWantedChanged: {
         if (!root.wanted) {

@@ -1,0 +1,25 @@
+{
+  "id": "memphis-1",
+  "title": "Memphis Pattern - 1",
+  "tags": [
+    "memphis pattern"
+  ],
+  "mode": "stroke-join",
+  "colors": 5,
+  "tile": {
+    "width": 70.0,
+    "height": 70.0
+  },
+  "geometry": {
+    "ink": 0.057,
+    "seam_ratio": 0.733,
+    "seam_step": 0.0117
+  },
+  "defaults": {
+    "scale": 373,
+    "opacity": 0.3
+  },
+  "source": "https://pattern.monster/memphis-1",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

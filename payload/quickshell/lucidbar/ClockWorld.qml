@@ -29,7 +29,7 @@ Item {
     Timer {
         interval: 1000
         repeat: true
-        running: page.visible
+        running: page.visible && !Theme.revealActive
         triggeredOnStart: true
         onTriggered: page.now = Loc.now()
     }

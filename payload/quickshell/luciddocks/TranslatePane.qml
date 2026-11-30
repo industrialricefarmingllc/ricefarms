@@ -933,14 +933,6 @@ Item {
         onLeaveRequested: (backward) => backward ? pane.tabsFocusRequested() : pane.focusInputRequested()
     }
 
-    Rectangle {
-        x: pane.pad
-        y: rail.y + rail.height + Theme.dp(8)
-        width: pane.width - pane.pad * 2
-        height: 1
-        color: Theme.divider
-    }
-
     ListView {
         id: list
 
@@ -988,6 +980,8 @@ Item {
                 text: model.text
                 order: index
                 languageName: model.label || pane.languageName(model.lang)
+                onInputRequested: pane.focusInputRequested()
+                onTyped: (text) => pane.typeIntoInputRequested(text)
             }
 
         }

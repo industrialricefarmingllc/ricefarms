@@ -1,0 +1,25 @@
+{
+  "id": "circles-16",
+  "title": "Circles - 16",
+  "tags": [
+    "circles"
+  ],
+  "mode": "fill",
+  "colors": 4,
+  "tile": {
+    "width": 100.0,
+    "height": 100.0
+  },
+  "geometry": {
+    "ink": 0.592,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 512,
+    "opacity": 0.18
+  },
+  "source": "https://pattern.monster/circles-16",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

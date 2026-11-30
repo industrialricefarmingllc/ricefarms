@@ -277,9 +277,18 @@ Singleton {
         id: wallFile
 
         path: root.home + "/.cache/current_wallpaper"
-        watchChanges: true
+        watchChanges: !Theme.revealActive
         onFileChanged: reload()
         onLoaded: root.measureWallpaper(wallFile.text().trim())
+    }
+
+    Connections {
+        target: Theme
+
+        function onRevealActiveChanged() {
+            if (!Theme.revealActive)
+                wallFile.reload();
+        }
     }
 
     Process {

@@ -1,0 +1,28 @@
+{
+  "id": "plaid-pattern-6",
+  "title": "Plaid Pattern - 6",
+  "tags": [
+    "plaid pattern",
+    "tartan",
+    "buffalo",
+    "diamonds"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 18.88,
+    "height": 37.55
+  },
+  "geometry": {
+    "ink": 0.516,
+    "seam_ratio": 0.946,
+    "seam_step": 0.0117
+  },
+  "defaults": {
+    "scale": 128,
+    "opacity": 0.2
+  },
+  "source": "https://pattern.monster/plaid-pattern-6",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

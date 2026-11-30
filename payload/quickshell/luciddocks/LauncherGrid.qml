@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Widgets
@@ -6,17 +7,19 @@ import qs
 import qs.lucidui
 import "../squircle"
 
-// Pibble's apps page, wearing the launcher's own metrics: a paged 4x3 wall of
-// app tiles that springs in as a staggered cascade and marks the keyboard
-// selection with the accent-container tint. Paging and the arrow walk are
-// pibble's too (see LauncherState.vMove / pageJump there), so the grid moves
-// the way the grid it came from does.
+// Pibble's apps page, wearing the launcher's own metrics: a paged wall of app
+// tiles (twelve columns at the widest launcher, eight at the mid width, four in
+// the narrow dock face) that springs in as a staggered cascade and marks the
+// keyboard selection with the accent-container tint. Paging and the arrow walk
+// are pibble's too (see LauncherState.vMove / pageJump there), so the grid
+// moves the way the grid it came from does.
 Item {
     id: root
 
     property var model: null
     // emoji rows use the same wall and paging, with a glyph instead of an icon
     property bool emojiMode: false
+    property string emptyLabel: ""
     property int currentIndex: 0
     // true only while the wall is actually on screen (the panel body is open
     // and the Apps view is showing). Cells fill silently while it is false, so
@@ -27,12 +30,20 @@ Item {
     // not a view's delegates, so model.get() needs a dependency to re-evaluate
     // when rows are replaced in place (same key, new title/icon).
     property int revision: 0
-    // bumped to replay the entrance wave: the launcher opening, or the grid
-    // coming back when the query is cleared
-    property int entrance: 0
+    // Layout box for the open panel. The collapsed head is narrower than the
+    // open body; reading the live width here made cols 8 -> 12 and pageSize
+    // 32 -> 48 on every open, creating 16 delegates and resizing every icon
+    // layer. The face passes the settled open size, so the wall is built once,
+    // while the head is still folded, and opening never relayouts it.
+    property real layoutWidth: width
+    property real layoutHeight: height
 
-    // pibble's grid, with four rows so the wall fills the launcher body
-    readonly property int cols: 4
+    // pibble's grid, with four rows so the wall fills the launcher body.
+    // The widest expanded launcher adds a third tier: the panel's extra 50%
+    // buys four more columns instead of just larger tiles, so the wall actually
+    // uses the room while the icons stay at their 1.5x size. A narrow dock
+    // launcher keeps the four it had.
+    readonly property int cols: root.layoutWidth >= Theme.dp(860) ? 12 : (root.layoutWidth >= Theme.dp(520) ? 8 : 4)
     readonly property int rows: 4
     readonly property int pageSize: cols * rows
     readonly property int count: model ? model.count : 0
@@ -41,12 +52,17 @@ Item {
     readonly property int pageStart: page * pageSize
 
     // pibble's drawer geometry, narrowed to the launcher's content width. The
-    // 174px tile is 21% of its 820px launcher; four tiles across a 336px face
-    // land on the same proportion, and everything inside scales with the tile.
+    // tile centres the icon at 44% of its width, lifted to 66% so application
+    // icons and emoji glyphs read 1.5x larger in the same wall.
     readonly property real cs: Prefs.launcherScale
+    // Device pixels the icon is actually painted at: the face is scaled 1.35x
+    // and the output has a fractional dpr. A flat 3x was 1.66x the needed
+    // pixels on this 1.333x output; keep 3x only where a 4K output needs it.
+    readonly property real iconTexScale: Math.max(2, Math.min(3, Screen.devicePixelRatio * 1.35))
     // item contents are sized against the four-column tile by this factor;
     // the caption keeps its own (unscaled) size
     readonly property real itemScale: 1.0
+    readonly property real iconShare: 0.44 * 1.5
     readonly property real padX: Theme.dp(8)
     readonly property real gap: Theme.dp(18)
     // the fourth row gets the vertical room; gaps stay generous rather than
@@ -58,15 +74,15 @@ Item {
         // clipping the last row (a large scale or the external launcher's
         // golden-ratio top margin can both leave less height than the grid's
         // natural one)
-        var byWidth = Math.max(1, (root.width - 2 * root.padX - (root.cols - 1) * root.gap) / root.cols);
-        var avail = root.height - 2 * root.padY - (root.rows - 1) * root.rowGap;
+        var byWidth = Math.max(1, (root.layoutWidth - 2 * root.padX - (root.cols - 1) * root.gap) / root.cols);
+        var avail = root.layoutHeight - 2 * root.padY - (root.rows - 1) * root.rowGap;
         if (avail <= 0)
             return byWidth;
 
-        var byHeight = (avail / root.rows - root.fixedH) / (0.44 * root.itemScale);
+        var byHeight = (avail / root.rows - root.fixedH) / (root.iconShare * root.itemScale);
         return Math.max(1, Math.min(byWidth, byHeight));
     }
-    readonly property real iconBox: Math.round(tileW * 0.44 * itemScale)
+    readonly property real iconBox: Math.round(tileW * root.iconShare * itemScale)
     readonly property real iconSize: Math.round(iconBox * 0.58)
     readonly property int captionSize: Math.max(9, Math.round(Theme.typeSize("bodyMedium") * cs))
     readonly property real captionH: Math.max(Math.round(13 * cs * itemScale), Math.round(captionSize * 1.25))
@@ -75,7 +91,7 @@ Item {
     readonly property real gridH: rows * tileH + (rows - 1) * rowGap
     // what the dock sizes the panel to while this is the whole content, from
     // the width alone so it can't feed back into the height it is measuring
-    readonly property real naturalHeight: rows * (Math.round(Math.max(1, (width - 2 * padX - (cols - 1) * gap) / cols) * 0.44 * itemScale) + fixedH) + (rows - 1) * rowGap + 2 * padY
+    readonly property real naturalHeight: rows * (Math.round(Math.max(1, (root.layoutWidth - 2 * padX - (cols - 1) * gap) / cols) * root.iconShare * itemScale) + fixedH) + (rows - 1) * rowGap + 2 * padY
     // the height the drawer actually takes once the panel has had its say
     readonly property real laidOutHeight: gridH + 2 * padY
 
@@ -125,10 +141,11 @@ Item {
 
         // one entrance per time the wall becomes the visible content; the
         // guard folds together the active/head-only notifications that arrive
-        // in the same frame
+        // in the same frame. The drawer is the only entrance: the wall is
+        // already built and filled, and replaying a spring on every cell was
+        // 144 animators per open for content that had not moved.
         entranceGuard.restart();
         drawerEnter.restart();
-        entrance++;
     }
 
     Timer {
@@ -226,23 +243,20 @@ Item {
         id: drawer
 
         anchors.centerIn: parent
-        width: root.width
+        width: root.layoutWidth
         height: root.laidOutHeight
         transformOrigin: Item.Center
+        // Opacity is deliberately not animated here: it would make the whole
+        // drawer an offscreen group, and the wall is already at full opacity
+        // when it is revealed. Transform-only motion stays on the GPU.
+        transform: Translate {
+            id: drawerShift
+        }
 
         // pibble's pane entrance: the drawer settles up into place from just
         // below, springing over its final few pixels
         ParallelAnimation {
             id: drawerEnter
-
-            NumberAnimation {
-                target: drawer
-                property: "opacity"
-                from: 0
-                to: 1
-                duration: Theme.ms(160)
-                easing.type: Easing.OutCubic
-            }
 
             NumberAnimation {
                 target: drawer
@@ -255,8 +269,8 @@ Item {
             }
 
             NumberAnimation {
-                target: drawer
-                property: "anchors.verticalCenterOffset"
+                target: drawerShift
+                property: "y"
                 from: 40
                 to: 0
                 duration: Theme.ms(220)
@@ -302,44 +316,45 @@ Item {
                     width: root.tileW
                     height: root.tileH
 
+                    function restState() {
+                        springIn.stop();
+                        springOut.stop();
+                        wrap.opacity = 1;
+                        wrap.scale = 1;
+                        wrapShift.y = 0;
+                    }
                     // pibble's slot rebinding: a page turn hands a filled slot a
-                    // different app and the tile stays put. A slot that fills
-                    // while the wall is on screen springs in; one that fills
-                    // while it is closed waits for the entrance wave instead.
+                    // different app and the tile stays put. Only a genuinely new
+                    // app springs in. Reopening the launcher, or a model refresh
+                    // that leaves the same app in this slot, is put straight to
+                    // rest: animating unchanged content was most of the open cost.
                     onEntryChanged: {
                         if (entry) {
                             const wasFilled = filled;
-                            const isNew = !wasFilled || !shownEntry || shownEntry.key !== entry.key;
+                            const isNew = !shownEntry || shownEntry.key !== entry.key;
                             shownEntry = entry;
                             filled = true;
                             if (isNew) {
                                 springIn.stop();
                                 springOut.stop();
-                                if (wasFilled || !root.active) {
-                                    wrap.opacity = 1;
-                                    wrap.scale = 1;
-                                    wrap.anchors.verticalCenterOffset = 0;
-                                } else {
+                                if (wasFilled || !root.active)
+                                    cell.restState();
+                                else
                                     springIn.restart();
-                                }
+                            } else {
+                                cell.restState();
                             }
                         } else if (filled) {
                             filled = false;
                             springIn.stop();
                             springOut.stop();
-                            if (root.active)
+                            if (root.active) {
                                 springOut.restart();
-                            else
+                            } else {
                                 wrap.opacity = 0;
-                        }
-                    }
-                    Connections {
-                        target: root
-
-                        function onEntranceChanged() {
-                            if (cell.filled)
-                                springIn.restart();
-
+                                wrap.scale = 1;
+                                wrapShift.y = 0;
+                            }
                         }
                     }
 
@@ -351,6 +366,11 @@ Item {
                         width: root.tileW
                         spacing: Math.round(8 * root.cs * root.itemScale)
                         opacity: 0
+                        // A transform, not an anchor offset: animating an anchor
+                        // re-ran item geometry every frame for all 48 tiles.
+                        transform: Translate {
+                            id: wrapShift
+                        }
 
                         Item {
                             id: iconBox
@@ -387,10 +407,10 @@ Item {
                                 id: appIcon
 
                                 anchors.fill: parent
-                                // 5px breathing room inside the plate, so the
+                                // 10px breathing room inside the plate, so the
                                 // artwork itself sits a little smaller than
                                 // the antialiased circle it is masked to
-                                anchors.margins: Theme.dp(5)
+                                anchors.margins: Theme.dp(10)
                                 asynchronous: true
                                 cache: true
                                 // Decode above the drawn size so the surface's
@@ -399,8 +419,8 @@ Item {
                                 // 1.35 x 2 dpr with a little headroom; 4x was
                                 // 78% more decoded/texture pixels for no
                                 // visible gain at this tile size.
-                                sourceSize.width: Math.max(64, Math.ceil(width * 3))
-                                sourceSize.height: Math.max(64, Math.ceil(height * 3))
+                                sourceSize.width: Math.max(64, Math.ceil(width * root.iconTexScale))
+                                sourceSize.height: Math.max(64, Math.ceil(height * root.iconTexScale))
                                 // Smooth/downsample rather than nearest-neighbour.
                                 smooth: true
                                 mipmap: true
@@ -418,7 +438,7 @@ Item {
                                 // Mask in a supersampled layer, otherwise the
                                 // mask is baked at 1x and the face scale blurs
                                 // the icon back down again.
-                                layer.textureSize: Qt.size(Math.ceil(width * 3), Math.ceil(height * 3))
+                                layer.textureSize: Qt.size(Math.ceil(width * root.iconTexScale), Math.ceil(height * root.iconTexScale))
                                 layer.smooth: true
                                 layer.mipmap: true
                                 layer.effect: ShaderEffect {
@@ -429,15 +449,28 @@ Item {
                                 }
                             }
 
-                            Twemoji {
+                            // The emoji is clipped to the same squircle family as
+                            // the plate: half-width radius, shared smoothing.
+                            SquircleClip {
+                                id: emojiClip
+
                                 anchors.centerIn: parent
-                                visible: root.emojiMode
-                                emoji: cell.shownEntry ? cell.shownEntry.emoji : ""
-                                imageSource: cell.shownEntry ? (cell.shownEntry.image || "") : ""
-                                animated: cell.shownEntry ? (cell.shownEntry.animated === true) : false
-                                playing: root.active
-                                size: Math.round(root.iconBox * 0.58)
-                                fallbackColor: Theme.text
+                                width: Math.round(root.iconBox * 0.79)
+                                height: width
+                                radius: width / 2
+                                smoothing: Prefs.squircleF
+                                visible: root.emojiMode && cell.filled
+
+                                Twemoji {
+                                    anchors.fill: parent
+                                    emoji: cell.shownEntry ? cell.shownEntry.emoji : ""
+                                    imageSource: cell.shownEntry ? (cell.shownEntry.image || "") : ""
+                                    animated: cell.shownEntry ? (cell.shownEntry.animated === true) : false
+                                    playing: root.active
+                                    size: emojiClip.width
+                                    fallbackColor: Theme.text
+                                }
+
                             }
 
                             LText {
@@ -473,14 +506,16 @@ Item {
                     }
 
                     // bloom: stagger the cascade, spring each tile out of a
-                    // smaller, lower state, and let the overshoot carry it
+                    // smaller, lower state, and let the overshoot carry it.
+                    // Opacity is set once (no fade): a per-tile opacity animation
+                    // made every one of the 48 tiles its own offscreen group.
                     SequentialAnimation {
                         id: springIn
 
                         PropertyAction {
                             target: wrap
                             property: "opacity"
-                            value: 0
+                            value: 1
                         }
 
                         PropertyAction {
@@ -490,8 +525,8 @@ Item {
                         }
 
                         PropertyAction {
-                            target: wrap
-                            property: "anchors.verticalCenterOffset"
+                            target: wrapShift
+                            property: "y"
                             value: 14
                         }
 
@@ -502,14 +537,6 @@ Item {
                         ParallelAnimation {
                             NumberAnimation {
                                 target: wrap
-                                property: "opacity"
-                                to: 1
-                                duration: Theme.ms(140)
-                                easing.type: Easing.OutCubic
-                            }
-
-                            NumberAnimation {
-                                target: wrap
                                 property: "scale"
                                 to: 1
                                 duration: Theme.ms(220)
@@ -518,8 +545,8 @@ Item {
                             }
 
                             NumberAnimation {
-                                target: wrap
-                                property: "anchors.verticalCenterOffset"
+                                target: wrapShift
+                                property: "y"
                                 to: 0
                                 duration: Theme.ms(220)
                                 easing.type: Easing.OutBack
@@ -531,9 +558,12 @@ Item {
                     }
 
                     // and the exit mirrors it: a short outward bounce, then back
-                    // toward the same state it entered from
+                    // toward the same state it entered from. The tile is hidden
+                    // once by the completion, not faded frame by frame.
                     SequentialAnimation {
                         id: springOut
+
+                        onFinished: wrap.opacity = 0
 
                         ParallelAnimation {
                             NumberAnimation {
@@ -555,14 +585,6 @@ Item {
                                 easing.type: Easing.InQuad
                             }
 
-                            NumberAnimation {
-                                target: wrap
-                                property: "opacity"
-                                to: 0
-                                duration: Theme.ms(200)
-                                easing.type: Easing.InQuad
-                            }
-
                         }
 
                     }
@@ -578,7 +600,7 @@ Item {
     LText {
         anchors.centerIn: parent
         visible: root.count === 0
-        text: Tr.t("No apps found")
+        text: root.emptyLabel !== "" ? root.emptyLabel : Tr.t("No apps found")
         role: "bodyMedium"
         color: Theme.subtext
     }

@@ -1,0 +1,27 @@
+{
+  "id": "diamonds-8",
+  "title": "Diamonds - 8",
+  "tags": [
+    "diamonds",
+    "rhombus",
+    "triangles"
+  ],
+  "mode": "stroke-join",
+  "colors": 2,
+  "tile": {
+    "width": 35.783,
+    "height": 83.523
+  },
+  "geometry": {
+    "ink": 0.272,
+    "seam_ratio": 1.055,
+    "seam_step": 0.0547
+  },
+  "defaults": {
+    "scale": 191,
+    "opacity": 0.25
+  },
+  "source": "https://pattern.monster/diamonds-8",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

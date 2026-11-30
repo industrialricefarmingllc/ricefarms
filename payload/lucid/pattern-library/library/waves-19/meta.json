@@ -1,0 +1,26 @@
+{
+  "id": "waves-19",
+  "title": "Waves - 19",
+  "tags": [
+    "waves",
+    "curves"
+  ],
+  "mode": "fill",
+  "colors": 5,
+  "tile": {
+    "width": 38.361,
+    "height": 37.749
+  },
+  "geometry": {
+    "ink": 0.409,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 201,
+    "opacity": 0.22
+  },
+  "source": "https://pattern.monster/waves-19",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

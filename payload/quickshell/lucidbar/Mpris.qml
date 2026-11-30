@@ -398,19 +398,60 @@ BarPill {
             root.togglePlay();
     }
 
+    // Mpris.players can hand out a fresh wrapper for the same underlying
+    // player between binding evaluations, so object identity is not stable
+    // across a pin. Compare the D-Bus name instead; otherwise the second
+    // click cannot find the current player, index falls back to 0 and the
+    // stack pins the same source forever.
+    function samePlayer(a, b) {
+        return !!a && !!b && String(a.dbusName || "") === String(b.dbusName || "");
+    }
+
     function cyclePlayer() {
         const list = root.mprisPlayers;
         if (list.length < 2)
             return ;
 
-        let index = 0;
+        let index = -1;
         for (let i = 0; i < list.length; i++) {
-            if (list[i] === root.player) {
+            if (root.samePlayer(list[i], root.player)) {
                 index = i;
                 break;
             }
         }
+        // The pinned source disappeared (browser closed its media session,
+        // player crashed): resume cycling from whatever is currently playing.
+        if (index < 0) {
+            for (let i = 0; i < list.length; i++) {
+                if (list[i].isPlaying) {
+                    index = i;
+                    break;
+                }
+            }
+        }
+        if (index < 0)
+            index = 0;
         root.pinnedName = list[(index + 1) % list.length].dbusName;
+    }
+
+    // The source stack shows the current player's cover plus the others behind
+    // it. Remote art for a non-current player is deliberately not given to an
+    // Image: Qt's network stack is what used to take the shell down, so those
+    // cards fall back to the player's initial.
+    function stackArt(p) {
+        if (!p)
+            return "";
+
+        if (root.samePlayer(p, root.player))
+            return root.artSource;
+
+        const u = String(p.trackArtUrl || "");
+        return /^(file:|\/)/.test(u) ? u : "";
+    }
+
+    function sourceInitial(p) {
+        const name = String(p && p.identity ? p.identity : "?").trim();
+        return name === "" ? "?" : name.charAt(0).toUpperCase();
     }
 
     function cycleLoop() {
@@ -613,7 +654,9 @@ BarPill {
     compactWidth: compactRow.implicitWidth + Theme.dp(20)
     panelWidth: Math.min(root.miniPanel ? Theme.dp(320) : Theme.dp(400), root.screenW - Theme.dp(34))
     panelHeight: root.pad * 2 + (root.page === "player" ? playerColumn.implicitHeight : shazamColumn.implicitHeight)
-    expandedRadius: Theme.radiusXl
+    // The expanded panel keeps the resting pill's corner radius: radiusXl
+    // made the open surface visibly rounder than the tab it grows out of.
+    expandedRadius: root.closedRadius
     compactCollapseScale: 0.94
     compactInteractive: false
     surfaceLayered: true
@@ -640,10 +683,11 @@ BarPill {
 
     }
 
-    // mpris doesn't auto-tick position
+    // mpris doesn't auto-tick position. The wallpaper transition owns the
+    // frame clock while it is up, so hold the tick until it closes.
     Timer {
         interval: 1000
-        running: root.isPlaying
+        running: root.isPlaying && !Theme.revealActive
         repeat: true
         onTriggered: {
             if (root.player)
@@ -656,7 +700,7 @@ BarPill {
     // media card, both closed most of the time. a per-frame interpolation behind
     // a closed panel measured ~18% of a core, so it waits until something shows it
     FrameAnimation {
-        running: root.isPlaying && !trackHitArea.dragging && (root.expanded || root.posWanted)
+        running: root.isPlaying && !Theme.revealActive && !trackHitArea.dragging && (root.expanded || root.posWanted)
         onTriggered: root.livePosSec = Math.min(root.lenSec, root.posBase + (Date.now() - root.posTimestamp) / 1000)
     }
 
@@ -1032,6 +1076,25 @@ BarPill {
                     color: Theme.accent
                 }
 
+                // sources stacked on the compact source image's top-left; the
+                // stack itself cycles, the rest of the pill still opens the
+                // panel.
+                SourceStack {
+                    minCount: 2
+                    x: -Theme.dp(4)
+                    y: -Theme.dp(4)
+                    cardSize: Theme.dp(15)
+                    step: Theme.dp(3)
+                    maxVisible: 3
+                    artDecode: Theme.dp(64)
+
+                    TapHandler {
+                        acceptedButtons: Qt.LeftButton
+                        onTapped: root.cyclePlayer()
+                    }
+
+                }
+
             }
 
             Item {
@@ -1133,6 +1196,15 @@ BarPill {
 
             }
 
+            // Next track beside play/pause on the compact looks (disc, cover,
+            // progress). The controls look already carries prev/play/next.
+            BarSkip {
+                visible: Prefs.mediaPlayButton && !(root.controlsFace && root.player !== null)
+                glyph: root.nextGlyph
+                enabled: root.player !== null && root.player.canGoNext
+                onActivated: root.skip(1)
+            }
+
         }
     ]
 
@@ -1172,6 +1244,14 @@ BarPill {
         Rectangle {
             anchors.fill: parent
             color: Theme.alpha(Theme.bgOpaque, 0.6)
+
+            PatternOverlay {
+                anchors.fill: parent
+                radius: 0
+                smoothing: 0
+                intensity: 0.8
+                surfaceFill: parent.color
+            }
         }
 
     },
@@ -1242,7 +1322,8 @@ BarPill {
 
                     Icon {
                         anchors.centerIn: parent
-                        name: root.player && root.player.canRaise ? root.openGlyph : (root.isPlaying ? root.pauseGlyph : root.playGlyph)
+                        visible: root.mprisPlayers.length > 1
+                        name: root.swapGlyph
                         size: Theme.dp(24)
                         fill: 1
                         color: "white"
@@ -1262,10 +1343,10 @@ BarPill {
                         id: heroArtArea
 
                         anchors.fill: parent
-                        enabled: root.player !== null
+                        enabled: root.player !== null && root.mprisPlayers.length > 1
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.raisePlayer()
+                        onClicked: root.cyclePlayer()
                     }
 
                 }
@@ -1279,50 +1360,13 @@ BarPill {
                     }
                 }
 
-                // with several players a click on it moves to the next
-                Rectangle {
-                    id: sourceChip
-
-                    readonly property bool many: root.mprisPlayers.length > 1
-
+                // the players that can own this panel, stacked in the cover's
+                // top-left corner. The cover itself no longer plays/pauses.
+                SourceStack {
                     x: Theme.dp(10)
                     y: Theme.dp(10)
-                    width: chipRow.implicitWidth + Theme.dp(20)
-                    height: Theme.dp(26)
-                    radius: height / 2
-                    color: Theme.alpha(Theme.bg, 0.88)
-                    visible: root.sourceName !== ""
-
-                    Row {
-                        id: chipRow
-
-                        anchors.centerIn: parent
-                        spacing: Theme.dp(4)
-
-                        LText {
-                            anchors.verticalCenter: parent.verticalCenter
-                            role: "labelMedium"
-                            color: Theme.text
-                            text: root.sourceName
-                        }
-
-                        Icon {
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: sourceChip.many
-                            name: root.swapGlyph
-                            size: Theme.dp(14)
-                            color: Theme.text
-                        }
-
-                    }
-
-                    StateLayer {
-                        radius: parent.radius
-                        tint: Theme.text
-                        disabled: !sourceChip.many
-                        onClicked: root.cyclePlayer()
-                    }
-
+                    cardSize: Theme.dp(38)
+                    step: Theme.dp(6)
                 }
 
             }
@@ -1390,96 +1434,18 @@ BarPill {
                     color: Theme.fgSecondaryContainer
                 }
 
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: Theme.dp(56)
-                    height: Theme.dp(56)
-                    radius: vinylTap.pressed ? Theme.dp(16) : Theme.dp(28)
-                    color: Theme.accent
-                    opacity: vinylHover.hovered || !root.isPlaying ? 1 : 0
-                    scale: vinylHover.hovered || !root.isPlaying ? 1 : 0.7
-
-                    Behavior on opacity {
-                        NumberAnimation {
-                            duration: Theme.durDefaultEffects
-                        }
-
-                    }
-
-                    Behavior on scale {
-                        NumberAnimation {
-                            duration: Theme.durFastSpatial
-                            easing.type: Easing.Bezier
-                            easing.bezierCurve: Theme.curveFastSpatial
-                        }
-
-                    }
-
-                    Icon {
-                        anchors.centerIn: parent
-                        name: root.isPlaying ? root.pauseGlyph : root.playGlyph
-                        size: Theme.dp(30)
-                        fill: 1
-                        color: Theme.fgAccent
-                    }
-
-                    StateLayer {
-                        id: vinylTap
-
-                        radius: parent.radius
-                        tint: Theme.fgAccent
-                        disabled: !(root.player !== null && root.player.canTogglePlaying)
-                        onClicked: root.togglePlay()
-                    }
-
+                // the source stack, top-left on the record's bounding square
+                SourceStack {
+                    x: Math.round((vinyl.width - record.width) / 2) + Theme.dp(12)
+                    y: Math.round((vinyl.height - record.height) / 2) + Theme.dp(12)
+                    cardSize: Theme.dp(40)
+                    step: Theme.dp(6)
                 }
 
-                HoverHandler {
-                    id: vinylHover
-                }
-
-                // where it plays from; with several players a click moves to the next
-                Rectangle {
-                    id: vinylSource
-
-                    readonly property bool many: root.mprisPlayers.length > 1
-
-                    width: vinylSourceRow.implicitWidth + Theme.dp(20)
-                    height: Theme.dp(26)
-                    radius: height / 2
-                    color: Theme.alpha(Theme.bg, 0.88)
-                    visible: root.sourceName !== ""
-
-                    Row {
-                        id: vinylSourceRow
-
-                        anchors.centerIn: parent
-                        spacing: Theme.dp(4)
-
-                        LText {
-                            anchors.verticalCenter: parent.verticalCenter
-                            role: "labelMedium"
-                            color: Theme.text
-                            text: root.sourceName
-                        }
-
-                        Icon {
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: vinylSource.many
-                            name: root.swapGlyph
-                            size: Theme.dp(14)
-                            color: Theme.text
-                        }
-
-                    }
-
-                    StateLayer {
-                        radius: parent.radius
-                        tint: Theme.text
-                        disabled: !vinylSource.many
-                        onClicked: root.cyclePlayer()
-                    }
-
+                TapHandler {
+                    acceptedButtons: Qt.LeftButton
+                    enabled: root.mprisPlayers.length > 1
+                    onTapped: root.cyclePlayer()
                 }
 
             }
@@ -1676,7 +1642,8 @@ BarPill {
 
                     Icon {
                         anchors.centerIn: parent
-                        name: root.player && root.player.canRaise ? root.openGlyph : (root.isPlaying ? root.pauseGlyph : root.playGlyph)
+                        visible: root.mprisPlayers.length > 1
+                        name: root.swapGlyph
                         size: Theme.dp(24)
                         fill: 1
                         color: "white"
@@ -1692,14 +1659,23 @@ BarPill {
 
                     }
 
+                    // players stack in the cover's top-left corner; clicking
+                    // the cover moves through them instead of playing/pausing.
+                    SourceStack {
+                        x: Theme.dp(6)
+                        y: Theme.dp(6)
+                        cardSize: Theme.dp(32)
+                        step: Theme.dp(5)
+                    }
+
                     MouseArea {
                         id: sideArtArea
 
                         anchors.fill: parent
-                        enabled: root.player !== null
+                        enabled: root.player !== null && root.mprisPlayers.length > 1
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.raisePlayer()
+                        onClicked: root.cyclePlayer()
                     }
 
                 }
@@ -1786,15 +1762,33 @@ BarPill {
 
                 }
 
-                IconButton {
+                Row {
                     anchors.right: parent.right
                     anchors.rightMargin: -Theme.dp(6)
                     anchors.top: parent.top
-                    size: "xs"
-                    visible: root.player !== null
-                    icon: root.identifyGlyph
-                    tintOverride: Theme.subtext
-                    onClicked: root.identify()
+                    spacing: Theme.dp(2)
+
+                    // Open the app that owns the current track. This sat in the
+                    // old panel's header and was lost in the layout rework.
+                    IconButton {
+                        size: "xs"
+                        visible: root.player !== null && root.player.canRaise
+                        icon: root.openGlyph
+                        tintOverride: Theme.subtext
+                        onClicked: {
+                            root.raisePlayer();
+                            root.expanded = false;
+                        }
+                    }
+
+                    IconButton {
+                        size: "xs"
+                        visible: root.player !== null
+                        icon: root.identifyGlyph
+                        tintOverride: Theme.subtext
+                        onClicked: root.identify()
+                    }
+
                 }
 
                 // the player's own volume; its icon mutes and unmutes
@@ -2114,7 +2108,7 @@ BarPill {
 
                         // visible is the effective one: a closed panel stops the pulse
                         SequentialAnimation on opacity {
-                            running: root.isPlaying && liveDot.visible
+                            running: root.isPlaying && liveDot.visible && Theme.animationsEnabled
                             loops: Animation.Infinite
 
                             NumberAnimation {
@@ -2409,7 +2403,7 @@ BarPill {
                             rotation: listenShape.turn
 
                             NumberAnimation on turn {
-                                running: listenBtn.listening && shazamPage.visible
+                                running: listenBtn.listening && shazamPage.visible && Theme.animationsEnabled
                                 from: 0
                                 to: 360
                                 duration: Theme.barMs(7200)
@@ -2854,6 +2848,7 @@ BarPill {
         property int shapeRadius: Theme.radiusMd
         property int fallbackGlyph: Theme.dp(28)
         property int decode: Theme.dp(256)
+        property string fallbackText: ""
         readonly property bool ready: artSource.status === Image.Ready
         // the last cover that loaded stays up while the next one does, so a player
         // that rewrites its art file every few seconds does not blink
@@ -2896,13 +2891,116 @@ BarPill {
 
         }
 
+        LText {
+            anchors.centerIn: parent
+            visible: !art.ready && !art.holding && art.fallbackText !== ""
+            text: art.fallbackText
+            role: "labelLarge"
+            weight: 640
+            color: Theme.subtext
+        }
+
         Icon {
             anchors.centerIn: parent
-            visible: !art.ready && !art.holding
+            visible: !art.ready && !art.holding && art.fallbackText === ""
             name: "music_note"
             size: art.fallbackGlyph
             fill: 1
             color: Theme.subtext
+        }
+
+    }
+
+    // A stack of the players that can own the panel. The current one sits in
+    // front; clicking anywhere on the stack moves the next player to the front
+    // with the same spatial curve the rest of the bar uses.
+    component SourceStack: Item {
+        id: stack
+
+        property int cardSize: Theme.dp(34)
+        property int step: Theme.dp(5)
+        property int maxVisible: 4
+        // The expanded panel keeps the source indicator visible even with one
+        // player; the compact pill only stacks when there is something to
+        // cycle, so it stays a single spinning disc otherwise.
+        property int minCount: 1
+        property int artDecode: Theme.dp(96)
+        readonly property int count: root.mprisPlayers.length
+        readonly property int currentIndex: {
+            for (let i = 0; i < root.mprisPlayers.length; i++) {
+                if (root.samePlayer(root.mprisPlayers[i], root.player))
+                    return i;
+            }
+            return 0;
+        }
+        readonly property int shown: Math.min(stack.count, stack.maxVisible)
+
+        width: stack.cardSize + Math.max(0, stack.shown - 1) * stack.step
+        height: width
+        visible: stack.count >= stack.minCount
+
+        Repeater {
+            model: root.mprisPlayers
+
+            delegate: Item {
+                required property var modelData
+                required property int index
+
+                readonly property int offset: (index - stack.currentIndex + stack.count) % stack.count
+
+                x: offset * stack.step
+                y: offset * stack.step
+                width: stack.cardSize
+                height: stack.cardSize
+                z: stack.count - offset
+                scale: 1 - Math.min(offset, stack.maxVisible) * 0.025
+                opacity: offset < stack.shown ? 1 : 0
+                visible: opacity > 0.01
+
+                RoundedArt {
+                    anchors.fill: parent
+                    source: root.stackArt(modelData)
+                    fallbackText: root.sourceInitial(modelData)
+                    shapeRadius: Theme.radiusSm
+                    decode: stack.artDecode
+                }
+
+                Behavior on x {
+                    NumberAnimation {
+                        duration: Theme.durFastSpatial
+                        easing.type: Easing.Bezier
+                        easing.bezierCurve: Theme.easeEmphasizedDecel
+                    }
+
+                }
+
+                Behavior on y {
+                    NumberAnimation {
+                        duration: Theme.durFastSpatial
+                        easing.type: Easing.Bezier
+                        easing.bezierCurve: Theme.easeEmphasizedDecel
+                    }
+
+                }
+
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: Theme.durFastSpatial
+                        easing.type: Easing.Bezier
+                        easing.bezierCurve: Theme.easeEmphasizedDecel
+                    }
+
+                }
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: Theme.durShort
+                    }
+
+                }
+
+            }
+
         }
 
     }

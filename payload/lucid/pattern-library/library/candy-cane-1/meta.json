@@ -1,0 +1,29 @@
+{
+  "id": "candy-cane-1",
+  "title": "Candy Cane - 1",
+  "tags": [
+    "christmas",
+    "candy",
+    "cane",
+    "holidays",
+    "santaclaus"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 30.0,
+    "height": 40.0
+  },
+  "geometry": {
+    "ink": 0.144,
+    "seam_ratio": 0.737,
+    "seam_step": 0.0078
+  },
+  "defaults": {
+    "scale": 160,
+    "opacity": 0.29
+  },
+  "source": "https://pattern.monster/candy-cane-1",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""IO stall guard: when disk pressure stalls the desktop, deprioritize the
+heaviest bulk writers instead of letting them freeze the system.
+
+Only ever *lowers* priority (renice +10, ionice best-effort/7). Never kills.
+Logs every action to the journal.
+"""
+import os
+import subprocess
+import time
+
+CHECK_INTERVAL = 5          # seconds between pressure checks
+STALL_THRESHOLD = 30.0      # /proc/pressure/io 'full avg10' above this = stall
+STALL_HITS = 2              # consecutive stalled checks before acting
+WRITE_RATE_MBPS = 20        # only touch procs writing faster than this
+TOP_N = 3
+
+
+def read_io_full_avg10() -> float:
+    with open("/proc/pressure/io") as f:
+        for line in f:
+            if line.startswith("full"):
+                for field in line.split():
+                    if field.startswith("avg10="):
+                        return float(field.split("=")[1])
+    return 0.0
+
+
+def snapshot_write_bytes() -> dict:
+    snap = {}
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                if not f.read(1):
+                    continue  # kernel thread, skip
+            with open(f"/proc/{pid}/io") as f:
+                for line in f:
+                    if line.startswith("write_bytes:"):
+                        snap[int(pid)] = int(line.split(":")[1])
+                        break
+        except (FileNotFoundError, ProcessLookupError, PermissionError):
+            continue
+    return snap
+
+
+def deprioritize(pid: int) -> None:
+    me = os.getpid()
+    if pid in (1, me):
+        return
+    try:
+        subprocess.run(["renice", "+10", "-p", str(pid)],
+                       capture_output=True, check=False)
+        subprocess.run(["ionice", "-c2", "-n7", "-p", str(pid)],
+                       capture_output=True, check=False)
+        with open(f"/proc/{pid}/comm") as f:
+            name = f.read().strip()
+        print(f"io-stall-guard: deprioritized pid={pid} ({name})", flush=True)
+    except (FileNotFoundError, ProcessLookupError, PermissionError):
+        pass
+
+
+def main() -> None:
+    print("io-stall-guard: started", flush=True)
+    prev = snapshot_write_bytes()
+    stalled = 0
+    handled: set = set()
+    while True:
+        time.sleep(CHECK_INTERVAL)
+        cur = snapshot_write_bytes()
+        avg10 = read_io_full_avg10()
+        if avg10 >= STALL_THRESHOLD:
+            stalled += 1
+        else:
+            stalled = 0
+            prev = cur
+            continue
+        if stalled < STALL_HITS:
+            prev = cur
+            continue
+        # Sustained stall: find fastest writers since last check.
+        rates = []
+        for pid, wb in cur.items():
+            if pid in prev:
+                mbps = (wb - prev[pid]) / CHECK_INTERVAL / 1024 / 1024
+                if mbps >= WRITE_RATE_MBPS:
+                    rates.append((mbps, pid))
+        rates.sort(reverse=True)
+        for mbps, pid in rates[:TOP_N]:
+            if pid not in handled:
+                handled.add(pid)
+                print(f"io-stall-guard: io full avg10={avg10:.1f}, "
+                      f"pid={pid} writing {mbps:.0f} MB/s", flush=True)
+                deprioritize(pid)
+        prev = cur
+
+
+if __name__ == "__main__":
+    main()

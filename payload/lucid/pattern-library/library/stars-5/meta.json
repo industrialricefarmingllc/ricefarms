@@ -1,0 +1,25 @@
+{
+  "id": "stars-5",
+  "title": "Stars - 5",
+  "tags": [
+    "stars"
+  ],
+  "mode": "fill",
+  "colors": 4,
+  "tile": {
+    "width": 100.0,
+    "height": 100.0
+  },
+  "geometry": {
+    "ink": 0.174,
+    "seam_ratio": 0.109,
+    "seam_step": 0.0039
+  },
+  "defaults": {
+    "scale": 512,
+    "opacity": 0.28
+  },
+  "source": "https://pattern.monster/stars-5",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

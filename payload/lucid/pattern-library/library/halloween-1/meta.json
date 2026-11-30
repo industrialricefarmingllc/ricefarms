@@ -1,0 +1,26 @@
+{
+  "id": "halloween-1",
+  "title": "Halloween Pattern - 1",
+  "tags": [
+    "halloween",
+    "bats"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 150.0,
+    "height": 150.0
+  },
+  "geometry": {
+    "ink": 0.328,
+    "seam_ratio": 0.542,
+    "seam_step": 0.0273
+  },
+  "defaults": {
+    "scale": 512,
+    "opacity": 0.24
+  },
+  "source": "https://pattern.monster/halloween-1",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

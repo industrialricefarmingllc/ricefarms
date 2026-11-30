@@ -1,0 +1,26 @@
+{
+  "id": "rope-1",
+  "title": "Rope",
+  "tags": [
+    "rope",
+    "geometric"
+  ],
+  "mode": "fill",
+  "colors": 2,
+  "tile": {
+    "width": 80.0,
+    "height": 79.75
+  },
+  "geometry": {
+    "ink": 0.249,
+    "seam_ratio": 0.498,
+    "seam_step": 0.0234
+  },
+  "defaults": {
+    "scale": 425,
+    "opacity": 0.26
+  },
+  "source": "https://pattern.monster/rope-1",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

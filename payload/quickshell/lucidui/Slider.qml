@@ -161,6 +161,18 @@ Item {
         topRightRadius: sl.innerR
         bottomRightRadius: sl.innerR
 
+        PrimaryGlow {
+            anchors.fill: parent
+            baseColor: sl.activeColor
+            radius: 0
+            topLeftRadius: parent.topLeftRadius
+            topRightRadius: parent.topRightRadius
+            bottomLeftRadius: parent.bottomLeftRadius
+            bottomRightRadius: parent.bottomRightRadius
+            smoothing: 0
+            active: !sl.disabled
+        }
+
         Behavior on height {
             NumberAnimation {
                 duration: Theme.durQuick

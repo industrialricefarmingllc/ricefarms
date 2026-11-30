@@ -67,7 +67,7 @@ Item {
         loops: Animation.Infinite
 
         PauseAnimation {
-            duration: 2200
+            duration: Theme.ms(2200)
         }
 
         NumberAnimation {

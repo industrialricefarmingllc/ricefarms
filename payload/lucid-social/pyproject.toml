@@ -1,0 +1,17 @@
+[project]
+name = "lucid-social"
+version = "0.1.0"
+description = "Normalised social feeds for the Lucid desktop widget system"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Lucid" }]
+
+[project.scripts]
+lucid-social = "lucid_social.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"

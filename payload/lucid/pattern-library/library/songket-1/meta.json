@@ -1,0 +1,26 @@
+{
+  "id": "songket-1",
+  "title": "Songket Pattern - 1",
+  "tags": [
+    "songket pattern",
+    "malaysia"
+  ],
+  "mode": "fill",
+  "colors": 5,
+  "tile": {
+    "width": 61.125,
+    "height": 63.75
+  },
+  "geometry": {
+    "ink": 0.34,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 326,
+    "opacity": 0.24
+  },
+  "source": "https://pattern.monster/songket-1",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

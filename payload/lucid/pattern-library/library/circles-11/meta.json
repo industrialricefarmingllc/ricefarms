@@ -1,0 +1,25 @@
+{
+  "id": "circles-11",
+  "title": "Circles - 11",
+  "tags": [
+    "circles"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 24.96,
+    "height": 71.38
+  },
+  "geometry": {
+    "ink": 0.781,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 133,
+    "opacity": 0.13
+  },
+  "source": "https://pattern.monster/circles-11",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

@@ -1,0 +1,25 @@
+{
+  "id": "stars-2",
+  "title": "Stars - 2",
+  "tags": [
+    "stars"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 40.0,
+    "height": 40.0
+  },
+  "geometry": {
+    "ink": 0.055,
+    "seam_ratio": 2.444,
+    "seam_step": 0.0117
+  },
+  "defaults": {
+    "scale": 213,
+    "opacity": 0.3
+  },
+  "source": "https://pattern.monster/stars-2",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

@@ -44,6 +44,14 @@ Item {
         radius: Theme.shapeXl
         color: Theme.withBlur(Theme.surfaceHigh)
 
+        PatternOverlay {
+            anchors.fill: parent
+            radius: parent.radius
+            smoothing: 0
+            intensity: 0.75
+            surfaceFill: parent.color
+        }
+
         Item {
             id: dial
 
@@ -62,9 +70,9 @@ Item {
                 RotationAnimation on rotation {
                     from: 0
                     to: 360
-                    duration: 60000
+                    duration: Theme.ms(60000)
                     loops: Animation.Infinite
-                    running: Chrono.swRunning && page.visible
+                    running: Chrono.swRunning && page.visible && Theme.animationsEnabled
                 }
 
             }
@@ -178,6 +186,14 @@ Item {
         height: parent.height
         radius: Theme.shapeXl
         color: Theme.withBlur(Theme.surfaceHigh)
+
+        PatternOverlay {
+            anchors.fill: parent
+            radius: parent.radius
+            smoothing: 0
+            intensity: 0.75
+            surfaceFill: parent.color
+        }
 
         LText {
             id: lapHead

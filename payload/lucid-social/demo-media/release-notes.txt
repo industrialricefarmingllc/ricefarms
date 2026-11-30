@@ -1,0 +1,13 @@
+lucid-social 0.1 — release notes
+================================
+
+* canonical feed model, version 1
+* six source adapters + a local demo source
+* per-widget source and stream selection
+* comment relay contract for Lucid's commenting system
+* media is always shown whole: images and video keep their aspect ratio
+
+Try:
+    lucid-social streams --json
+    lucid-social feed --json --refresh
+    lucid-social thread --item demo/aurora --json

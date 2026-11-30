@@ -1,0 +1,27 @@
+{
+  "id": "chinese-10",
+  "title": "Chinese Pattern - 10",
+  "tags": [
+    "chinese pattern",
+    "country",
+    "squares"
+  ],
+  "mode": "fill",
+  "colors": 2,
+  "tile": {
+    "width": 60.0,
+    "height": 60.0
+  },
+  "geometry": {
+    "ink": 0.259,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 320,
+    "opacity": 0.26
+  },
+  "source": "https://pattern.monster/chinese-10",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

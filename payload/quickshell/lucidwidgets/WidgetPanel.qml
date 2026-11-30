@@ -123,6 +123,7 @@ Item {
         "notes": "sticky memo text note write",
         "todo": "tasks checklist list reminders",
         "palette": "colours colors theme swatches material",
+        "pattern": "surface texture svg pattern wallpaper motif tile background",
         "kdeconnect": "phone android mobile kde connect",
         "timer": "pomodoro stopwatch countdown alarm focus",
         "glance": "summary date weather next",
@@ -1328,12 +1329,23 @@ Item {
             maximumFlickVelocity: 9000
 
             FileView {
+                id: wallpaperStateFile
+
                 path: Quickshell.env("HOME") + "/.cache/current_wallpaper"
                 blockLoading: true
                 printErrors: false
-                watchChanges: true
+                watchChanges: !Theme.revealActive
                 onFileChanged: reload()
                 onLoaded: layouts.wallpaper = text().trim()
+            }
+
+            Connections {
+                target: Theme
+
+                function onRevealActiveChanged() {
+                    if (!Theme.revealActive)
+                        wallpaperStateFile.reload();
+                }
             }
 
             WheelHandler {

@@ -26,6 +26,8 @@ Item {
     }
 
     readonly property bool hovered: rowHover.hovered
+    readonly property string commentSource: String(row.comment.source
+        || (row.host && row.host.detailPost ? row.host.detailPost.source : ""))
     readonly property var caps: row.comment.capabilities || ({})
     readonly property var stats: row.comment.stats || ({})
     readonly property int likeCount: row.stats.likes !== null && row.stats.likes !== undefined ? Number(row.stats.likes) : -1
@@ -93,6 +95,98 @@ Item {
             out.push(item);
         }
         return out.concat(row.embedded.media);
+    }
+
+    // The first still picture becomes the bubble background, exactly like a
+    // feed card. Animated pictures and videos keep their inline player.
+    readonly property var coverMedia: {
+        for (var s = 0; s < row.segmentItems.length; s++) {
+            var media = row.segmentItems[s].media || [];
+            for (var i = 0; i < media.length; i++) {
+                var value = media[i] || ({});
+                if (String(value.kind || "") !== "image")
+                    continue;
+                var mime = String(value.mime || "").toLowerCase();
+                var url = String(value.url || value.thumbnail_url || "").toLowerCase();
+                if (mime === "image/gif" || /\.gif(?:[?#]|$)/.test(url))
+                    continue;
+                return value;
+            }
+        }
+        return null;
+    }
+    readonly property string coverThumbSource: row.coverMedia === null
+        ? "" : String(row.coverMedia.thumbnail_url || row.coverMedia.url || "")
+    readonly property string coverFullSource: row.coverMedia === null
+        ? "" : String(row.coverMedia.url || row.coverMedia.thumbnail_url || "")
+    readonly property bool coverActive: (row.coverThumbSource !== "" || row.coverFullSource !== "")
+        && (commentCoverImage.status !== Image.Error || commentCoverFull.status !== Image.Error)
+    // While the pointer rests on the empty picture slot, the edge fades leave
+    // so the whole frame can be inspected before opening it.
+    property bool coverHovered: false
+    readonly property real coverSlotHeight: {
+        if (!row.coverActive || row.coverMedia === null)
+            return 0;
+        var width = Number(row.coverMedia.width || 0);
+        var height = Number(row.coverMedia.height || 0);
+        var ratio = width > 0 && height > 0 ? height / width : 0.5625;
+        if (!(width > 0 && height > 0) && commentCoverImage.implicitWidth > 0
+                && commentCoverImage.implicitHeight > 0)
+            ratio = commentCoverImage.implicitHeight / commentCoverImage.implicitWidth;
+        else if (!(width > 0 && height > 0) && commentCoverFull.implicitWidth > 0
+                && commentCoverFull.implicitHeight > 0)
+            ratio = commentCoverFull.implicitHeight / commentCoverFull.implicitWidth;
+        return Math.max(Theme.dp(96), bodyBox.width * ratio);
+    }
+    readonly property real coverLuminance: {
+        var extra = row.comment.extra || ({});
+        var value = extra.cover_luminance;
+        if (value !== undefined && value !== null) {
+            var number = Number(value);
+            if (isFinite(number) && number >= 0)
+                return number;
+        }
+        return coverTone.measured ? coverTone.luminance : -1;
+    }
+    readonly property bool coverMeasured: row.coverLuminance >= 0
+    readonly property bool coverLight: row.coverMeasured && row.coverLuminance >= 0.58
+    readonly property bool coverDarkInk: row.coverActive && row.coverMeasured && row.coverLight
+    readonly property bool coverNeedsScrim: row.coverActive && !row.coverDarkInk
+    readonly property real coverTopFadeHeight: Math.min(Theme.dp(200), bubble.height)
+    readonly property real coverBottomFadeHeight: Math.min(Theme.dp(50), bubble.height)
+    readonly property color bubbleInk: row.coverActive
+        ? (row.coverDarkInk ? "#151515" : "#ffffff")
+        : (row.host ? row.host.ink : Theme.text)
+    readonly property color bubbleInkDim: row.coverActive
+        ? (row.coverDarkInk ? Qt.rgba(0, 0, 0, 0.72) : Qt.rgba(1, 1, 1, 0.86))
+        : (row.host ? row.host.inkDim : Theme.subtext)
+    readonly property color bubbleLink: row.coverActive
+        ? (row.coverDarkInk ? "#0b57d0" : "#9ecbff")
+        : Theme.primary
+
+    function isCoverMedia(value) {
+        var cover = row.coverMedia;
+        if (!cover || !value)
+            return false;
+        if (value === cover)
+            return true;
+        var coverId = String(cover.id || "");
+        if (coverId !== "" && String(value.id || "") === coverId)
+            return true;
+        var coverUrl = String(cover.url || cover.thumbnail_url || "");
+        return coverUrl !== "" && String(value.url || value.thumbnail_url || "") === coverUrl;
+    }
+
+    function openCover() {
+        if (!row.coverActive || row.coverMedia === null || !row.host
+                || !row.host.openMediaViewer || !row.host.board)
+            return ;
+        var origin = bubble.mapToItem(row.host.board, 0, 0);
+        row.host.openMediaViewer(row.coverMedia,
+            Qt.rect(origin.x, origin.y, bubble.width, bubble.height),
+            row.coverFullSource !== "" ? row.coverFullSource : row.coverThumbSource,
+            Math.max(1, Math.round(bubble.width)),
+            Math.max(1, Math.round(bubble.height)), 0);
     }
 
     function mediaForUrl(value) {
@@ -281,16 +375,68 @@ Item {
                 spacing: Theme.dp(6)
 
                 SocialAvatar {
-                    anchors.horizontalCenter: parent.horizontalCenter
+                    id: commentAvatar
+
+                    x: (parent.width - width) / 2
                     author: row.comment.author || ({})
                     source: row.host && row.host.detailPost ? String(row.host.detailPost.source || "") : ""
                     size: Theme.dp(row.compact ? 24 : 28)
+                    sourceScale: 6
+                    online: row.host ? row.host.companionOnline(
+                        row.commentSource,
+                        String((row.comment.author || {}).id || ""),
+                        String(row.comment.created_at || "")) : false
+                    statusVisible: false
                     opacity: row.continuation ? 0 : 1
                     visible: row.continuation || true
+
+                    SquircleClip {
+                        anchors.fill: parent
+                        radius: commentAvatar.radius
+                        smoothing: commentAvatar.smoothing
+                        visible: !row.continuation
+
+                        SpatialFace {
+                            anchors.fill: parent
+                            source: commentAvatar.pictureSource
+                            author: row.comment.author || ({})
+                            sourceId: row.commentSource
+                            size: commentAvatar.size
+                            radius: commentAvatar.radius
+                            smoothing: commentAvatar.smoothing
+                            meshEnabled: false
+                            // Comment faces are 24–28 px; use the synthetic
+                            // radial depth map instead of a depth-worker
+                            // process per commenter.
+                            syntheticDepth: true
+                            cameraGain: 3
+                            cameraTilt: 1
+                            online: commentAvatar.online
+                            statusVisible: row.commentSource !== ""
+                            revealDuration: 200
+                            active: !row.continuation
+                                && !(row.host && row.host.threadScrolling)
+                        }
+
+                        StateLayer {
+                            anchors.fill: parent
+                            radius: 0
+                            tint: row.host ? row.host.ink : Theme.text
+                            onClicked: {
+                                if (!row.host)
+                                    return ;
+                                var source = String(row.comment.source
+                                    || (row.host.detailPost || {}).source || "");
+                                row.host.openProfile(row.comment.author || ({}), source, row.comment);
+                            }
+                        }
+                    }
                 }
 
                 Item {
-                    anchors.horizontalCenter: parent.horizontalCenter
+                    id: likeButton
+
+                    x: (parent.width - width) / 2
                     width: Theme.dp(20)
                     height: Theme.dp(20)
                     visible: row.caps.like === true || row.likeCount >= 0
@@ -436,6 +582,8 @@ Item {
                 }
 
                 Item {
+                    id: bubble
+
                     Layout.fillWidth: true
                     Layout.topMargin: row.hasBody ? Theme.dp(row.continuation ? 4 : 1) : 0
                     Layout.preferredHeight: row.hasBody ? bodyBox.implicitHeight + Theme.dp(row.compact ? 16 : 20) : 0
@@ -446,8 +594,111 @@ Item {
                         radius: Theme.rad(20)
                         fillColor: Theme.surfaceHigh
                         borderWidth: 1
-                        borderColor: Theme.alpha(row.host ? row.host.ink : Theme.text, 0.07)
+                        borderColor: Theme.alpha(row.bubbleInk, 0.07)
                         smoothing: Prefs.squircleF
+
+                        // Same treatment as a feed card: the first still picture
+                        // paints behind the text, cropped and centred, with the
+                        // old inline slot left empty as the expand target.
+                        SquircleClip {
+                            anchors.fill: parent
+                            radius: parent.radius
+                            smoothing: Prefs.squircleF
+                            color: "transparent"
+                            visible: row.coverActive
+
+                            Image {
+                                id: commentCoverImage
+
+                                anchors.fill: parent
+                                source: row.coverThumbSource
+                                fillMode: Image.PreserveAspectCrop
+                                horizontalAlignment: Image.AlignHCenter
+                                verticalAlignment: Image.AlignVCenter
+                                asynchronous: true
+                                smooth: true
+                                mipmap: true
+                                cache: true
+                                visible: status === Image.Ready
+                            }
+
+                            Image {
+                                id: commentCoverFull
+
+                                anchors.fill: parent
+                                source: row.coverFullSource !== "" && row.coverFullSource !== row.coverThumbSource
+                                    && (row.coverThumbSource === "" || commentCoverImage.status === Image.Ready
+                                        || commentCoverImage.status === Image.Error)
+                                    ? row.coverFullSource : ""
+                                fillMode: Image.PreserveAspectCrop
+                                horizontalAlignment: Image.AlignHCenter
+                                verticalAlignment: Image.AlignVCenter
+                                asynchronous: true
+                                smooth: true
+                                mipmap: true
+                                cache: true
+                                visible: status === Image.Ready
+                            }
+
+                            Rectangle {
+                                anchors.fill: parent
+                                color: "#000000"
+                                opacity: 0.28
+                                visible: row.coverNeedsScrim
+                            }
+
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                height: row.coverTopFadeHeight
+                                opacity: row.coverHovered ? 0 : 1
+                                gradient: Gradient {
+                                    GradientStop { position: 0.0; color: Theme.alpha(Theme.surfaceHigh, 0.5) }
+                                    GradientStop { position: 1.0; color: "transparent" }
+                                }
+
+                                Behavior on opacity {
+                                    NumberAnimation {
+                                        duration: Theme.durSlowEffects
+                                        easing.type: Easing.OutCubic
+                                    }
+
+                                }
+
+                            }
+
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                height: row.coverBottomFadeHeight
+                                opacity: row.coverHovered ? 0 : 1
+                                gradient: Gradient {
+                                    GradientStop { position: 0.0; color: "transparent" }
+                                    GradientStop { position: 1.0; color: Theme.alpha(Theme.surfaceHigh, 0.5) }
+                                }
+
+                                Behavior on opacity {
+                                    NumberAnimation {
+                                        duration: Theme.durSlowEffects
+                                        easing.type: Easing.OutCubic
+                                    }
+
+                                }
+
+                            }
+
+                        }
+
+                        PatternOverlay {
+                            anchors.fill: parent
+                            radius: parent.radius
+                            smoothing: Prefs.squircleF
+                            intensity: 0.7
+                            surfaceFill: parent.fillColor
+                            allowed: !row.coverActive && !(row.host && row.host.threadScrolling)
+                        }
                     }
 
                     ColumnLayout {
@@ -479,7 +730,8 @@ Item {
                                     role: row.compact ? "bodySmall" : "bodyLarge"
                                     stripUrls: row.embedded.urls
                                     maxLines: row.compact ? 3 : 1000
-                                    ink: row.host ? row.host.inkDim : Theme.subtext
+                                    ink: row.bubbleInkDim
+                                    linkColor: row.bubbleLink
                                     onLinkActivated: (link) => row.host.openContentLink(link,
                                         row.host.detailPost ? row.host.detailPost.source : "", row.comment)
                                 }
@@ -487,17 +739,48 @@ Item {
                                 Repeater {
                                     model: modelData.media || []
 
-                                    SocialMedia {
+                                    ColumnLayout {
+                                        id: commentMediaSlot
+
                                         required property var modelData
 
                                         Layout.fillWidth: true
-                                        width: bodyBox.width
-                                        height: implicitHeight
-                                        value: modelData
-                                        host: row.host
-                                        maxHeight: Number.POSITIVE_INFINITY
-                                        ink: row.host ? row.host.ink : Theme.text
-                                        onExpandRequested: (value, from, previewSource, previewWidth, previewHeight) => row.host.openMediaViewer(value, from, previewSource, previewWidth, previewHeight)
+                                        spacing: 0
+                                        readonly property bool isCover: row.isCoverMedia(commentMediaSlot.modelData)
+                                            && row.coverActive
+
+                                        // The inline picture used to occupy this
+                                        // height. Keep the slot so the bubble
+                                        // layout does not change; the cover now
+                                        // paints behind it.
+                                        Item {
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: commentMediaSlot.isCover ? row.coverSlotHeight : 0
+                                            visible: commentMediaSlot.isCover
+
+                                            HoverHandler {
+                                                cursorShape: Qt.PointingHandCursor
+                                                onHoveredChanged: row.coverHovered = hovered
+                                            }
+
+                                            TapHandler {
+                                                acceptedButtons: Qt.LeftButton
+                                                onTapped: row.openCover()
+                                            }
+                                        }
+
+                                        SocialMedia {
+                                            Layout.fillWidth: true
+                                            width: bodyBox.width
+                                            height: implicitHeight
+                                            visible: !commentMediaSlot.isCover
+                                            value: commentMediaSlot.modelData
+                                            host: row.host
+                                            maxHeight: Number.POSITIVE_INFINITY
+                                            ink: row.bubbleInk
+                                            onExpandRequested: (value, from, previewSource, previewWidth, previewHeight) => row.host.openMediaViewer(value, from, previewSource, previewWidth, previewHeight)
+                                        }
+
                                     }
 
                                 }
@@ -528,6 +811,19 @@ Item {
 
     }
 
+
+    // Local files can be sampled for their mean luma; remote pictures are
+    // cross-origin and rely on a service measurement or the scrim fallback.
+    CoverTone {
+        id: coverTone
+
+        x: 0
+        y: 0
+        width: 8
+        height: 8
+        opacity: 0.01
+        source: row.coverFullSource.indexOf("file://") === 0 ? row.coverFullSource : ""
+    }
 
     Loader {
         id: reactionPickerLoader

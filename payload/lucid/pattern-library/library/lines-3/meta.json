@@ -1,0 +1,25 @@
+{
+  "id": "lines-3",
+  "title": "Lines - 3",
+  "tags": [
+    "lines"
+  ],
+  "mode": "fill",
+  "colors": 5,
+  "tile": {
+    "width": 50.0,
+    "height": 50.0
+  },
+  "geometry": {
+    "ink": 0.579,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 267,
+    "opacity": 0.18
+  },
+  "source": "https://pattern.monster/lines-3",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

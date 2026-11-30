@@ -8,6 +8,7 @@ import qs
 import qs.lucidprefs as LP
 import "../lucidbar" as LucidBar
 import "../squircle"
+import "../lucidui"
 
 PanelWindow {
     id: dockWindow
@@ -221,6 +222,15 @@ PanelWindow {
         dockWindow.menuOpen = true;
     }
 
+    // Open a launcher tab directly, with an empty search field. The parameter
+    // forms (">wallpaper", ">theme") used to double as both tab selection and
+    // visible text, so the picker opened with the prefix typed into the field.
+    function openLauncherMode(mode) {
+        dockWindow.selectMode(mode);
+        dockWindow.aimLauncher();
+        dockWindow.menuOpen = true;
+    }
+
     // Called once the external launcher has finished closing and its surface is
     // hidden but still mapped. The tab owns the window width, so leaving it on
     // the wallpaper picker means the next open changes width (and the layer
@@ -244,13 +254,30 @@ PanelWindow {
         dockWindow.aimLauncher();
         dockWindow.menuOpen = true;
         if (focusLanguage && dockWindow.launcherItem)
-            dockWindow.launcherItem.armTranslateLanguageFocus();
+            dockWindow.launcherItem.activateTranslateLanguage();
     }
 
     // with the dock off the launcher belongs to no display, so it opens on the
     // one being worked on; with the dock on it grows out of the dock and stays
     // there. shell.qml moves the window, so this runs before menuOpen flips
     property var launcherScreen: null
+    // A second launch while the launcher is still closing is a double tap,
+    // not a second intent: the surface can keep returning the key for a frame
+    // or two after the first press, and rebuilding the result list after the
+    // launch can even move another app under the cursor. One guarded launch
+    // per open is enough; reopening the launcher resets the guard.
+    readonly property int activationGuardMs: 600
+    property double lastActivationAt: 0
+
+    function acceptActivation(guarded) {
+        if (guarded !== true)
+            return true;
+        const now = Date.now();
+        if (dockWindow.lastActivationAt > 0 && now - dockWindow.lastActivationAt < dockWindow.activationGuardMs)
+            return false;
+        dockWindow.lastActivationAt = now;
+        return true;
+    }
     // when the standalone top-centre launcher is in use, it registers here
     property bool externalLauncher: true
     property var externalFace: null
@@ -259,6 +286,7 @@ PanelWindow {
     // the unfiltered app wall's model, separate from the mixed result stream
     readonly property var launcherAppsModel: appsModel
     readonly property var launcherEmojiModel: emojiView
+    readonly property var launcherGifModel: gifView
     readonly property var launcherPickerModel: dockWindow.pickerModel
     // dropped once the dock is back on, or once that display is unplugged:
     // a surface sent to a dead display is never drawn
@@ -321,6 +349,11 @@ PanelWindow {
     property bool snapPlacement: false
     property int contentFadeDelay: 0
     property bool menuOpen: false
+    // Launcher-only shell (gt / game mode): build the models and the external
+    // face, but keep this dock surface unmapped and out of the keyboard-focus
+    // race. Otherwise its OnDemand layer can steal focus from LucidLauncher
+    // when another toplevel is open on the same output.
+    property bool launcherOnly: false
     // The tab selects a mode directly. Keeping it out of the search text lets
     // the input show only what the user typed instead of a hidden prefix.
     property string pinnedMode: "apps"
@@ -340,6 +373,15 @@ PanelWindow {
         if (dockWindow.launcherTabsWarmed)
             return ;
 
+        // Never warm the heavier tabs while the panel is up: the prewarm is
+        // all GUI-thread work and competing with the reveal or the first frames
+        // is what made the first open feel sticky.
+        if (dockWindow.menuOpen) {
+            launcherWarmTimer.interval = Theme.ms(400);
+            launcherWarmTimer.restart();
+            return ;
+        }
+
         // never build either model while the launcher is resizing
         if (dockWindow.morphing) {
             dockWindow.launcherTabsWarmPending = true;
@@ -350,6 +392,8 @@ PanelWindow {
         // both emoji FileViews read their JSON only while this is on; setting it
         // now parses the cache and builds the full index in the background
         dockWindow.emojiWanted = true;
+        // and the favourite GIF cache, which is small beside the emoji index
+        dockWindow.gifWanted = true;
         // the picker binds to the filtered copies, which otherwise wait for the
         // first visit to the tab
         dockWindow.syncPickerFilter();
@@ -360,9 +404,13 @@ PanelWindow {
     Timer {
         id: launcherWarmTimer
 
-        // late enough not to compete with the shell's own start-up work; an
-        // open before that restarts it for just after the reveal
-        interval: 800
+        // Late enough not to compete with the shell's own start-up work: the
+        // first minute is mesh builds, singleton init and the app/wallpaper
+        // scans, and this prewarm parses the full emoji index and constructs
+        // the picker (all on the GUI thread). 800 ms landed in the middle of
+        // that. An open before it fires restarts it for just after the reveal,
+        // so an early launcher still gets its warm tiles.
+        interval: 6000
         repeat: false
         onTriggered: dockWindow.warmLauncherTabs()
     }
@@ -403,20 +451,25 @@ PanelWindow {
             toplevelRefresh.restart();
 
         if (dockWindow.menuOpen) {
-            // The first open warms the Emoji and wallpaper tabs as soon as the
-            // panel has finished revealing, so they are ready by the time a Tab
-            // reaches them. Sessions that never open the launcher warm them
-            // after the shell settles instead (see launcherWarmTimer).
-            if (!dockWindow.launcherTabsWarmed) {
-                launcherWarmTimer.interval = Theme.ms(420);
-                launcherWarmTimer.restart();
-            }
+            // a fresh open is a fresh intent; a repeat press from the previous
+            // open must not be mistaken for a double tap here
+            dockWindow.lastActivationAt = 0;
+            // Never warm the heavier tabs while the panel is opening: the first
+            // Super press should be just the reveal. The prewarm starts once the
+            // launcher has closed again (see below), or on the start-up timer
+            // when the launcher is never used.
+            if (!dockWindow.launcherTabsWarmed)
+                launcherWarmTimer.stop();
             // no dock on screen means it was opened from elsewhere, so it notches
             dockWindow.launcherFromHidden = !dockWindow.dockShown;
             dockWindow.closingFromHidden = false;
             dockWindow.snapPlacement = true;
             snapClear.restart();
         } else {
+            if (!dockWindow.launcherTabsWarmed) {
+                launcherWarmTimer.interval = Theme.ms(400);
+                launcherWarmTimer.restart();
+            }
             if (dockWindow.launcherItem) {
                 dockWindow.launcherItem.resetTranslate();
                 if (typeof dockWindow.launcherItem.cancelTranslateLanguageFocus === "function")
@@ -567,6 +620,7 @@ PanelWindow {
 
     onClientsDataChanged: {
         dockWindow.syncRunningApps();
+        dockWindow.syncRunningNames();
         // open windows are search results too
         if (dockWindow.menuOpen && dockWindow.mode === "apps" && dockWindow.filterQuery !== "" && Prefs.launcherWindows)
             dockWindow.rebuildResults();
@@ -650,11 +704,11 @@ PanelWindow {
         if (q.indexOf(">clip") === 0)
             return "clipboard";
 
+        if (q.indexOf(">gif") === 0)
+            return "gifs";
+
         if (q.indexOf(">live") === 0)
             return "live";
-
-        if (q.indexOf(">widgets") === 0)
-            return "widgets";
 
         if (q.indexOf(">") === 0)
             return "commands";
@@ -681,6 +735,9 @@ PanelWindow {
 
         if (mode === "clipboard")
             return ">clip";
+
+        if (mode === "gifs")
+            return ">gif";
 
         if (mode === "live")
             return ">live";
@@ -911,6 +968,11 @@ PanelWindow {
         "desc": Tr.t("Type : and a word, Return copies it"),
         "glyph": "mood"
     }, {
+        "id": "gifs",
+        "name": Tr.t("Favourite GIFs"),
+        "desc": Tr.t("Type >gif and a word, Return copies the GIF link"),
+        "glyph": "gif"
+    }, {
         "id": "run",
         "name": Tr.t("Run a Command"),
         "desc": Tr.t("Type $ and a command line"),
@@ -984,6 +1046,23 @@ PanelWindow {
     // usage changed since the last build: re-sort on the next open, not while
     // the copy is closing the launcher
     property bool emojiOrderDirty: false
+    property bool emojiRebuildPending: false
+    // Discord's GIF-picker favourites, read from lucid-social's own cache. The
+    // same filter/view split as emoji: `gifView` is what the wall binds to.
+    property var gifList: []
+    property bool gifWanted: false
+    property double gifFetchedAt: 0
+    property bool gifLoading: false
+    property double gifFailedAt: 0
+    property var gifEntries: []
+    property var gifView: ({
+        "count": 0,
+        "get": function (index) {
+            return null;
+        }
+    })
+    property string gifSyncKey: ""
+    property bool gifOrderDirty: false
     readonly property string socialService: {
         var configured = Quickshell.env("LUCID_SOCIAL_BIN");
         if (configured !== undefined && configured !== null && String(configured) !== "")
@@ -993,6 +1072,8 @@ PanelWindow {
     }
     readonly property string serverEmojiPath: Quickshell.env("HOME") + "/.cache/lucid-social/emojis.json"
     readonly property int serverEmojiTtl: 6 * 60 * 60
+    readonly property string gifPath: Quickshell.env("HOME") + "/.cache/lucid-social/gifs.json"
+    readonly property int gifTtl: 6 * 60 * 60
     // shared with the settings app, see Prefs.themeCatalogue
     readonly property var allThemes: Prefs.themeCatalogue
 
@@ -1295,22 +1376,32 @@ PanelWindow {
     }
 
     // the names of every application with a window open, so a result can carry
-    // the dock's own running mark
-    readonly property var runningAppNames: {
-        var out = {};
+    // the dock's own running mark. Kept as a plain property and refreshed only
+    // when the set actually changes: a var bound to clientsData made a new
+    // object on every Hyprland refresh, which rebuilt the whole result model
+    // while the launcher was open even when no window had appeared or closed.
+    property var runningAppNames: ({})
+    property string runningNamesKey: ""
+
+    function syncRunningNames() {
+        var names = [];
         for (var i = 0; i < dockWindow.clientsData.length; i++) {
             var entry = dockWindow.entryForClass(dockWindow.clientsData[i].class);
-            if (entry)
-                out[entry.name] = true;
-
+            if (entry && names.indexOf(entry.name) < 0)
+                names.push(entry.name);
         }
-        return out;
-    }
+        names.sort();
+        var key = names.join("\n");
+        if (key === dockWindow.runningNamesKey)
+            return;
 
-    onRunningAppNamesChanged: {
+        dockWindow.runningNamesKey = key;
+        var out = {};
+        for (var n = 0; n < names.length; n++)
+            out[names[n]] = true;
+        dockWindow.runningAppNames = out;
         if (dockWindow.menuOpen)
             dockWindow.rebuildResults();
-
     }
 
     function rowForApp(app) {
@@ -1657,9 +1748,13 @@ PanelWindow {
             if (value.schema !== "lucid.social/emojis" || value.schema_version !== 2)
                 return;
 
+            var stamp = Number(value.generated_at_unix || 0);
+            if (stamp > 0 && stamp === dockWindow.serverEmojiFetchedAt && dockWindow.emojiEntries.length > 0)
+                return;
+
             dockWindow.serverEmojiList = value.emojis || [];
-            dockWindow.serverEmojiFetchedAt = Number(value.generated_at_unix || 0);
-            dockWindow.rebuildEmojiData();
+            dockWindow.serverEmojiFetchedAt = stamp;
+            dockWindow.scheduleEmojiRebuild();
         } catch (error) {
             dockWindow.serverEmojiFailedAt = Date.now();
         }
@@ -1687,6 +1782,44 @@ PanelWindow {
                 return;
         }
         dockWindow.refreshServerEmoji();
+    }
+
+    function consumeGifs(text) {
+        try {
+            var value = JSON.parse(text);
+            if (value.schema !== "lucid.social/gifs" || value.schema_version !== 2)
+                return;
+
+            dockWindow.gifList = value.gifs || [];
+            dockWindow.gifFetchedAt = Number(value.generated_at_unix || 0);
+            dockWindow.rebuildGifData();
+        } catch (error) {
+            dockWindow.gifFailedAt = Date.now();
+        }
+    }
+
+    function refreshGifs() {
+        if (dockWindow.gifLoading || dockWindow.socialService === "")
+            return;
+
+        dockWindow.gifLoading = true;
+        gifProc.command = [dockWindow.socialService, "gifs"];
+        gifProc.running = true;
+    }
+
+    function ensureGifs(force) {
+        if (!dockWindow.gifWanted || dockWindow.gifLoading)
+            return;
+
+        var now = Date.now();
+        if (force !== true) {
+            if (dockWindow.gifFetchedAt > 0 && now / 1000 - dockWindow.gifFetchedAt < dockWindow.gifTtl)
+                return;
+
+            if (dockWindow.gifFailedAt > 0 && now - dockWindow.gifFailedAt < 60000)
+                return;
+        }
+        dockWindow.refreshGifs();
     }
 
     // Hyphens, underscores and runs of whitespace are the same separator for
@@ -1721,6 +1854,19 @@ PanelWindow {
     // Build the full picker index once, not once per keystroke. Each row keeps
     // a lowercased haystack beside its display fields, so a query is a plain
     // string scan over 16k values and the wall then renders only the matches.
+    // The Unicode file and the server cache usually land in the same event-loop
+    // turn. Rebuilding the 16k index for each is the expensive part of the
+    // first open, so coalesce them into one build.
+    function scheduleEmojiRebuild() {
+        if (dockWindow.emojiRebuildPending)
+            return ;
+        dockWindow.emojiRebuildPending = true;
+        Qt.callLater(function () {
+            dockWindow.emojiRebuildPending = false;
+            dockWindow.rebuildEmojiData();
+        });
+    }
+
     function rebuildEmojiData() {
         var out = [];
         var list = dockWindow.emojiList;
@@ -1841,6 +1987,128 @@ PanelWindow {
         return out;
     }
 
+    // Favourites keep the order Discord stores in `order`, unless the user has
+    // picked one since: those float to the top and then fall back to that order.
+    function sortGifEntries(entries) {
+        const counts = usageAdapter.gifCounts || {};
+        entries.sort(function(a, b) {
+            const ua = counts[a.key] || 0;
+            const ub = counts[b.key] || 0;
+            if (ua !== ub)
+                return ub - ua;
+
+            const ao = Number(a.order || 0);
+            const bo = Number(b.order || 0);
+            if (ao !== bo)
+                return ao - bo;
+
+            const ap = String(a.provider || "").toLowerCase();
+            const bp = String(b.provider || "").toLowerCase();
+            if (ap !== bp)
+                return ap < bp ? -1 : 1;
+
+            const at = String(a.title || "").toLowerCase();
+            const bt = String(b.title || "").toLowerCase();
+            if (at !== bt)
+                return at < bt ? -1 : 1;
+
+            return String(a.key) < String(b.key) ? -1 : (String(a.key) > String(b.key) ? 1 : 0);
+        });
+    }
+
+    function rebuildGifData() {
+        var out = [];
+        var list = dockWindow.gifList;
+        for (var i = 0; i < list.length; i++) {
+            var gif = list[i];
+            var title = String(gif.title || Tr.t("GIF"));
+            var provider = String(gif.provider || "");
+            var hay = dockWindow.emojiSearchText(title + " " + provider + " " + String(gif.url || "") + " " + String(gif.src || "") + " gif favourite");
+            out.push({
+                "key": "gif-" + String(gif.id || i),
+                "title": title,
+                "nameKey": dockWindow.emojiSearchText(title),
+                "subtitle": provider || Tr.t("GIF"),
+                "emoji": "",
+                "image": gif.image || "",
+                "src": gif.src || "",
+                "copy": gif.url || gif.src || "",
+                "animated": gif.animated === true,
+                "unavailable": gif.unavailable === true,
+                "order": Number(gif.order || 0),
+                "provider": provider,
+                "width": Number(gif.width || 0),
+                "height": Number(gif.height || 0),
+                "fallback": false,
+                "hay": hay,
+                "hayCompact": hay.replace(/ /g, "")
+            });
+        }
+
+        dockWindow.sortGifEntries(out);
+        dockWindow.gifEntries = out;
+        dockWindow.gifSyncKey = "";
+        if (dockWindow.mode === "gifs")
+            dockWindow.rebuildResults();
+        else if (dockWindow.gifWanted)
+            dockWindow.syncGifWall("");
+    }
+
+    function syncGifWall(q) {
+        const entries = dockWindow.gifEntries;
+        if (dockWindow.gifOrderDirty) {
+            dockWindow.sortGifEntries(entries);
+            dockWindow.gifOrderDirty = false;
+            dockWindow.gifSyncKey = "";
+        }
+
+        const key = q + "|" + entries.length;
+        if (key === dockWindow.gifSyncKey)
+            return ;
+
+        dockWindow.gifSyncKey = key;
+        const query = dockWindow.emojiSearchText(q);
+        const words = query.split(" ").filter((x) => {
+            return x !== "";
+        });
+        const indices = [];
+        for (let i = 0; i < entries.length; i++) {
+            const entry = entries[i];
+            let hit = true;
+            for (let w = 0; w < words.length; w++) {
+                if (entry.hay.indexOf(words[w]) === -1 && entry.hayCompact.indexOf(words[w]) === -1) {
+                    hit = false;
+                    break;
+                }
+            }
+            if (hit)
+                indices.push(i);
+        }
+        dockWindow.gifView = {
+            "count": indices.length,
+            "get": function (index) {
+                if (index < 0 || index >= indices.length)
+                    return null;
+
+                return entries[indices[index]];
+            }
+        };
+    }
+
+    function gifRows(q, limit) {
+        var out = [];
+        var view = dockWindow.gifView;
+        for (var i = 0; i < view.count && out.length < limit; i++) {
+            var gif = view.get(i);
+            out.push(dockWindow.makeRow("gif", gif.key, gif.title, gif.subtitle, {
+                "image": gif.image,
+                "animated": gif.animated === true,
+                "payload": gif.copy
+            }));
+        }
+        return out;
+    }
+
     function rebuildResults() {
         var raw = dockWindow.rawQuery;
         var mode = dockWindow.modeFor(raw);
@@ -1926,9 +2194,12 @@ PanelWindow {
             }
         } else if (mode === "emoji") {
             dockWindow.emojiWanted = true;
-            dockWindow.ensureServerEmoji();
             dockWindow.syncEmojiWall(q);
             rows = dockWindow.emojiRows(q, 48);
+        } else if (mode === "gifs") {
+            dockWindow.gifWanted = true;
+            dockWindow.syncGifWall(q);
+            rows = dockWindow.gifRows(q, 48);
         } else if (mode === "clipboard") {
             var ents = Clip.entries;
             for (var e = 0; e < ents.length; e++) {
@@ -1973,6 +2244,10 @@ PanelWindow {
         dockWindow.syncResults(rows);
         if (mode === "apps")
             dockWindow.resultCount = appsModel.count;
+        else if (mode === "gifs")
+            // the rows above only keep the panel at its tall body height; the
+            // carousel itself carries every match, so the head counts them all
+            dockWindow.resultCount = dockWindow.gifView.count;
     }
 
     function syncResults(rows) {
@@ -2330,6 +2605,13 @@ PanelWindow {
         if (!row || !row.selectable || row.disabled)
             return;
 
+        // debounce only actions that start something. Copying, focusing an
+        // existing window or arming power keeps its normal repeat behaviour.
+        var startsSomething = row.kind === "app" || row.kind === "action"
+            || row.kind === "run" || row.kind === "runterm" || row.kind === "web";
+        if (!dockWindow.acceptActivation(startsSomething))
+            return;
+
         if (row.kind === "app") {
             var appJob = {
                 "command": row.payload,
@@ -2386,6 +2668,10 @@ PanelWindow {
             dockWindow.recordEmojiUse(row.key);
             Quickshell.execDetached(["wl-copy", "--", row.payload]);
             dockWindow.menuOpen = false;
+        } else if (row.kind === "gif") {
+            dockWindow.recordGifUse(row.key);
+            Quickshell.execDetached(["wl-copy", "--", row.payload]);
+            dockWindow.menuOpen = false;
         } else if (row.kind === "window") {
             dockWindow.menuOpen = false;
             windowFocus.address = row.payload;
@@ -2414,6 +2700,9 @@ PanelWindow {
     function activateApp(index, newInstance) {
         var row = appsModel.get(index);
         if (!row || !row.selectable || row.disabled)
+            return ;
+
+        if (!dockWindow.acceptActivation(true))
             return ;
 
         var job = {
@@ -2492,9 +2781,9 @@ PanelWindow {
 
     function runCommand(id) {
         if (id === "wallpaper") {
-            dockWindow.setSearchText(">wallpaper");
+            dockWindow.openLauncherMode("wallpaper");
         } else if (id === "theme") {
-            dockWindow.setSearchText(">theme");
+            dockWindow.openLauncherMode("theme");
         } else if (id === "power") {
             dockWindow.menuOpen = false;
             dockWindow.openSession();
@@ -2513,6 +2802,8 @@ PanelWindow {
             dockWindow.openWidgetPanel();
         } else if (id === "emoji") {
             dockWindow.setSearchText(":");
+        } else if (id === "gifs") {
+            dockWindow.setSearchText(">gif");
         } else if (id === "run") {
             dockWindow.setSearchText("$");
         } else if (id === "web") {
@@ -2544,6 +2835,21 @@ PanelWindow {
         usageFile.writeAdapter();
         dockWindow.emojiOrderDirty = true;
         dockWindow.emojiSyncKey = "";
+    }
+
+    function recordGifUse(key) {
+        if (!key)
+            return;
+
+        var counts = usageAdapter.gifCounts || {};
+        var next = {};
+        for (var k in counts)
+            next[k] = counts[k];
+        next[key] = (next[key] || 0) + 1;
+        usageAdapter.gifCounts = next;
+        usageFile.writeAdapter();
+        dockWindow.gifOrderDirty = true;
+        dockWindow.gifSyncKey = "";
     }
 
     // A Workshop scene's picker row is skwd:we:<id>, while skwd can report its
@@ -2889,6 +3195,22 @@ PanelWindow {
         }
     }
 
+    // O(n) model refresh. The old in-place reconciliation searched the shown
+    // list from k to the end for every wanted row (and did it again for the
+    // flat picker model), which is ~n^2 ListModel.get() calls per keystroke.
+    // Replacing rows when the length matches and rebuilding otherwise is
+    // linear; the ListModel keeps the row delegates alive either way.
+    function syncModelRows(model, rows) {
+        if (model.count === rows.length) {
+            for (let i = 0; i < rows.length; i++)
+                model.set(i, rows[i]);
+            return ;
+        }
+        model.clear();
+        for (let i = 0; i < rows.length; i++)
+            model.append(rows[i]);
+    }
+
     function syncPickerFilterRows() {
         const query = dockWindow.pickerQuery();
         // the picker's own field is the web search too: local matches stay in
@@ -2926,38 +3248,14 @@ PanelWindow {
                     "kind": e.kind || ""
                 });
             }
-            const keep = {};
-            for (let w = 0; w < wanted.length; w++) keep[wanted[w].path] = true;
-
-            for (let r = shown.count - 1; r >= 0; r--) {
-                if (!keep[shown.get(r).path])
-                    shown.remove(r, 1);
-            }
-            for (let k = 0; k < wanted.length; k++) {
-                let at = -1;
-                for (let m = k; m < shown.count; m++) {
-                    if (shown.get(m).path === wanted[k].path) {
-                        at = m;
-                        break;
-                    }
-                }
-                if (at === -1) {
-                    shown.insert(k, wanted[k]);
-                } else {
-                    if (at !== k)
-                        shown.move(at, k, 1);
-
-                    if (shown.get(k).thumb !== wanted[k].thumb || shown.get(k).preview !== wanted[k].preview)
-                        shown.set(k, wanted[k]);
-
-                }
-            }
+            dockWindow.syncModelRows(shown, wanted);
         }
 
         // one flat list for the picker: pictures first, then videos, both
-        // narrowed by the same query. Build it aside and reconcile it into the
-        // model in place: clear() would drop every row (and so every card, and
-        // every decoded picture behind it) on each keystroke.
+        // narrowed by the same query. syncModelRows replaces rows in place when
+        // the length matches, so the common one-character narrowing keeps its
+        // cards; a different length is a linear clear+append, never an n^2
+        // search through the ListModel.
         const flat = [];
         for (let p = 0; p < filteredWallpapersModel.count; p++) {
             const e = filteredWallpapersModel.get(p);
@@ -3048,36 +3346,7 @@ PanelWindow {
                 });
         }
 
-        // drop what is gone, move what stayed, insert what is new: the rows
-        // that survive a filter keep their delegates and their pictures
-        const keep = {};
-        for (let k = 0; k < flat.length; k++)
-            keep[flat[k].path] = true;
-        for (let r = filteredPickerModel.count - 1; r >= 0; r--) {
-            if (!keep[filteredPickerModel.get(r).path])
-                filteredPickerModel.remove(r, 1);
-        }
-        for (let k = 0; k < flat.length; k++) {
-            let at = -1;
-            for (let m = k; m < filteredPickerModel.count; m++) {
-                if (filteredPickerModel.get(m).path === flat[k].path) {
-                    at = m;
-                    break;
-                }
-            }
-            if (at === -1) {
-                filteredPickerModel.insert(k, flat[k]);
-            } else {
-                if (at !== k)
-                    filteredPickerModel.move(at, k, 1);
-
-                const cur = filteredPickerModel.get(k);
-                if (cur.name !== flat[k].name || cur.thumb !== flat[k].thumb || cur.preview !== flat[k].preview
-                        || cur.kind !== flat[k].kind || cur.tab !== flat[k].tab)
-                    filteredPickerModel.set(k, flat[k]);
-
-            }
-        }
+        dockWindow.syncModelRows(filteredPickerModel, flat);
     }
 
     // where the strip sits: with a query up the first match, otherwise the
@@ -3670,10 +3939,10 @@ PanelWindow {
 
     // off for a beat when displays change, so a surface torn down with an
     // unplugged one is remapped rather than staying gone until a reload
-    visible: Monitors.surfacesUp
+    visible: Monitors.surfacesUp && !dockWindow.launcherOnly
     margins.bottom: 0
-    exclusiveZone: (!Prefs.loaded || !Prefs.dockEnabled || Prefs.dockAutoHide) ? 0 : (shell.implicitHeight + Prefs.effectiveDockBottomMargin + Prefs.shellGap)
-    WlrLayershell.keyboardFocus: dockWindow.menuOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    exclusiveZone: (!Prefs.loaded || dockWindow.launcherOnly || !Prefs.dockEnabled || Prefs.dockAutoHide) ? 0 : (shell.implicitHeight + Prefs.effectiveDockBottomMargin + Prefs.shellGap)
+    WlrLayershell.keyboardFocus: (!dockWindow.launcherOnly && dockWindow.menuOpen) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     WlrLayershell.layer: dockWindow.menuOpen ? WlrLayer.Overlay : WlrLayer.Top
     color: "transparent"
     implicitWidth: Math.max(dockWindow.maxDockWidth, dockWindow.menuWidth)
@@ -3690,6 +3959,7 @@ PanelWindow {
             dockWindow.applyWallpaper(dockWindow.fallbackWallpaper);
 
         appScanner.running = true;
+        dockWindow.syncRunningNames();
         if (Prefs.loaded)
             wallpaperScanner.scan(false);
 
@@ -3960,6 +4230,12 @@ PanelWindow {
 
         function emoji(): void {
             dockWindow.selectMode("emoji");
+            dockWindow.aimLauncher();
+            dockWindow.menuOpen = true;
+        }
+
+        function gifs(): void {
+            dockWindow.selectMode("gifs");
             dockWindow.aimLauncher();
             dockWindow.menuOpen = true;
         }
@@ -4244,7 +4520,7 @@ PanelWindow {
             } catch (e) {
                 dockWindow.emojiList = [];
             }
-            dockWindow.rebuildEmojiData();
+            dockWindow.scheduleEmojiRebuild();
 
         }
     }
@@ -4282,6 +4558,38 @@ PanelWindow {
         }
     }
 
+    // Favourite GIF cache, written by `lucid-social gifs`.
+    FileView {
+        id: gifFile
+
+        path: dockWindow.gifWanted ? dockWindow.gifPath : ""
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            dockWindow.consumeGifs(gifFile.text());
+            dockWindow.ensureGifs();
+        }
+        onLoadFailed: dockWindow.ensureGifs(true)
+    }
+
+    Process {
+        id: gifProc
+
+        running: false
+        command: []
+
+        onExited: (code) => {
+            dockWindow.gifLoading = false;
+            if (code === 0) {
+                dockWindow.gifFailedAt = 0;
+                gifFile.reload();
+            } else {
+                dockWindow.gifFailedAt = Date.now();
+            }
+        }
+    }
+
     // read once at start, before LiveWall has loaded it
     FileView {
         id: currentLiveFile
@@ -4306,10 +4614,19 @@ PanelWindow {
 
         path: Quickshell.env("HOME") + "/.cache/current_wallpaper"
         blockLoading: true
-        watchChanges: true
+        watchChanges: !Theme.revealActive
         onFileChanged: reload()
         onLoaded: {
             dockWindow.desktopWallpaperChanged();
+        }
+    }
+
+    Connections {
+        target: Theme
+
+        function onRevealActiveChanged() {
+            if (!Theme.revealActive)
+                currentWallFile.reload();
         }
     }
 
@@ -4325,6 +4642,7 @@ PanelWindow {
 
             property var counts: ({})
             property var emojiCounts: ({})
+            property var gifCounts: ({})
         }
 
     }
@@ -4471,16 +4789,63 @@ PanelWindow {
                 Prefs.launcherAppNames = names;
                 dockWindow.rebuildResults();
                 dockWindow.syncRunningApps();
+                dockWindow.syncRunningNames();
             }
         }
 
     }
 
     Timer {
-        interval: 20000
-        running: true
+        // Installed apps change rarely. A 20 s rescan spawned a find/awk
+        // pipeline and rebuilt the whole result model three times a minute,
+        // and a scan landing inside an open was a visible stall. Five minutes
+        // is plenty for a freshly installed .desktop to appear, and the scan
+        // never starts while the panel is up.
+        interval: 300000
+        running: !dockWindow.menuOpen
         repeat: true
         onTriggered: appScanner.running = true
+    }
+
+    // A freshly installed .desktop (a PWA, typically) should not wait for the
+    // five minute safety net above. inotify is idle-free, so rescan only when a
+    // file actually lands in or leaves the user applications dir.
+    Process {
+        id: appsWatch
+
+        running: true
+        command: ["sh", "-c", "exec inotifywait -m -q -e create -e delete -e moved_to -e moved_from --format '%e %f' \"$HOME/.local/share/applications\""]
+
+        stdout: SplitParser {
+            onRead: function(line) {
+                if (line.indexOf(".desktop") === -1)
+                    return;
+                appsWatchDebounce.restart();
+            }
+        }
+
+        // keep the watcher alive without hammering if it dies
+        onExited: appsWatchRestart.start()
+    }
+
+    Timer {
+        id: appsWatchRestart
+        interval: 3000
+        onTriggered: appsWatch.running = true
+    }
+
+    Timer {
+        id: appsWatchDebounce
+        interval: 700
+        onTriggered: {
+            // same rule as the periodic scan: a rescan inside an open panel is
+            // a visible stall, so wait until it closes
+            if (dockWindow.menuOpen) {
+                restart();
+                return;
+            }
+            appScanner.running = true;
+        }
     }
 
     Process {
@@ -5121,12 +5486,24 @@ PanelWindow {
 
         }
 
+        // The unsplit dock is one surface. Split mode paints separate island
+        // bodies, which carry their own overlays later.
+        PatternOverlay {
+            anchors.fill: parent
+            radius: shell.radius
+            bottomLeftRadius: shell.bottomLeftRadius
+            bottomRightRadius: shell.bottomRightRadius
+            smoothing: Prefs.squircleF
+            intensity: dockWindow.menuOpen ? 1.0 : 0.6
+            surfaceFill: Theme.bg
+            allowed: !dockWindow.splitDrawn
+        }
+
         // split: an island per group, each hugging its group at seam 1. towards 0 they
         // spread over the shell between them and their inner corners square off, so
         // they close up into the slab the launcher grows from
         Item {
             id: islands
-
             readonly property real s: dockWindow.seam
             readonly property real pad: dockWindow.splitPad
             // the face's row, in the shell's coordinates
@@ -5175,6 +5552,19 @@ PanelWindow {
                 bottomLeftRadius: islands.corner(shell.bottomLeftRadius, islandL)
                 topRightRadius: islands.corner(islandL.joined ? islands.inner : shell.radius, islandL)
                 bottomRightRadius: islands.corner(islandL.joined ? islands.inner : shell.bottomRightRadius, islandL)
+
+                PatternOverlay {
+                    anchors.fill: parent
+                    radius: islandL.radius
+                    topLeftRadius: islandL.topLeftRadius
+                    topRightRadius: islandL.topRightRadius
+                    bottomLeftRadius: islandL.bottomLeftRadius
+                    bottomRightRadius: islandL.bottomRightRadius
+                    smoothing: Prefs.squircleF
+                    intensity: 0.6
+                    surfaceFill: Theme.bg
+                }
+
             }
 
             SquircleRect {
@@ -5191,6 +5581,19 @@ PanelWindow {
                 bottomLeftRadius: islands.corner(islands.inner, islandP)
                 topRightRadius: islands.corner(islands.hasRunning ? islands.inner : shell.radius, islandP)
                 bottomRightRadius: islands.corner(islands.hasRunning ? islands.inner : shell.bottomRightRadius, islandP)
+
+                PatternOverlay {
+                    anchors.fill: parent
+                    radius: islandP.radius
+                    topLeftRadius: islandP.topLeftRadius
+                    topRightRadius: islandP.topRightRadius
+                    bottomLeftRadius: islandP.bottomLeftRadius
+                    bottomRightRadius: islandP.bottomRightRadius
+                    smoothing: Prefs.squircleF
+                    intensity: 0.6
+                    surfaceFill: Theme.bg
+                }
+
             }
 
             SquircleRect {
@@ -5207,6 +5610,19 @@ PanelWindow {
                 bottomLeftRadius: islands.corner(islands.inner, islandR)
                 topRightRadius: islands.corner(shell.radius, islandR)
                 bottomRightRadius: islands.corner(shell.bottomRightRadius, islandR)
+
+                PatternOverlay {
+                    anchors.fill: parent
+                    radius: islandR.radius
+                    topLeftRadius: islandR.topLeftRadius
+                    topRightRadius: islandR.topRightRadius
+                    bottomLeftRadius: islandR.bottomLeftRadius
+                    bottomRightRadius: islandR.bottomRightRadius
+                    smoothing: Prefs.squircleF
+                    intensity: 0.6
+                    surfaceFill: Theme.bg
+                }
+
             }
 
         }
@@ -5418,6 +5834,8 @@ PanelWindow {
                 mode: dockWindow.mode
                 model: resultsModel
                 appsModel: dockWindow.launcherAppsModel
+                emojiModel: dockWindow.launcherEmojiModel
+                gifModel: dockWindow.launcherGifModel
                 resultCount: dockWindow.resultCount
                 wallpaperModel: dockWindow.pickerModel
                 wallpaperLocalCount: dockWindow.pickerLocalCount
@@ -5441,6 +5859,16 @@ PanelWindow {
                 onPowerChipTapped: (id) => dockWindow.requestPower(id)
                 onActivated: (index, newInstance) => dockWindow.activateResult(index, newInstance)
                 onAppActivated: (index, newInstance) => dockWindow.activateApp(index, newInstance)
+                onEmojiCopied: (emoji, image, label, animated, key) => {
+                    dockWindow.recordEmojiUse(key);
+                    Quickshell.execDetached(["wl-copy", "--", emoji]);
+                    dockWindow.menuOpen = false;
+                }
+                onGifCopied: (url, image, label, key) => {
+                    dockWindow.recordGifUse(key);
+                    Quickshell.execDetached(["wl-copy", "--", url]);
+                    dockWindow.menuOpen = false;
+                }
                 onCloseRequested: dockWindow.menuOpen = false
                 onBackRequested: dockWindow.setSearchText(dockWindow.mode === "commands" ? "" : ">")
                 onTranslateSubmitted: (text) => {

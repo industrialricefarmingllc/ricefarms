@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Launch a PWA with its own Helium binary and its own user-data-dir.
+#
+#   helium-pwa <app> [chromium args...]
+#
+# <app> selects both:
+#   binary          ~/.local/opt/helium-pwa/<app>/helium   (one tree per PWA,
+#                   so a Helium package update never touches a PWA)
+#   user-data-dir   ~/.config/helium-pwa/<app>             (separate cookies,
+#                   cache, and process singleton)
+#
+# The global flag file is replayed minus --remote-debugging-port /
+# --remote-debugging-address, so PWAs never open a DevTools endpoint. The
+# everyday browser keeps them via /opt/helium-browser-bin/helium-wrapper.
+#
+# HELIUM_PWA_PRINT=1 prints the command instead of launching it.
+
+set -u
+
+APP="${1:-}"
+if [[ -z "$APP" ]]; then
+  echo "usage: helium-pwa <app> [args...]" >&2
+  echo "available: $(ls -1 "$HOME/.local/opt/helium-pwa" 2>/dev/null | tr '\n' ' ')" >&2
+  exit 2
+fi
+shift
+
+BIN_DIR="$HOME/.local/opt/helium-pwa/$APP"
+BIN="$BIN_DIR/helium"
+PROFILE="$HOME/.config/helium-pwa/$APP"
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/helium-browser-flags.conf"
+
+if [[ ! -x "$BIN" ]]; then
+  echo "helium-pwa: no binary for '$APP' at $BIN" >&2
+  exit 3
+fi
+
+mkdir -p "$PROFILE"
+
+FLAGS=()
+
+# Keep "set --" inside this function: at top level it would overwrite the
+# caller's arguments, silently dropping their flags.
+append_flags_file() {
+  local file="$1"
+  local line safe_line
+  [[ -r "$file" ]] || return 0
+  while IFS= read -r line; do
+    [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
+    [[ "$line" =~ ^[[:space:]]*--remote-debugging-(port|address) ]] && continue
+    case "$line" in
+      *\$\(*|*\`*) continue ;;
+    esac
+    set -f
+    safe_line=${line//$/\\$}
+    safe_line=${safe_line//~/\\~}
+    eval "set -- $safe_line"
+    set +f
+    FLAGS+=("$@")
+  done < "$file"
+}
+
+append_flags_file "$CONF"
+
+# only add a profile dir if the caller didn't choose one
+has_profile=0
+for a in "$@"; do
+  [[ "$a" == --user-data-dir=* ]] && has_profile=1
+done
+[[ $has_profile -eq 0 ]] && FLAGS+=("--user-data-dir=$PROFILE")
+
+if [[ -n "${HELIUM_PWA_PRINT:-}" ]]; then
+  printf '%q ' "$BIN" "${FLAGS[@]}" "$@"
+  printf '\n'
+  exit 0
+fi
+
+export CHROME_VERSION_EXTRA="Arch Linux"
+export CHROME_WRAPPER="$0"
+export LD_LIBRARY_PATH="$BIN_DIR:$BIN_DIR/lib:$BIN_DIR/lib.target${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+
+exec "$BIN" "${FLAGS[@]}" "$@"

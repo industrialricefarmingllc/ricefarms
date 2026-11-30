@@ -1,6 +1,7 @@
 #include "Glass.hpp"
 #include "Config.hpp"
 #include "DamageRect.hpp"
+#include "PatternTile.hpp"
 #include "Shaders.hpp"
 
 #include <GLES3/gl32.h>
@@ -718,6 +719,21 @@ static GLint loc(GLuint program, const char* name) {
     return glGetUniformLocation(program, name);
 }
 
+// Layer glass is the pill/superellipse variant of glass.frag. LG_LAYER_MESH
+// enables the relief machinery the window shader uses (heightfield, normals,
+// refraction, shading and the extra mesh rim) while keeping the pill SDF
+// paths. Whiskey stays compiled out for link-time/crash safety.
+static std::string layerGlassFrag() {
+    std::string src = SHADERS.at("glass.frag");
+    // The embedded string starts with a newline (see embed.py), so anchor on
+    // #version instead of the first newline or the defines would precede it.
+    const auto version = src.find("#version");
+    const auto nl      = version == std::string::npos ? src.find('\n') : src.find('\n', version);
+    if (nl != std::string::npos)
+        src.insert(nl + 1, "#define LG_LAYER_MESH 1\n#define LG_NO_WHISKEY 1\n");
+    return src;
+}
+
 void CGlassLayer::ensureShaders() {
     if (m_shadersOk)
         return;
@@ -730,7 +746,7 @@ void CGlassLayer::ensureShaders() {
     if (!m_bokeh)
         m_bokeh = makeShared<CShader>();
 
-    if (!m_glass->createProgram(SHADERS.at("glass.vert"), SHADERS.at("glass.frag"), true)) {
+    if (!m_glass->createProgram(SHADERS.at("glass.vert"), layerGlassFrag(), true)) {
         lg::notify("liquidglass: glass.frag failed to compile — no glass will draw");
         return;
     }
@@ -802,6 +818,35 @@ void CGlassLayer::ensureShaders() {
     m_gu.rimAngle = loc(gp, "uRimAngle");
     m_gu.rimSplay = loc(gp, "uRimSplay");
     m_gu.rimShade = loc(gp, "uRimShade");
+    m_gu.glassMesh = loc(gp, "uGlassMesh");
+    m_gu.meshBand = loc(gp, "uMeshBand");
+    m_gu.meshPeriod = loc(gp, "uMeshPeriod");
+    m_gu.meshWidth = loc(gp, "uMeshWidth");
+    m_gu.meshDepth = loc(gp, "uMeshDepth");
+    m_gu.meshRefract = loc(gp, "uMeshRefract");
+    m_gu.meshHoles = loc(gp, "uMeshHoles");
+    m_gu.meshView = loc(gp, "uMeshView");
+    m_gu.meshAngle = loc(gp, "uMeshAngle");
+    m_gu.meshExtrude = loc(gp, "uMeshExtrude");
+    m_gu.meshShear = loc(gp, "uMeshShear");
+    m_gu.meshPattern = loc(gp, "uMeshPattern");
+    m_gu.meshGap = loc(gp, "uMeshGap");
+    m_gu.meshBevel = loc(gp, "uMeshBevel");
+    m_gu.patternIntensity = loc(gp, "uPatternIntensity");
+    m_gu.surfPatternOn = loc(gp, "uSurfPatternOn");
+    m_gu.surfPatternCell = loc(gp, "uSurfPatternCell");
+    m_gu.surfPatternAspect = loc(gp, "uSurfPatternAspect");
+    m_gu.surfPatternDepth = loc(gp, "uSurfPatternDepth");
+    m_gu.surfPatternFrost = loc(gp, "uSurfPatternFrost");
+    m_gu.surfPatternOpacity = loc(gp, "uSurfPatternOpacity");
+    m_gu.surfPatternRefract = loc(gp, "uSurfPatternRefract");
+    m_gu.surfPatternScatter = loc(gp, "uSurfPatternScatter");
+    m_gu.patternTex = loc(gp, "uPatternTex");
+    m_gu.patternOn = loc(gp, "uPatternOn");
+    m_gu.patternCell = loc(gp, "uPatternCell");
+    m_gu.patternAspect = loc(gp, "uPatternAspect");
+    m_gu.patternThick = loc(gp, "uPatternThick");
+    m_gu.patternSoft = loc(gp, "uPatternSoft");
 
     const GLuint kd = m_kawDown->program();
     m_kd.proj = loc(kd, "proj");
@@ -890,12 +935,6 @@ void CGlassLayer::ensureRing() {
     m_ru.flare = loc(rp, "uFlare");
     m_ru.push = loc(rp, "uPush");
     m_ru.squircleF = loc(rp, "uSquircleF");
-    m_ru.frameEnable = loc(rp, "uFrameEnable");
-    m_ru.frameScale = loc(rp, "uFrameScale");
-    m_ru.seed = loc(rp, "uSeed");
-    m_ru.frieze = loc(rp, "uFrieze");
-    m_ru.gilt = loc(rp, "uGilt");
-    m_ru.relief = loc(rp, "uRelief");
     m_ru.shCol = loc(rp, "uShadowColor");
     m_ru.shA = loc(rp, "uShadowA");
     m_ru.shOff = loc(rp, "uShadowOff");
@@ -1055,6 +1094,22 @@ void lg::damageEdgeBands(PHLMONITOR monitor, const CBox& fbBox, double padFb) {
     g_pHyprRenderer->damageBox(CBox{x, y + h - p, w, p});
     g_pHyprRenderer->damageBox(CBox{x, y, p, h});
     g_pHyprRenderer->damageBox(CBox{x + w - p, y, p, h});
+}
+
+void CGlassLayer::damageBodyIfNear(const Vector2D& global, double pad) {
+    if (!m_boundsOk || m_boundsLog.w <= 0.0 || m_boundsLog.h <= 0.0)
+        return;
+    const double x = (double)m_lastMonPos.x + (double)m_boundsLog.x - pad;
+    const double y = (double)m_lastMonPos.y + (double)m_boundsLog.y - pad;
+    const double w = (double)m_boundsLog.w + pad * 2.0;
+    const double h = (double)m_boundsLog.h + pad * 2.0;
+    if (global.x < x || global.x >= x + w || global.y < y || global.y >= y + h)
+        return;
+    // A cursor sits above the layer and its shadow easily reaches ~32 px.
+    // Damage the body plus the capture bleed, not just the rim, so the lower
+    // scene is repainted before this frame's glass blit and no cursor pixels
+    // can be baked into the cached backdrop.
+    g_pHyprRenderer->damageBox(CBox{x, y, w, h});
 }
 
 void CGlassLayer::damageRim() {
@@ -1477,17 +1532,29 @@ void CGlassLayer::render(Render::CRenderContext& ctx, PHLMONITOR monitor) {
             if (bokehOn)
                 bokehPassTo(cap.a, cap.t, effR, T.bokeh);
 
-            cap.valid = true;
-            cap.rx0 = rx0; cap.ry0 = ry0; cap.rw = rw; cap.rh = rh;
-            cap.px0 = px0; cap.py0 = py0; cap.px1 = px1; cap.py1 = py1;
-            cap.bx = lp.x; cap.by = lp.y; cap.bw = lp.w; cap.bh = lp.h;
-            cap.r0 = lp.r[0]; cap.r1 = lp.r[1]; cap.r2 = lp.r[2]; cap.r3 = lp.r[3];
-            cap.fl0 = lp.fl[0]; cap.fl1 = lp.fl[1]; cap.sq = lp.sq;
-            cap.unionOn = lp.unionOn;
-            cap.hw = hw; cap.hh = hh; cap.capDiv = capDiv; cap.passes = passes;
-            cap.bokehOn = bokehOn; cap.bokeh = T.bokeh; cap.effR = effR;
-            cap.tuneGen = tuneGen; cap.srcW = srcW; cap.srcH = srcH;
-            cap.winKey = winKey;
+            // A first capture for this geometry can be taken before the
+            // compositor repainted the backdrop, so it still contains this
+            // layer's own previous frame. The launcher surface is only the
+            // pill + 1 px: its capture region is clamped to that surface, the
+            // damage never extends past the pill, and caching this shot made
+            // the glass feedback its own content forever. Draw the shot once
+            // (the QML fill covers it during open/expand), but only mark it
+            // reusable when the region it sampled was already fresh, or when
+            // an earlier capture for the same geometry was valid.
+            const bool cacheShot = freshBleed || keyOk;
+            if (cacheShot) {
+                cap.valid = true;
+                cap.rx0 = rx0; cap.ry0 = ry0; cap.rw = rw; cap.rh = rh;
+                cap.px0 = px0; cap.py0 = py0; cap.px1 = px1; cap.py1 = py1;
+                cap.bx = lp.x; cap.by = lp.y; cap.bw = lp.w; cap.bh = lp.h;
+                cap.r0 = lp.r[0]; cap.r1 = lp.r[1]; cap.r2 = lp.r[2]; cap.r3 = lp.r[3];
+                cap.fl0 = lp.fl[0]; cap.fl1 = lp.fl[1]; cap.sq = lp.sq;
+                cap.unionOn = lp.unionOn;
+                cap.hw = hw; cap.hh = hh; cap.capDiv = capDiv; cap.passes = passes;
+                cap.bokehOn = bokehOn; cap.bokeh = T.bokeh; cap.effR = effR;
+                cap.tuneGen = tuneGen; cap.srcW = srcW; cap.srcH = srcH;
+                cap.winKey = winKey;
+            }
             if (!freshBleed) {
                 const double invS = 1.0 / (double)monitor->m_scale;
                 g_pHyprRenderer->damageBox(CBox{monitor->m_position.x + rx0 * invS,
@@ -1649,6 +1716,74 @@ void CGlassLayer::render(Render::CRenderContext& ctx, PHLMONITOR monitor) {
                 glUniform4f(m_gu.unionBR, lp.ubr[0], lp.ubr[1], lp.ubr[2], lp.ubr[3]);
                 glUniform1f(m_gu.unionK, lp.uk);
             }
+            // Relief / live pattern on shell surfaces. Same material code as
+            // the window border: the active Lucid tile is the heightfield,
+            // sampled natively across the mesh band and thickened so thin
+            // SVG hairlines survive minification. The original Apple rim
+            // above always runs; the mesh adds a second highlight on top.
+            const bool meshOn = lg::getInt("plugin:liquidglass:mesh_enable", 1) == 1;
+            const float meshScaleV = std::clamp(lg::getFloat("plugin:liquidglass:mesh_scale", 1.8f), 0.5f, 3.0f);
+            const float meshScaleF = (float)monitor->m_scale * ctx.m_data.renderModif.combinedScale();
+            const float meshBandPx = std::max(6.0f, lg::getFloat("plugin:liquidglass:mesh_band", 18.0f) * meshScaleF);
+            const float meshWidthV = std::clamp(lg::getFloat("plugin:liquidglass:mesh_width", 1.4f), 0.4f, 2.0f);
+            const float meshDepthV = std::clamp(lg::getFloat("plugin:liquidglass:mesh_depth", 1.4f), 0.2f, 2.0f);
+            const float meshRefrV = std::clamp(lg::getFloat("plugin:liquidglass:mesh_refract", 1.4f), 0.0f, 4.0f);
+            const float viewRad = lg::getFloat("plugin:liquidglass:mesh_view", 45.0f) * 3.14159265358979323846f / 180.0f;
+            const float angleRad =
+                std::clamp(lg::getFloat("plugin:liquidglass:mesh_angle", 0.0f), 0.0f, 60.0f) * 3.14159265358979323846f / 180.0f;
+            const float extrudePx = std::max(1.0f, lg::getFloat("plugin:liquidglass:mesh_extrude", 8.0f)) * meshScaleF;
+            const int meshPatternV = std::clamp(lg::getInt("plugin:liquidglass:mesh_pattern", 4), 0, 4);
+            const auto& pat = lg::patternTile();
+            const bool patOn = meshOn && meshPatternV == 4 && pat.enabled && pat.tex != nullptr;
+            glUniform1f(m_gu.glassMesh, meshOn ? 1.0f : 0.0f);
+            glUniform1f(m_gu.meshBand, meshBandPx);
+            glUniform1f(m_gu.meshPeriod, meshBandPx * meshScaleV);
+            glUniform1f(m_gu.meshWidth, meshBandPx * 0.0575f * meshWidthV);
+            glUniform1f(m_gu.meshDepth, meshDepthV);
+            glUniform1f(m_gu.meshRefract, meshRefrV);
+            glUniform2f(m_gu.meshView, std::cos(viewRad), -std::sin(viewRad));
+            glUniform1f(m_gu.meshAngle, angleRad);
+            glUniform1f(m_gu.meshExtrude, extrudePx);
+            glUniform1f(m_gu.meshShear, extrudePx * std::tan(angleRad));
+            glUniform1f(m_gu.meshHoles, lg::getInt("plugin:liquidglass:mesh_holes", 1) == 1 ? 1.0f : 0.0f);
+            glUniform1f(m_gu.meshPattern, (float)meshPatternV);
+            glUniform1f(m_gu.meshGap, std::clamp(lg::getFloat("plugin:liquidglass:mesh_gap", 0.30f), 0.0f, 0.45f));
+            glUniform1f(m_gu.meshBevel, std::clamp(lg::getFloat("plugin:liquidglass:mesh_bevel", 1.0f), 0.0f, 2.0f));
+            glUniform1f(m_gu.patternIntensity,
+                        std::clamp(lg::getFloat("plugin:liquidglass:mesh_pattern_intensity", 1.0f), 0.0f, 2.0f));
+            glUniform1f(m_gu.patternOn, patOn ? 1.0f : 0.0f);
+            const float patScaleV = std::clamp(lg::getFloat("plugin:liquidglass:mesh_pattern_scale", 1.0f), 0.25f, 4.0f);
+            glUniform1f(m_gu.patternCell, std::max(1.0f, pat.scale * patScaleV * meshScaleF));
+            glUniform1f(m_gu.patternAspect, std::max(0.05f, pat.aspect));
+            glUniform1f(m_gu.patternThick,
+                        std::max(0.0f, lg::getFloat("plugin:liquidglass:mesh_pattern_thick", 0.25f)) * meshScaleF);
+            glUniform1f(m_gu.patternSoft,
+                        std::max(0.0f, lg::getFloat("plugin:liquidglass:mesh_pattern_soft", 0.8f)) * meshScaleF);
+            // Whole-surface pattern (Lucid solid-surface scale), independent
+            // of the border relief and its density.
+            const bool surfOn = lg::getInt("plugin:liquidglass:surface_pattern", 1) == 1 && pat.enabled &&
+                                pat.tex != nullptr;
+            glUniform1f(m_gu.surfPatternOn, surfOn ? 1.0f : 0.0f);
+            glUniform1f(m_gu.surfPatternCell, std::max(1.0f, pat.scale * meshScaleF));
+            glUniform1f(m_gu.surfPatternAspect, std::max(0.05f, pat.aspect));
+            glUniform1f(m_gu.surfPatternDepth,
+                        std::clamp(lg::getFloat("plugin:liquidglass:surface_pattern_depth", 0.05f), 0.0f, 1.0f));
+            glUniform1f(m_gu.surfPatternFrost,
+                        std::clamp(lg::getFloat("plugin:liquidglass:surface_pattern_frost", 0.35f), 0.0f, 1.0f));
+            glUniform1f(m_gu.surfPatternOpacity,
+                        std::clamp(lg::getFloat("plugin:liquidglass:surface_pattern_opacity", 0.025f), 0.0f, 1.0f));
+            glUniform1f(m_gu.surfPatternRefract,
+                        std::max(0.0f, lg::getFloat("plugin:liquidglass:surface_pattern_refract", 1.5f)));
+            glUniform1f(m_gu.surfPatternScatter,
+                        std::max(0.0f, lg::getFloat("plugin:liquidglass:surface_pattern_scatter", 6.0f)));
+            glUniform1i(m_gu.patternTex, 2);
+            if (patOn || surfOn) {
+                glActiveTexture(GL_TEXTURE2);
+                pat.tex->bind();
+                pat.tex->setTexParameter(GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                pat.tex->setTexParameter(GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+                glActiveTexture(GL_TEXTURE0);
+            }
             glBindVertexArray(m_vao);
             // Per damage RECT, not per damage extents (see DamageRect.hpp):
             // the pill quad carries the shadow margin, so extents-clipping
@@ -1739,15 +1874,6 @@ void CGlassLayer::render(Render::CRenderContext& ctx, PHLMONITOR monitor) {
                 glUniform1f(m_ru.fadeMid, fadeMid);
                 glUniform1f(m_ru.fadeBottom, fadeBot);
                 glUniform1f(m_ru.fadeAng, fadeAng);
-                // Frame relief shares the window keys; thin layer bands fall
-                // under the shader's thickness LOD, fixed seed keeps pills
-                // coherent instead of per-pill varied.
-                glUniform1f(m_ru.frameEnable, (float)lg::getInt("plugin:liquidglass:frame_enable", 1));
-                glUniform1f(m_ru.frameScale, lg::getFloat("plugin:liquidglass:frame_scale", 1.0f));
-                glUniform1f(m_ru.seed, 0.37f);
-                glUniform1f(m_ru.frieze, lg::getFloat("plugin:liquidglass:frame_frieze", -1.0f));
-                glUniform1f(m_ru.gilt, lg::getFloat("plugin:liquidglass:frame_gilt", 1.0f));
-                glUniform1f(m_ru.relief, lg::getFloat("plugin:liquidglass:frame_relief", 1.0f));
                 // No ring shadow for layers: the glass pass above already
                 // shadows each pill; a second one would double-darken.
                 glUniform3f(m_ru.shCol, 0.0f, 0.0f, 0.0f);
@@ -1986,12 +2112,6 @@ void CGlassLayer::drawRim(Render::CRenderContext& ctx, PHLMONITOR monitor) {
         glUniform1f(m_ru.fadeMid, 1.0f);
         glUniform1f(m_ru.fadeBottom, 1.0f);
         glUniform1f(m_ru.fadeAng, 0.0f);
-        glUniform1f(m_ru.frameEnable, 0.0f);
-        glUniform1f(m_ru.frameScale, 1.0f);
-        glUniform1f(m_ru.seed, 0.37f);
-        glUniform1f(m_ru.frieze, 0.0f);
-        glUniform1f(m_ru.gilt, 0.0f);
-        glUniform1f(m_ru.relief, 0.0f);
         glUniform3f(m_ru.shCol, 0.0f, 0.0f, 0.0f);
         glUniform1f(m_ru.shA, 0.0f);
         glUniform2f(m_ru.shOff, 0.0f, 0.0f);

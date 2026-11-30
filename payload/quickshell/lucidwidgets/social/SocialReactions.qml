@@ -13,6 +13,8 @@ Flow {
     property var host: null
     property bool compact: true
     property bool showAddButton: true
+    property color ink: root.host ? root.host.ink : Theme.text
+    property color inkDim: root.host ? root.host.inkDim : Theme.subtext
 
     readonly property var reactions: (root.target && root.target.reactions) ? root.target.reactions : []
     readonly property bool canReact: !!(root.target && root.target.capabilities && root.target.capabilities.react)
@@ -45,13 +47,13 @@ Flow {
         visible: root.canReact && root.showAddButton
         color: addArea.containsMouse ? Theme.surfaceHighest : "transparent"
         border.width: 1
-        border.color: Theme.alpha(root.host ? root.host.ink : Theme.text, 0.15)
+        border.color: Theme.alpha(root.ink, 0.15)
 
         Icon {
             anchors.centerIn: parent
             name: "mood"
             size: Math.round(root.chipSize * 0.62)
-            color: root.host ? root.host.inkDim : Theme.subtext
+            color: root.inkDim
         }
 
         MouseArea {
@@ -83,7 +85,7 @@ Flow {
             radius: height / 2
             color: modelData.me === true ? Theme.primaryContainer : Theme.surfaceHigh
             border.width: 1
-            border.color: Theme.alpha(root.host ? root.host.ink : Theme.text, 0.07)
+            border.color: Theme.alpha(root.ink, 0.07)
 
             RowLayout {
                 id: chipRow
@@ -120,7 +122,7 @@ Flow {
                             radius: width / 2
                             color: Theme.surfaceHighest
                             border.width: 1
-                            border.color: Theme.alpha(root.host ? root.host.ink : Theme.text, 0.16)
+                            border.color: Theme.alpha(root.ink, 0.16)
 
                             Image {
                                 anchors.fill: parent
@@ -142,7 +144,7 @@ Flow {
                     emoji: String(chip.modelData.emoji || "")
                     imageSource: String(chip.modelData.image || "")
                     animated: chip.modelData.animated === true
-                    fallbackColor: root.host ? root.host.ink : Theme.text
+                    fallbackColor: root.ink
                 }
 
                 LText {
@@ -151,7 +153,7 @@ Flow {
                     text: String(chip.modelData.count || 0)
                     color: chip.modelData.me === true
                         ? Theme.fgPrimaryContainer
-                        : (root.host ? root.host.inkDim : Theme.subtext)
+                        : (root.inkDim)
                 }
 
             }

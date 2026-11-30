@@ -200,8 +200,18 @@ Item {
     // previous build.
     readonly property string ruleTitle: root.legacySlot ? "^(lucid-launch-placeholder|Launching )" : "^" + root.stableTitle + "$"
     readonly property string ghostRuleTitle: "^" + root.ghostTitle + "$"
-    readonly property string ruleCode: "hl.window_rule({ name = \"lucid-launch-placeholder-" + root.slot + "\", match = { title = \"" + root.ruleTitle + "\" }, workspace = \"" + root.parkWorkspace + "\", border_size = 0, no_border = true, rounding = 0, no_rounding = true, no_shadow = true, no_blur = true, no_anim = true, no_initial_focus = true })"
-        + "; hl.window_rule({ name = \"lucid-launch-ghost-" + root.slot + "\", match = { title = \"" + root.ghostRuleTitle + "\" }, workspace = \"" + root.parkWorkspace + "\", float = true, border_size = 0, no_border = true, rounding = 0, no_rounding = true, no_shadow = true, no_blur = true, no_anim = true, no_initial_focus = true, no_focus = true })"
+    // `no_border` / `no_rounding` do not exist in Hyprland 0.57's Lua window
+    // rules: one unknown field rejects the WHOLE call (hyprctl exits 7), so the
+    // parking workspace and the focus flags were never applied and every
+    // placeholder mapped on the current workspace at shell start. border_size
+    // and rounding = 0 already cover those two.
+    // " silent" keeps the parking workspace from opening even now that the rule
+    // applies: mapping to a special workspace shows it unless the selector
+    // carries silent (Workspace.cpp: workspaceSilent=false calls
+    // setSpecialWorkspace), so the current workspace slid away, the empty glass
+    // tiles showed for a moment and focus jumped to each of them.
+    readonly property string ruleCode: "hl.window_rule({ name = \"lucid-launch-placeholder-" + root.slot + "\", match = { title = \"" + root.ruleTitle + "\" }, workspace = \"" + root.parkWorkspace + " silent\", border_size = 0, rounding = 0, no_shadow = true, no_blur = true, no_anim = true, no_initial_focus = true })"
+        + "; hl.window_rule({ name = \"lucid-launch-ghost-" + root.slot + "\", match = { title = \"" + root.ghostRuleTitle + "\" }, workspace = \"" + root.parkWorkspace + " silent\", float = true, border_size = 0, rounding = 0, no_shadow = true, no_blur = true, no_anim = true, no_initial_focus = true, no_focus = true })"
 
     Process {
         id: ruleProc
@@ -210,6 +220,14 @@ Item {
 
         onExited: (code) => {
             root.traceLog("rules " + code);
+            if (code !== 0) {
+                // Hyprland's IPC was not ready yet (shell starting before the
+                // compositor finished) or the eval failed. Never map the
+                // parking windows without their rule: they would land on the
+                // current workspace as stray transparent tiles. Retry instead.
+                ruleFallback.restart();
+                return;
+            }
             if (!placeholder.visible)
                 placeholder.visible = true;
             if (!ghost.visible)
@@ -223,12 +241,7 @@ Item {
 
         interval: 900
         running: true
-        onTriggered: {
-            if (!placeholder.visible)
-                placeholder.visible = true;
-            if (!ghost.visible)
-                ghost.visible = true;
-        }
+        onTriggered: root.installRules()
     }
 
     function installRules() {
@@ -675,8 +688,11 @@ Item {
                 visible: overlay.iconSource !== ""
                 layer.enabled: visible
                 // Mask in a supersampled layer, otherwise the mask is baked at
-                // 1x and the growing icon shows a stair-stepped rim.
-                layer.textureSize: Qt.size(Math.ceil(width * 4), Math.ceil(height * 4))
+                // 1x and the growing icon shows a stair-stepped rim. The layer
+                // is sized for the largest icon of the morph once: binding it
+                // to `width` would reallocate the FBO on every frame while the
+                // icon grows.
+                layer.textureSize: Qt.size(Math.ceil(Math.max(overlay.iconFromSize, overlay.iconToSize) * 4), Math.ceil(Math.max(overlay.iconFromSize, overlay.iconToSize) * 4))
                 layer.smooth: true
                 layer.mipmap: true
                 layer.effect: ShaderEffect {
@@ -983,8 +999,8 @@ Item {
         root.token = "lucid-" + Date.now() + "-" + Math.floor(Math.random() * 1e9);
         root.tile = null;
         root.phase = "preparing";
-        // a caller that already knows where the launch belongs (a special
-        // workspace, for instance) skips the focused-monitor lookup
+        // the workspace captured at the press (or one the caller named) is the
+        // target; the monitor lookup only fills the gap when it is missing
         root.targetWs = info.workspace ? String(info.workspace) : "";
         root.launchTimeoutMs = info.timeoutMs > 0 ? Number(info.timeoutMs) : 10000;
         root.appMatched = false;
@@ -1031,10 +1047,10 @@ Item {
         // app's tile. The title is deliberately left alone: it is what the
         // no-border/no-shadow/no-blur rule matches on.
         root.placeholderParked = false;
-        if (root.targetWs !== "")
-            root.lookupPlaceholder();
-        else
-            root.lookupWorkspace();
+        // Always read the live monitor state at the press. The workspace in
+        // the request is the answer for a normal launch, but an explicit one
+        // wins and the monitor lookup can still correct a stale hint.
+        root.lookupWorkspace();
         return true;
     }
 
@@ -1055,7 +1071,8 @@ Item {
                 // monitors the focused one is not always the one the dock was
                 // clicked on, and following it is how an app used to open on
                 // the wrong workspace. The focused monitor is only the fallback.
-                var reqScreen = root.req && root.req.screen ? String(root.req.screen.name || "") : "";
+                var reqScreen = root.req ? root.req.screen : null;
+                var reqName = reqScreen ? String(reqScreen.name || "") : "";
                 var focused = "";
                 var launched = "";
                 try {
@@ -1073,19 +1090,43 @@ Item {
 
                         if (m.focused)
                             focused = name;
-                        if (reqScreen !== "" && String(m.name || "") === reqScreen)
+                        if (!reqScreen)
+                            continue;
+
+                        // Connector names normally match, but a display that
+                        // was remapped can answer under another name. Match the
+                        // output geometry too instead of silently falling back
+                        // to whichever monitor happens to be focused.
+                        var sameName = reqName !== "" && String(m.name || "") === reqName;
+                        var sameRect = Math.abs(Number(m.x) - Number(reqScreen.x)) <= 2
+                            && Math.abs(Number(m.y) - Number(reqScreen.y)) <= 2
+                            && Math.abs(Number(m.width) - Number(reqScreen.width)) <= 2
+                            && Math.abs(Number(m.height) - Number(reqScreen.height)) <= 2;
+                        if (sameName || sameRect)
                             launched = name;
                     }
                 } catch (e) {
                     root.traceLog("workspace " + e);
                 }
 
-                var ws = launched !== "" ? launched : focused;
+                // The workspace captured at the press is the answer for the
+                // output that was pressed on. The monitor list is only the
+                // fallback when the press-time value is missing or that
+                // output cannot be identified; the focused output is last.
+                var requested = root.req && root.req.workspace ? String(root.req.workspace) : "";
+                var explicitSpecial = requested.indexOf("special:") === 0;
+                var ws = requested !== "" ? requested : launched;
+                if (ws === "")
+                    ws = Launch.workspaceForScreen(reqScreen);
+                if (ws === "")
+                    ws = focused;
 
                 if (root.phase !== "preparing")
                     return;
 
-                if (ws === "" || ws.indexOf("special:") === 0)
+                // a special named by the caller is a real target; a special
+                // picked up incidentally means "the normal workspace under it"
+                if (ws === "" || (ws.indexOf("special:") === 0 && !explicitSpecial))
                     ws = root.launchWorkspace();
 
                 root.targetWs = ws;
@@ -1196,7 +1237,11 @@ Item {
     Timer {
         id: tilePoll
 
-        interval: 8
+        // The movewindow event is the primary path; this is only the fallback
+        // for an IPC client list that has not caught up. 16 ms (one frame at
+        // 60 Hz) still lands the morph on the next frame without hammering
+        // refreshToplevels while the app is starting.
+        interval: 16
         repeat: true
         running: false
         property int tries: 0
@@ -1213,7 +1258,7 @@ Item {
                 return;
             }
 
-            if (++tries > 60) {
+            if (++tries > 30) {
                 // the placeholder is not coming; still run the app rather than
                 // swallow the press
                 stop();
@@ -1496,7 +1541,8 @@ Item {
             // 1 and 3 may, with the claim map breaking ties.
             command = ["sh", "-c",
                 "t=\"$1\"; p=\"$2\"; a=\"$3\"; " +
-                "e=$(tr '\\0' '\\n' < \"/proc/$p/environ\" 2>/dev/null | sed -n 's/^LUCID_LAUNCH_TOKEN=//p' | head -n1); " +
+                "e=$(grep -m1 -ao 'LUCID_LAUNCH_TOKEN=[^[:cntrl:]]*' \"/proc/$p/environ\" 2>/dev/null); " +
+                "e=${e#LUCID_LAUNCH_TOKEN=}; " +
                 "[ -z \"$e\" ] && exit 1; " +
                 "[ \"$e\" = \"$t\" ] && exit 0; " +
                 "case \" $a \" in *\" $e \"*) exit 2;; esac; " +
@@ -1823,7 +1869,7 @@ Item {
             if (fromSettle === true) {
                 // the poll is already running; let its own timeout own the
                 // give-up, and never restart it from zero here
-                if (++settlePoll.tries > 80) {
+                if (++settlePoll.tries > 40) {
                     root.traceLog("reveal-miss " + root.appAddr);
                     root.fadeTile();
                     resetTimer.restart();
@@ -1911,7 +1957,11 @@ Item {
     Timer {
         id: settlePoll
 
-        interval: 16
+        // The fast path reveals from the openwindow payload; this poll only
+        // covers a late/foreign map. 30 Hz is enough to catch the settle
+        // without spending a client-list refresh on every 60 Hz frame while
+        // the app is still booting.
+        interval: 33
         repeat: true
         property int tries: 0
 
@@ -1950,7 +2000,7 @@ Item {
             // windowsMove can be slow with a settle curve; if the app is close
             // enough (or simply inside the tile) reveal anyway rather than
             // keep the ghost up forever
-            if (++tries > 80) {
+            if (++tries > 40) {
                 stop();
                 var overlap = root.rectOverlap(r, root.tile);
                 if (r)

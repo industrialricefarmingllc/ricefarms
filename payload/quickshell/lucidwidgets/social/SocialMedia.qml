@@ -16,6 +16,10 @@ Item {
     property real maxHeight: Theme.dp(420)
     property color ink: Theme.text
     property bool resolving: false
+    // The stable scroll flag, not the per-notch moving/wheel state: tying an
+    // Image's sourceSize to the latter re-decoded it on every wheel tick.
+    readonly property bool feedBusy: media.host !== null
+        && media.host.feedScrolling === true
     // For embeds without width/height metadata, learn the real aspect from the
     // decoded image. Otherwise a square picture is letterboxed inside a 16:9
     // card and looks much smaller than it is.
@@ -301,6 +305,25 @@ Item {
                 onImplicitHeightChanged: if (status === Image.Ready) media.noteSourceSize(implicitWidth, implicitHeight)
             }
 
+            // The original image replaces the small rendition as soon as the
+            // thumbnail has loaded. It sits in the same slot, so there is no
+            // layout change while the high-resolution copy decodes.
+            Image {
+                anchors.fill: parent
+                source: media.kind === "image" && !media.animatedImage
+                    && media.imageThumb !== "" && media.imageUrl !== "" && media.imageUrl !== media.imageThumb
+                    && (image.status === Image.Ready || image.status === Image.Error)
+                    ? media.imageUrl : ""
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+                smooth: true
+                mipmap: true
+                sourceSize.width: Math.max(1, Math.round(media.width * 2))
+                sourceSize.height: 0
+                cache: true
+                visible: status === Image.Ready
+            }
+
             AnimatedImage {
                 anchors.fill: parent
                 source: media.animatedImage ? (media.fallbackUrl || media.m.url || media.m.thumbnail_url) : ""
@@ -310,7 +333,7 @@ Item {
                 mipmap: true
                 sourceSize.width: Math.max(1, Math.round(media.width * 2))
                 sourceSize.height: 0
-                playing: media.animatedImage
+                playing: media.animatedImage && !media.feedBusy
                 loops: AnimatedImage.Infinite
                 cache: true
                 visible: status === Image.Ready
@@ -480,7 +503,7 @@ Item {
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
                 smooth: true
-                playing: true
+                playing: !media.feedBusy
                 loops: AnimatedImage.Infinite
                 cache: true
                 visible: video.showPoster && media.gifPoster

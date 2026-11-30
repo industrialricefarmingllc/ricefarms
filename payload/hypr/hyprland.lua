@@ -218,7 +218,21 @@ hl.on("hyprland.start", function()
   -- the hypr-touch-gestures plugin, not liquid glass.
   -- 2026-11-13 (later): refreshes the screencopy mirror from the finished
   -- output, so a saved screenshot includes the screen shader and the wash.
-  hl.exec_cmd("hyprctl plugin list 2>/dev/null | grep -q liquid-glass-hypr || hyprctl plugin load /home/nicerice/src/liquid-glass-hypr-057/liquidglass-rimfix3-20261114.so; hyprctl eval 'hl.config({plugin={liquidglass={capture_scale=1, ca=0.5, hide_window_shadows=0, detail_preserve=0, namespaces=\"quickshell,lucid-launcher,lucid-widgets\"}}})' >/dev/null 2>&1; hyprctl eval 'hl.config({plugin={liquidglass={window_borders=1, frame_enable=0, rim_light=1, rim_strength=1.0, rim_width=1.75, rim_angle=135, rim_splay=0.22, rim_shade=0.009, glass_rim=1, glass_rim_width=1.1, window_active_glow=0.0, rim_follow=1, rim_follow_strength=0.2, rim_follow_max=15.0, rim_follow_smoothing=0.3}}})' >/dev/null 2>&1; true")
+  -- 2026-11-28: window drop shadows no longer feed the glass. A window that
+  -- gets a glass pane this frame suppresses its native shadow: the pane is
+  -- queued before the decoration pass, so the shadow element painted OVER
+  -- the glass, and its soft halo sat in the pane's capture bleed where the
+  -- refraction pulled it back inside (and re-captured it every frame). The
+  -- glass shader draws the window's own shadow outside the pill instead.
+  -- hide_window_shadows=0 still keeps native shadows on opaque windows.
+  -- 2026-11-29: the first suppressed frame now defers the pane by one frame
+  -- and damages the padded bounds. That erases the shadow pixels already on
+  -- screen from before suppression (opaque -> translucent, namespace change,
+  -- plugin reload, first map) instead of capturing them into the glass; the
+  -- intermittent halo/fragment case. Queues are also dropped when a window
+  -- leaves the glass set, so its native shadow comes back immediately.
+  -- Rollback: liquidglass-shadow-under-20261128.so (last loaded build).
+  hl.exec_cmd("hyprctl plugin list 2>/dev/null | grep -q liquid-glass-hypr || hyprctl plugin load /home/nicerice/src/liquid-glass-hypr-057/liquidglass-shadow-transition-20261129.so; hyprctl eval 'hl.config({plugin={liquidglass={capture_scale=1, ca=0.5, hide_window_shadows=0, detail_preserve=0, namespaces=\"quickshell,lucid-launcher,lucid-widgets\"}}})' >/dev/null 2>&1; hyprctl eval 'hl.config({plugin={liquidglass={window_borders=1, mesh_enable=0, mesh_scale=1.8, mesh_width=1.4, mesh_depth=1.4, mesh_refract=1.4, mesh_band=7.5, mesh_holes=1, mesh_view=45.0, mesh_angle=20.0, mesh_extrude=8.0, mesh_pattern=4, mesh_pattern_scale=0.5, mesh_pattern_thick=0.125, mesh_pattern_soft=0.4, mesh_pattern_intensity=1.0, surface_pattern=0, surface_pattern_depth=0.6, surface_pattern_frost=1.0, surface_pattern_opacity=0.025, surface_pattern_refract=3.0, surface_pattern_scatter=5.0, mesh_bevel=0.0, rim_light=1, rim_strength=1.0, rim_width=1.75, rim_angle=135, rim_splay=0.22, rim_shade=0.009, glass_rim=1, glass_rim_width=1.1, window_active_glow=0.0, rim_follow=1, rim_follow_strength=0.2, rim_follow_max=15.0, rim_follow_smoothing=0.3}}})' >/dev/null 2>&1; true")
   -- Standalone wash is intentionally not loaded; the integrated copy runs above.
   -- hl.exec_cmd("hyprctl plugin list 2>/dev/null | grep -q lucid-wash || hyprctl plugin load /home/nicerice/src/lucid-wash/lucid-wash-adv.so")
   -- Layer-wide overlay blending is intentionally not loaded; the wash is
@@ -238,15 +252,17 @@ hl.on("hyprland.start", function()
   -- lucid-widgets to the plugin's default quickshell,lucid-launcher so the
   -- desktop widget cards are glassed too; the toggle still owns on/off for
   -- every surface, and custom.lua re-applies both effective states after
-  -- every reload. hide_window_shadows IS pinned to 0
-  -- (user preference, 2026-10-24): window drop shadows stay visible even
-  -- under glass, instead of only appearing while a window is being damaged.
+  -- every reload. hide_window_shadows stays 0 so opaque windows keep their
+  -- native shadows; glassed windows (kitty/zen) suppress only their own
+  -- native shadow in the plugin and use the glass shader's shadow instead
+  -- (2026-11-28, see the build note above).
   -- hl.exec_cmd("sleep 0.5; hyprctl eval 'hl.config({plugin={liquidglass={hide_window_shadows=0}}})' >/dev/null 2>&1 || true")
   -- Apple Liquid Glass rim light on every window border. window_borders
   -- replaces Hyprland's flat border (and the old picture-frame relief) with
-  -- the backdrop-tinted rim; frame_enable=0 keeps the ornate frame off.
+  -- the backdrop-tinted rim; mesh_enable=0 carves the meander heightfield into
+  -- the window glass surface (see shaders/glass.frag).
   -- rim_width is logical px, rim_angle 135 = light from the top-left.
-  -- hl.exec_cmd("hyprctl eval 'hl.config({plugin={liquidglass={window_borders=1, frame_enable=0, rim_light=1, rim_strength=1.0, rim_width=1.75, rim_angle=135, rim_splay=0.22, rim_shade=0.009, glass_rim=1, glass_rim_width=1.1, window_active_glow=0.0, rim_follow=1, rim_follow_strength=0.2, rim_follow_max=15.0, rim_follow_smoothing=0.3}}})' >/dev/null 2>&1 || true")
+  -- hl.exec_cmd("hyprctl eval 'hl.config({plugin={liquidglass={window_borders=1, mesh_enable=0, mesh_scale=1.8, mesh_width=1.4, mesh_depth=1.4, mesh_refract=1.4, mesh_band=7.5, mesh_holes=1, mesh_view=45.0, mesh_angle=20.0, mesh_extrude=8.0, mesh_pattern=4, mesh_pattern_scale=0.5, mesh_pattern_thick=0.125, mesh_pattern_soft=0.4, mesh_pattern_intensity=1.0, surface_pattern=0, surface_pattern_depth=0.6, surface_pattern_frost=1.0, surface_pattern_opacity=0.025, surface_pattern_refract=3.0, surface_pattern_scatter=5.0, mesh_bevel=0.0, rim_light=1, rim_strength=1.0, rim_width=1.75, rim_angle=135, rim_splay=0.22, rim_shade=0.009, glass_rim=1, glass_rim_width=1.1, window_active_glow=0.0, rim_follow=1, rim_follow_strength=0.2, rim_follow_max=15.0, rim_follow_smoothing=0.3}}})' >/dev/null 2>&1 || true")
   -- Goo morph, applied only once the plugin is actually loaded (see the
   -- gooPreset comment below — a static hl.config() would abort the config).
   -- custom.lua re-applies the persisted gooWorkspacesEnabled afterwards.
@@ -283,7 +299,7 @@ end)
 -- pattern as shader.lua's config.reloaded handler).
 hl.on("config.reloaded", function()
   hl.exec_cmd("hyprctl eval 'hl.config({plugin={liquidglass={capture_scale=1, ca=0.5, hide_window_shadows=0, detail_preserve=0, namespaces=\"quickshell,lucid-launcher,lucid-widgets\"}}})' >/dev/null 2>&1 || true")
-  hl.exec_cmd("hyprctl eval 'hl.config({plugin={liquidglass={window_borders=1, frame_enable=0, rim_light=1, rim_strength=1.0, rim_width=1.75, rim_angle=135, rim_splay=0.22, rim_shade=0.009, glass_rim=1, glass_rim_width=1.1, window_active_glow=0.0, rim_follow=1, rim_follow_strength=0.2, rim_follow_max=15.0, rim_follow_smoothing=0.3}}})' >/dev/null 2>&1 || true")
+  hl.exec_cmd("hyprctl eval 'hl.config({plugin={liquidglass={window_borders=1, mesh_enable=0, mesh_scale=1.8, mesh_width=1.4, mesh_depth=1.4, mesh_refract=1.4, mesh_band=7.5, mesh_holes=1, mesh_view=45.0, mesh_angle=20.0, mesh_extrude=8.0, mesh_pattern=4, mesh_pattern_scale=0.5, mesh_pattern_thick=0.125, mesh_pattern_soft=0.4, mesh_pattern_intensity=1.0, surface_pattern=0, surface_pattern_depth=0.6, surface_pattern_frost=1.0, surface_pattern_opacity=0.025, surface_pattern_refract=3.0, surface_pattern_scatter=5.0, mesh_bevel=0.0, rim_light=1, rim_strength=1.0, rim_width=1.75, rim_angle=135, rim_splay=0.22, rim_shade=0.009, glass_rim=1, glass_rim_width=1.1, window_active_glow=0.0, rim_follow=1, rim_follow_strength=0.2, rim_follow_max=15.0, rim_follow_smoothing=0.3}}})' >/dev/null 2>&1 || true")
   applyGooPreset()
 end)
 
@@ -298,9 +314,8 @@ hl.config({
     -- pills equals the space between the pills and the first window row.
     -- Side gaps match barSideMargin (25) for the same edge-to-content inset.
     gaps_out = { top = 16, right = 25, bottom = 37, left = 25 },
-    -- TEMPORARY revert (2026-09-17): frames parked, back to the 1px hairline.
-    -- The relief code is untouched and dormant below 6fb px by design; to
-    -- bring the gallery back, set this to 8 again (~13fb px DP-1, ~19fb 4Ks).
+    -- Meander relief is a heightfield on the glass surface itself (glass.frag),
+    -- so the native border can stay a hairline. The relief band is mesh_band.
     border_size = 1,
     col = {
       -- Focus is the liquid-glass rim light now (plugin window borders).
@@ -606,7 +621,7 @@ for _, mb in ipairs({ "mouse:272", "mouse:273", "mouse_up", "mouse_down" }) do
 end
 hl.bind(mod .. " + Return", lucid_app("foot", "Terminal", "utilities-terminal", "foot"))
 -- Pibble keybinds removed 2026-10-27; SUPER tap opens the Lucid launcher.
-hl.bind(mod .. " + W", hl.dsp.exec_cmd("qs ipc call -- launcher wallpaper"), { description = "Lucid wallpaper picker (SUPER+W)" })
+hl.bind(mod .. " + W", hl.dsp.global("quickshell:launcherWallpaper"), { description = "Lucid wallpaper picker (SUPER+W)" })
 -- Ported from legacy hyprland.conf (lua is the live config; conf-only binds
 -- never fired): Lucid helpers. NOTE SUPER+L stays focus-right (custom.lua),
 -- NOT the lock screen the old conf had.
@@ -1041,6 +1056,11 @@ hl.window_rule({ name = "kitty-glass", match = { class = "kitty" }, no_blur = tr
 -- own translucency (no toggle-managed opacity file like kitty has). Flip
 -- this back to no_blur=false if glass is left off for good.
 hl.window_rule({ name = "zen-glass", match = { class = "zen" }, no_blur = true })
+
+-- Neovim launcher shortcut: the desktop entry starts kitty with class "nvim",
+-- which the plugin's window allow-list ("kitty,zen") does not match, so only
+-- the glass body is skipped. The global window_borders rim still applies, so
+-- the editor keeps the same edge lighting as every other window.
 
 -- Skyrim (Proton): map the game window fullscreen from the start. Without this
 -- Hyprland tiles the menu at ~2491x1313 and the game then resizes to 2560x1440

@@ -12,7 +12,9 @@ Singleton {
         id: surfaceSeed
 
         path: Quickshell.env("HOME") + "/.cache/quickshell/surface-seed.json"
-        watchChanges: true
+        // A wallpaper apply writes this while the reveal is up; reloading it
+        // mid-drawing stalls the shell. Apply it after the reveal instead.
+        watchChanges: !root.revealActive
         blockLoading: true
         onFileChanged: reload()
 
@@ -25,10 +27,62 @@ Singleton {
 
     }
 
+    // Palette-tinted seamless tile written by pattern-refresh.sh.  Kept as a
+    // file pointer rather than a QML-loaded image so a wallpaper change never
+    // has to restart or rebuild the shell.
+    FileView {
+        id: patternFile
+
+        path: Quickshell.env("HOME") + "/.cache/quickshell/pattern.json"
+        watchChanges: !root.revealActive
+        blockLoading: true
+        onFileChanged: reload()
+
+        adapter: JsonAdapter {
+            id: patternAdapter
+
+            property bool enabled: false
+            property string tile: ""
+            property int tilePx: 512
+            property real scale: 128
+            property real opacity: 0.10
+            property real intensity: 1.0
+            property real aspect: 1.0
+            property string rev: ""
+            property string ink: ""
+            property string source: ""
+            property string spec: ""
+            property string provider: ""
+        }
+
+    }
+
     // Set by WallpaperReveal while the wallpaper iris is up. This is a direct
     // property, not a watched file: the palette must swap instantly under the
     // circle, with no 1 s crossfade leaking out after it has gone.
     property bool revealActive: false
+    onRevealActiveChanged: {
+        if (root.revealActive)
+            return;
+        surfaceSeed.reload();
+        patternFile.reload();
+        paletteFile.reload();
+    }
+
+    // The reveal now runs in its own Quickshell process, so it cannot set this
+    // property directly. The apply script writes the flag before/after the
+    // reveal; the main shell uses it to park its palette/widget consumers.
+    FileView {
+        id: revealState
+
+        path: Quickshell.env("HOME") + "/.cache/quickshell/reveal-active"
+        watchChanges: true
+        blockLoading: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.revealActive = text().trim() === "1"
+        onLoadFailed: root.revealActive = false
+    }
 
     property string themeName: "matugen"
     property string themeMode: "dark"
@@ -38,7 +92,7 @@ Singleton {
     // palette swaps crossfade: PaletteFade snapshots each window on
     // recolourRequested, holding the swap until its grab lands, then fades the
     // snapshot out on recoloured. one wallpaper fade long, to move with it
-    readonly property int recolourMs: root.revealActive ? 0 : (pf.motionScale > 0 ? 1000 : 0)
+    readonly property int recolourMs: root.revealActive ? 0 : ((pf.motionScale > 0 && !pf.a11yReduceMotion) ? 1000 : 0)
     property int _recolourHolds: 0
     property bool recolourPending: false
 
@@ -58,6 +112,7 @@ Singleton {
     function _beginRecolour() {
         if (!root.paletteLoaded || root.recolourMs <= 0) {
             paletteFile.reload();
+            patternFile.reload();
             return;
         }
         root.recolourPending = true;
@@ -74,6 +129,7 @@ Singleton {
         root.recolourPending = false;
         root._recolourHolds = 0;
         paletteFile.reload();
+        patternFile.reload();
     }
     // read off the palette, never off the pref: whatever is in the cache decides,
     // so the shell never renders light rules against a palette still being regenerated
@@ -89,9 +145,26 @@ Singleton {
     // wallpaper's dominant chromatic hue here, so the background can take the
     // wallpaper's blue-grey while primary stays the yellow highlight.
     readonly property color surfaceTintSource: surfaceAdapter.hue >= 0 ? Qt.hsla(surfaceAdapter.hue / 360, Math.max(0.35, Math.min(0.8, surfaceAdapter.saturation > 0 ? surfaceAdapter.saturation : 0.4)), 0.55, 1) : root.cPrimary
+
+    // Generated surface tile.  The file pointer is produced asynchronously by
+    // pattern-refresh.sh; every value below falls back to a no-op until it
+    // lands, so a missing or failed generation costs nothing.
+    readonly property bool patternOn: patternAdapter.enabled && patternAdapter.tile !== ""
+    readonly property string patternProvider: patternAdapter.provider
+    readonly property string patternTile: patternAdapter.tile
+    readonly property string patternSpec: patternAdapter.spec
+    readonly property int patternTilePx: patternAdapter.tilePx > 0 ? patternAdapter.tilePx : 512
+    readonly property real patternScale: patternAdapter.scale > 0 ? patternAdapter.scale : 128
+    readonly property real patternOpacity: patternAdapter.opacity > 0 ? patternAdapter.opacity : 0.10
+    readonly property real patternAspect: patternAdapter.aspect > 0 ? patternAdapter.aspect : 1.0
+    readonly property real patternIntensity: patternAdapter.intensity > 0 ? patternAdapter.intensity : 1.0
+    readonly property string patternRev: patternAdapter.rev
+    readonly property color patternInk: patternAdapter.ink !== "" ? patternAdapter.ink : root.cPrimary
+
     property real accentPunch: pf.accentPunch
     readonly property real motionBaseline: 1.125
     readonly property real motionScale: pf.a11yReduceMotion ? 0 : pf.motionScale * root.motionBaseline
+    readonly property bool animationsEnabled: root.motionScale > 0
     // squash-stretch strength for Jelly (0 disables it). Restored after the
     // local rebase dropped the token: Jelly.qml:28 and NotifPopupCard.qml
     // still consume it, and without it every kick() ran on NaN.
@@ -237,7 +310,12 @@ Singleton {
     // Hyprland-matched window shadow — mirrors hyprland.lua decoration:shadow
     // { range=22 render_power=2 offset=0 4 scale=1.0 }, i.e. this recipe.
     // Matugen darkest-tone tint applies in light mode only; neutral gray in dark mode
-    readonly property bool isLightMode: root.themeMode === "light"
+    // Read the mode off the palette, not the theme_mode file. set-mode.sh
+    // writes theme_mode first and regenerates matugen.json a beat later; using
+    // the file made the accent/shadow flip while every surface stayed on the
+    // old palette, which looked like "only the primary colour changed". The
+    // palette is the single switch now, so the whole shell turns together.
+    readonly property bool isLightMode: root.isLight
     // Unified shadow: matches the volume OSD card recipe at 33% of its
     // halved level, so every QS item and every compositor-drawn shadow
     // reads as one material.
@@ -712,7 +790,7 @@ Singleton {
         id: paletteFile
 
         path: Quickshell.env("HOME") + "/.cache/quickshell/matugen.json"
-        watchChanges: true
+        watchChanges: !root.revealActive
         onFileChanged: root._beginRecolour()
         // the adapter below lands an event loop turn after this singleton is
         // built, so a one-shot reader must wait for this rather than read

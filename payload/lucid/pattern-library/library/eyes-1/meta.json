@@ -1,0 +1,26 @@
+{
+  "id": "eyes-1",
+  "title": "Eyes - 1",
+  "tags": [
+    "eyes",
+    "curves"
+  ],
+  "mode": "stroke",
+  "colors": 2,
+  "tile": {
+    "width": 40.0,
+    "height": 40.0
+  },
+  "geometry": {
+    "ink": 0.129,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 213,
+    "opacity": 0.29
+  },
+  "source": "https://pattern.monster/eyes-1",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

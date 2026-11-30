@@ -1,0 +1,25 @@
+{
+  "id": "moroccan-2",
+  "title": "Moroccan Pattern - 2",
+  "tags": [
+    "moroccan"
+  ],
+  "mode": "fill",
+  "colors": 5,
+  "tile": {
+    "width": 50.0,
+    "height": 50.0
+  },
+  "geometry": {
+    "ink": 0.604,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 267,
+    "opacity": 0.18
+  },
+  "source": "https://pattern.monster/moroccan-2",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

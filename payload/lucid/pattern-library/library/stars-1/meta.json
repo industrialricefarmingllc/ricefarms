@@ -1,0 +1,25 @@
+{
+  "id": "stars-1",
+  "title": "Stars - 1",
+  "tags": [
+    "stars"
+  ],
+  "mode": "stroke-join",
+  "colors": 3,
+  "tile": {
+    "width": 40.0,
+    "height": 40.0
+  },
+  "geometry": {
+    "ink": 0.055,
+    "seam_ratio": 1.393,
+    "seam_step": 0.0117
+  },
+  "defaults": {
+    "scale": 213,
+    "opacity": 0.3
+  },
+  "source": "https://pattern.monster/stars-1",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

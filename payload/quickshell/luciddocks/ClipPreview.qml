@@ -76,6 +76,14 @@ Item {
         color: Theme.withBlur(Theme.surfaceHigh)
         clip: true
 
+        PatternOverlay {
+            anchors.fill: parent
+            radius: parent.radius
+            smoothing: 0
+            intensity: 0.6
+            surfaceFill: parent.color
+        }
+
         Item {
             id: frame
 

@@ -135,6 +135,38 @@ MARK_ORDER = {
     "stroke": 19,
 }
 
+# The order people expect when they hold a Latin letter: French accents
+# first, German umlauts next, then the tilde family, then everything else.
+# These are per-letter because French does not use the acute on "a", German
+# does not use the cedilla on "c", and so on.
+FRENCH = {
+    "a": ["à", "â", "æ"],
+    "A": ["À", "Â", "Æ"],
+    "c": ["ç"],
+    "C": ["Ç"],
+    "e": ["é", "è", "ê", "ë"],
+    "E": ["É", "È", "Ê", "Ë"],
+    "i": ["î", "ï"],
+    "I": ["Î", "Ï"],
+    "o": ["ô", "œ"],
+    "O": ["Ô", "Œ"],
+    "u": ["ù", "û"],
+    "U": ["Ù", "Û"],
+    "y": ["ÿ"],
+    "Y": ["Ÿ"],
+}
+
+GERMAN = {
+    "a": ["ä"],
+    "A": ["Ä"],
+    "o": ["ö"],
+    "O": ["Ö"],
+    "u": ["ü"],
+    "U": ["Ü"],
+    "s": ["ß"],
+    "S": ["ẞ"],
+}
+
 # Letters that are alternates of a base but do not decompose into base + mark.
 SPECIALS = {
     "a": ["æ", "ɑ"],
@@ -181,15 +213,44 @@ def build_variants():
     out = {}
     for base, entries in found.items():
         entries.sort(key=lambda e: (e[0], e[1], e[2]))
-        out[base] = [e[2] for e in entries]
+        extras = SPECIALS.get(base, [])
+        # Ligatures such as æ/œ/ß are in SPECIALS, not in the decomposed
+        # table; include them when testing a language group.
+        allchars = {e[2] for e in entries} | set(extras)
+        ordered = []
+        seen = set()
 
+        def add(ch):
+            if ch in allchars and ch not in seen:
+                ordered.append(ch)
+                seen.add(ch)
+
+        for ch in FRENCH.get(base, []):
+            add(ch)
+        for ch in GERMAN.get(base, []):
+            add(ch)
+        # ẽ, ñ, õ and the rest of the tilde family after French/German.
+        for _, mark, ch in entries:
+            if mark == "tilde":
+                add(ch)
+        for _, _, ch in entries:
+            add(ch)
+        for ch in extras:
+            add(ch)
+        out[base] = ordered
+
+    # A base that exists only in SPECIALS (should not happen today, but keep
+    # the table complete if another one is added).
     for base, extras in SPECIALS.items():
-        seen = set(out.get(base, []))
-        out.setdefault(base, [])
+        if base in out:
+            continue
+        seen = set()
+        ordered = []
         for ch in extras:
             if ch not in seen:
-                out[base].append(ch)
+                ordered.append(ch)
                 seen.add(ch)
+        out[base] = ordered
 
     return out
 

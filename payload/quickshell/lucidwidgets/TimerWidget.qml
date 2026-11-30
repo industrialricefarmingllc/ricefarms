@@ -119,7 +119,7 @@ WidgetBody {
                         to: 360
                         duration: w.done ? 6000 : 40000
                         loops: Animation.Infinite
-                        running: (w.running || w.done) && w.visible && !w.preview
+                        running: (w.running || w.done) && w.visible && !w.preview && Theme.animationsEnabled
                     }
 
                 }

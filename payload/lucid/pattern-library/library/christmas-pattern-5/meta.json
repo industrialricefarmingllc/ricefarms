@@ -1,0 +1,32 @@
+{
+  "id": "christmas-pattern-5",
+  "title": "Christmas Pattern - 5",
+  "tags": [
+    "christmas",
+    "jingle",
+    "bells",
+    "holidays",
+    "tree",
+    "gift",
+    "leaves",
+    "santaclaus"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 53.78,
+    "height": 119.06
+  },
+  "geometry": {
+    "ink": 0.29,
+    "seam_ratio": 0.256,
+    "seam_step": 0.0078
+  },
+  "defaults": {
+    "scale": 287,
+    "opacity": 0.25
+  },
+  "source": "https://pattern.monster/christmas-pattern-5",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

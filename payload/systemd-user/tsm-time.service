@@ -1,0 +1,19 @@
+[Unit]
+Description=TSM interaction time tracker
+Documentation=file:%h/src/tsm-time/README.md
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+Environment=PYTHONUNBUFFERED=1
+ExecStart=%h/.local/bin/tsm-time daemon
+Restart=on-failure
+RestartSec=3
+# Privacy: no application output is retained, in the journal or anywhere else.
+StandardOutput=null
+StandardError=null
+Nice=10
+
+[Install]
+WantedBy=graphical-session.target

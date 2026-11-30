@@ -112,7 +112,7 @@ IpcHandler {
         var out = [];
         for (var i = 0; i < Widgets.model.count; i++) {
             var e = Widgets.model.get(i);
-            out.push(e.uid + "  " + e.wtype + "/" + e.wvariant + "  " + Math.round(e.wx) + "," + Math.round(e.wy) + (e.pinned ? "  pinned" : "") + (e.everywhere ? "  everywhere" : ""));
+            out.push(e.uid + "  " + e.wtype + "/" + e.wvariant + "  " + Math.round(e.wx) + "," + Math.round(e.wy) + "  " + Math.round(e.bw) + "x" + Math.round(e.bh) + (e.pinned ? "  pinned" : "") + (e.everywhere ? "  everywhere" : ""));
         }
         return out.length > 0 ? out.join("\n") : "no widgets on the desktop";
     }

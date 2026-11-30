@@ -1,0 +1,26 @@
+{
+  "id": "cross-section",
+  "title": "Cross Section",
+  "tags": [
+    "cross section",
+    "lines"
+  ],
+  "mode": "stroke",
+  "colors": 2,
+  "tile": {
+    "width": 20.0,
+    "height": 20.0
+  },
+  "geometry": {
+    "ink": 0.106,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 128,
+    "opacity": 0.29
+  },
+  "source": "https://pattern.monster/cross-section",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

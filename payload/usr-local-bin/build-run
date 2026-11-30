@@ -1,0 +1,6 @@
+#!/bin/sh
+# Usage: build-run make -j8
+# CPU/memory limits come from ~/.config/systemd/user/build.slice.
+# I/O priority is best-effort class 7, which BFQ honors.
+exec systemd-run --user --scope --slice=build.slice -- \
+    ionice -c2 -n7 nice -n10 "$@"

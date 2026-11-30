@@ -1,0 +1,27 @@
+{
+  "id": "chinese-8",
+  "title": "Chinese Pattern - 8",
+  "tags": [
+    "chinese pattern",
+    "country",
+    "squares"
+  ],
+  "mode": "stroke-join",
+  "colors": 3,
+  "tile": {
+    "width": 36.0,
+    "height": 36.0
+  },
+  "geometry": {
+    "ink": 0.19,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 192,
+    "opacity": 0.27
+  },
+  "source": "https://pattern.monster/chinese-8",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

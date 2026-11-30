@@ -143,7 +143,7 @@ Item {
         to: 120
         duration: Theme.ms(120000)
         loops: Animation.Infinite
-        running: icon.moving
+        running: icon.moving && Theme.animationsEnabled
     }
 
     SequentialAnimation {

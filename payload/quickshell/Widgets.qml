@@ -1035,6 +1035,18 @@ Singleton {
             "def": true
         }]
     }, {
+        "id": "pattern",
+        "name": "Surface pattern",
+        "blurb": "Pick a texture for this wallpaper. The choice is stored with the wallpaper.",
+        "variants": [{
+            "id": "grid",
+            "name": "Grid",
+            "blurb": "Search and pick from every pattern in the library.",
+            "w": 320,
+            "h": 360
+        }],
+        "options": []
+    }, {
         "id": "kdeconnect",
         "name": "Phone",
         "blurb": "Phone status, battery, signal and quick controls via KDE Connect.",
@@ -1283,6 +1295,10 @@ Singleton {
             "h": 320,
             "resizable": true,
             "resizeAxis": "vertical",
+            // One quarter ambience widget plus the 16 px snap gap. The base
+            // 320 px is exactly two of them (152 + 16 + 152), so each step
+            // adds another quarter to the stack instead of landing 8 px short.
+            "resizeStep": 168,
             "minH": 240,
             "maxH": 1800
         }],
@@ -1312,6 +1328,18 @@ Singleton {
             "type": "hidden",
             "def": []
         }]
+    }, {
+        "id": "socialuser",
+        "name": "Social Person",
+        "blurb": "One person from your social feed, with presence and unread posts.",
+        "variants": [{
+            "id": "face",
+            "name": "Person",
+            "blurb": "A 68 px avatar with presence, a spatial tilt and an unread badge.",
+            "w": 68,
+            "h": 68
+        }],
+        "options": []
     }, {
         "id": "ambience",
         "name": "Ambience",
@@ -1639,6 +1667,34 @@ Singleton {
             "maxW": (v && v.maxW) ? v.maxW : 5120,
             "maxH": (v && v.maxH) ? v.maxH : 2160
         });
+    }
+
+    // Snap a saved/custom size to the variant's explicit resize grid. Used for
+    // the Social card so a 480 px height migrates to 488 px (three quarter
+    // ambience widgets with the 16 px snap gaps) instead of staying 8 px short.
+    function snapResizeSize(typeId, variantId, w, h) {
+        var v = root.variantAt(typeId, variantId);
+        if (!v || v.resizeStep === undefined)
+            return {"w": w, "h": h};
+        var step = Number(v.resizeStep) || 0;
+        if (step <= 0)
+            return {"w": w, "h": h};
+        var k = Prefs.interfaceScale;
+        var lim = root.sizeLimits(typeId, variantId);
+        var nw = Math.max(lim.minW, Math.min(lim.maxW, Number(w) || 0));
+        var nh = Math.max(lim.minH, Math.min(lim.maxH, Number(h) || 0));
+        var baseW = (Number(v.w) || 0) * k;
+        var baseH = (Number(v.h) || 0) * k;
+        var unit = step * k;
+        if (v.resizeAxis === "vertical") {
+            nh = baseH + Math.round((nh - baseH) / unit) * unit;
+        } else {
+            nw = baseW + Math.round((nw - baseW) / unit) * unit;
+            nh = baseH + Math.round((nh - baseH) / unit) * unit;
+        }
+        nw = Math.max(lim.minW, Math.min(lim.maxW, nw));
+        nh = Math.max(lim.minH, Math.min(lim.maxH, nh));
+        return {"w": Math.round(nw), "h": Math.round(nh)};
     }
 
     // every card can sit on any of the m3 containers
@@ -2163,8 +2219,9 @@ Singleton {
 
         var e = instances.get(i);
         var lim = root.sizeLimits(e.wtype, e.wvariant);
-        var nw = Math.round(Math.max(lim.minW, Math.min(lim.maxW, w)));
-        var nh = Math.round(Math.max(lim.minH, Math.min(lim.maxH, h)));
+        var snapped = root.snapResizeSize(e.wtype, e.wvariant, w, h);
+        var nw = Math.round(Math.max(lim.minW, Math.min(lim.maxW, snapped.w)));
+        var nh = Math.round(Math.max(lim.minH, Math.min(lim.maxH, snapped.h)));
         if (e.bw === nw && e.bh === nh)
             return ;
 
@@ -2403,14 +2460,21 @@ Singleton {
         var opts = root.defaultOptions(e.type);
         for (var k in (e.opts || {})) opts[k] = e.opts[k]
         root.topZ = Math.max(root.topZ, e.zOrder || 1);
+        var bw = (v.resizable === true && e.bw) ? e.bw : v.w;
+        var bh = (v.resizable === true && e.bh) ? e.bh : v.h;
+        if (v.resizeStep !== undefined && e.bh) {
+            var snapped = root.snapResizeSize(e.type, v.id, bw, bh);
+            bw = snapped.w;
+            bh = snapped.h;
+        }
         instances.append({
             "uid": e.uid,
             "wtype": e.type,
             "wvariant": v.id,
             "wx": typeof e.wx === "number" ? e.wx : 40,
             "wy": typeof e.wy === "number" ? e.wy : 40,
-            "bw": (v.resizable === true && e.bw) ? e.bw : v.w,
-            "bh": (v.resizable === true && e.bh) ? e.bh : v.h,
+            "bw": bw,
+            "bh": bh,
             // a shared card is positioned wallpaper by wallpaper, so a stale
             // lock from before it was shared must not keep it stuck in place
             "pinned": e.everywhere === true ? false : e.pinned === true,
@@ -3450,7 +3514,9 @@ Singleton {
 
         path: root.home + "/.cache/current_wallpaper"
         blockLoading: true
-        watchChanges: true
+        // Updating the board while the wallpaper reveal is drawing is what
+        // makes the transition stutter; catch up after it closes.
+        watchChanges: !Theme.revealActive
         printErrors: false
         onFileChanged: reload()
         onLoaded: {
@@ -3469,7 +3535,7 @@ Singleton {
 
         path: root.home + "/.cache/current_live_wallpaper"
         blockLoading: true
-        watchChanges: true
+        watchChanges: !Theme.revealActive
         printErrors: false
         onFileChanged: reload()
         onLoaded: {
@@ -3480,6 +3546,17 @@ Singleton {
         onLoadFailed: {
             root.wallpaperVideoRead = true;
             wallpaperSettle.restart();
+        }
+    }
+
+    Connections {
+        target: Theme
+
+        function onRevealActiveChanged() {
+            if (Theme.revealActive)
+                return;
+            wallpaperFile.reload();
+            liveWallpaperFile.reload();
         }
     }
 

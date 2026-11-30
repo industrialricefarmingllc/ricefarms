@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lucid.local/schema/gifs.schema.json",
+  "title": "lucid.social/gifs",
+  "description": "Every favourite GIF the configured accounts saved, shaped for the launcher picker.",
+  "type": "object",
+  "required": ["schema", "schema_version", "generated_at", "generated_at_unix", "gifs"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "lucid.social/gifs" },
+    "schema_version": { "const": 2 },
+    "generated_at": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z$"
+    },
+    "generated_at_unix": { "type": "integer" },
+    "config_fingerprint": { "type": "string" },
+    "stale": { "type": "boolean" },
+    "gifs": { "type": "array", "items": { "$ref": "#/$defs/gif" } },
+    "errors": { "type": "array", "items": { "type": "object" } },
+    "stats": {
+      "type": "object",
+      "properties": {
+        "accounts": { "type": "integer" },
+        "gifs": { "type": "integer" }
+      }
+    }
+  },
+  "$defs": {
+    "gif": {
+      "type": "object",
+      "required": [
+        "id", "url", "src", "format", "width", "height", "order",
+        "provider", "title", "image", "animated", "unavailable", "source"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "url": { "type": "string" },
+        "src": { "type": "string" },
+        "format": { "enum": ["image", "video"] },
+        "width": { "type": "integer", "minimum": 0 },
+        "height": { "type": "integer", "minimum": 0 },
+        "order": { "type": "integer", "minimum": 0 },
+        "provider": { "type": "string" },
+        "title": { "type": "string" },
+        "image": { "type": "string" },
+        "animated": { "type": "boolean" },
+        "unavailable": { "type": "boolean" },
+        "source": { "type": "string" }
+      }
+    }
+  }
+}

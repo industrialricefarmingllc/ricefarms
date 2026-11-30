@@ -4,6 +4,7 @@ import QtQuick.Effects
 import Quickshell.Hyprland._FocusGrab
 import qs
 import "../squircle"
+import "../lucidui"
 
 Item {
     id: pill
@@ -181,14 +182,12 @@ Item {
         }
     }
     // ── liquid morph ────────────────────────────────────────────────────
-    // Shape animation ported from Vitreus' bar drawers: an underdamped
-    // spring (`drip = 170, 18`) grows the body out of the exact pressed
-    // point, a smooth-union neck joins it to the compact pill, and the
-    // body stretches with spring velocity. Only the motion is borrowed —
-    // this draws the same Theme.bg fill as the normal body, no glass.
-    // The shader silhouette is shown while the spring runs; when it
-    // settles the ordinary QML body takes over pixel-identically.
-    property bool liquidMorph: true
+    // Removed from the open/close path on request: the spring silhouette
+    // growing out of the click was visually noisy. The panel now uses the
+    // ordinary width/height + fade transition below (the Behaviors on
+    // implicitWidth/implicitHeight and the panel reveal crossfade). The
+    // machinery stays available for experiments, but neither switch is on.
+    property bool liquidMorph: false
     property bool liquidRunning: false
     property bool liquidHasOrigin: false
     property real liquidOriginX: 0
@@ -206,7 +205,7 @@ Item {
     // shader. The bar never re-lays-out per frame, and the glass bridge only
     // publishes at the compact/morph hand-off (two writes per open/close),
     // instead of one write per rendered frame.
-    property bool transformMorph: true
+    property bool transformMorph: false
     readonly property real transformWidth: pill.altOpen ? pill.altWidth : pill.panelWidth
     readonly property real transformHeight: pill.altOpen ? pill.altHeight : pill.panelHeight
     readonly property bool transformActive: pill.transformMorph && pill.liquidMorph && pill.opensOnHover && !pill.popupMode && !Prefs.barFull && pill.transformWidth > pill.compactWidth + 1
@@ -483,6 +482,10 @@ Item {
     property int panelFadeDuration: Theme.barMs(220)
     property int compactFadePause: 0
     property int compactFadeDuration: Theme.barMs(220)
+    // 0 = QML panel fill/hairline, 1 = compositor glass/rim. The shellSurface
+    // background follows this; the compact pill stays on the compositor.
+    // Transform/liquid-morph panels keep 1 (their own handoff handles it).
+    property real panelReveal: 1
 
     // set in syncFadeTimings: popupExpanding is still stale when the Behaviors start
     property int popupMorphDuration: pill.morphDuration
@@ -660,10 +663,13 @@ Item {
         }
     }
 
+    // Open: fade the landed liquid body into compositor glass over the same
+    // 3 s the launcher uses. Close: keep the compact body one beat while the
+    // compact pill is republished, so the centre notch cannot blink.
     Timer {
         id: glassHandoffTimer
 
-        interval: 140
+        interval: pill.anyOpen ? 3000 : 140
         onTriggered: pill.glassHandoff = false
     }
 
@@ -689,6 +695,22 @@ Item {
         }
 
         panelTransitionTimer.restart();
+
+        // Expanded panel: start on the QML surface, then hand off to the
+        // compositor glass after the morph lands.
+        panelRevealFade.stop();
+        panelRevealDelay.stop();
+        // Transform/liquid panels already hand off to glass via LiquidShape;
+        // keep their shellSurface transparent. Popup panels start on QML while
+        // opening, and return to compositor glass immediately on close so the
+        // closed shell cannot leave a stray QML fill behind the bar.
+        pill.panelReveal = (pill.anyOpen && !pill.transformActive) ? 0 : 1;
+        if (pill.anyOpen && pill.externalGlass && !pill.transformActive)
+            panelRevealDelay.restart();
+        // A close during the 3 s glass handoff should collapse on the normal
+        // short exit, not keep a liquid body hanging around.
+        if (pill.glassHandoff)
+            glassHandoffTimer.restart();
     }
 
     // Keep the frozen target in step while the panel is open and its content
@@ -714,11 +736,11 @@ Item {
     readonly property bool popupOpen: pill.shown && (pill.popupMode ? (pill.notchedPopup ? shell.height > 0.5 : shell.y > 0.5) : (pill.transformActive && pill.transformOpen))
     readonly property Item popupItem: shell
 
-    // Docked (notch) hover grows from the fixed outer edge so compact text
-    // stays put: left notches keep their left edge, right notches keep
-    // their right edge, center grows symmetrically. Matches the expansion
-    // direction (outer-fixed for sides, center-fixed for clock), so text
-    // doesn't slide between hover and open.
+    // Hover grows from the fixed outer edge: left pills keep their left edge,
+    // right pills their right edge, the centre grows symmetrically. Matches
+    // the expansion direction (outer-fixed for sides, centre-fixed for the
+    // clock). The compact content is centred inside the grown footprint (see
+    // compactHolder), so it stays centred in the pill while it expands.
     readonly property bool alignLeft: pill.popupAlign === "left"
     readonly property bool alignRight: pill.popupAlign === "right"
     readonly property real surfaceX: pill.alignRight ? -pill.hoverGrow : (pill.alignLeft ? 0 : -pill.hoverGrow)
@@ -891,6 +913,37 @@ Item {
         }
     }
 
+    // Same handoff as the launcher: the expanded panel starts as a QML surface
+    // while the compositor glass is behind it, then crossfades once the morph
+    // has landed. Only the popup/panel path; the liquid morph keeps its own
+    // glassHandoff.
+    NumberAnimation {
+        id: panelRevealFade
+
+        target: pill
+        property: "panelReveal"
+        duration: Theme.ms(3000)
+        easing.type: Easing.OutCubic
+    }
+
+    Timer {
+        id: panelRevealDelay
+
+        interval: Theme.barMs(420)
+        onTriggered: {
+            if (!pill.anyOpen || !pill.externalGlass || pill.transformActive)
+                return;
+            if (pill.liquidDrawBody) {
+                panelRevealDelay.restart();
+                return;
+            }
+            panelRevealFade.stop();
+            panelRevealFade.from = pill.panelReveal;
+            panelRevealFade.to = 1;
+            panelRevealFade.restart();
+        }
+    }
+
     LiquidSpring {
         id: liquidSpring
 
@@ -925,7 +978,9 @@ Item {
         panelRadii: pill.liquidPanelRadii
         layer.enabled: pill.liquidDrawBody
         Behavior on opacity {
-            NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
+            // Opening hands the QML liquid body off to glass over 3 s; closing
+            // keeps the old short fade.
+            NumberAnimation { duration: pill.anyOpen ? 3000 : 120; easing.type: Easing.OutCubic }
         }
         layer.effect: MultiEffect {
             shadowEnabled: true
@@ -1054,6 +1109,10 @@ Item {
         LiquidGlassBg {
             anchors.fill: parent
             externalGlass: pill.externalGlass
+            // Expanding top-bar panel: QML fill/hairline first, then fade into
+            // the compositor glass/rim exactly like the launcher.
+            reveal: pill.panelReveal
+            fallbackBorderWidth: WindowBorder.size
             hostWindow: pill.hostWindow
             targetScreen: pill.hostWindow ? pill.hostWindow.screen : null
             powerFactor: Prefs.liquidGlassPower + (pill.anyOpen ? 0.4 : 0)
@@ -1074,7 +1133,7 @@ Item {
         id: shell
 
         // a notched pop-up grows down out of the pill's bottom edge, flush
-        width: pill.transformActive ? (pill.transformOpen ? pill.transformWidth : pill.compactWidth) : (pill.popupMode ? (pill.anyOpen ? pill.popupWidth : pill.compactWidth + (pill.notchedPopup ? 0 : pill.hoverGrow * 2)) : pill.width + pill.hoverGrow * 2)
+        width: pill.transformActive ? (pill.transformOpen ? pill.transformWidth : pill.compactWidth) : (pill.popupMode ? (pill.anyOpen ? pill.popupWidth : pill.compactWidth + (pill.notchedPopup ? 0 : pill.hoverGrowWidth)) : pill.width + pill.hoverGrowWidth)
         height: pill.transformActive ? (pill.transformOpen ? pill.transformHeight : pill.compactHeight) : (pill.popupMode ? (pill.anyOpen ? pill.popupHeight : (pill.notchedPopup ? 0 : pill.compactHeight)) : pill.height)
         x: pill.transformActive ? pill.transformOffsetX : (pill.popupMode && pill.anyOpen ? pill.popupX : (pill.notchedPopup ? 0 : pill.surfaceX))
         y: pill.transformActive ? 0 : (pill.popupMode && (pill.anyOpen || pill.notchedPopup) ? pill.compactHeight + (pill.notchedPopup ? 0 : Theme.dp(Prefs.barPopupGap)) : pill.surfaceY)
@@ -1206,16 +1265,22 @@ Item {
                 }
                 Item {
                     id: compactHolder
+                    // Footprint of the resting pill: its compact width plus the
+                    // hover growth, which is what the closed surface and the
+                    // glass both paint. The holder is centred in that footprint,
+                    // and the footprint keeps the same outer edge (sides) or
+                    // centre (clock) it has while a panel is open. With no hover
+                    // growth this is exactly the old outer alignment, so the
+                    // face does not slide while a panel opens or closes.
+                    readonly property real footprintWidth: pill.compactWidth + pill.hoverGrowWidth
+                    readonly property real footprintX: pill.alignLeft ? 0 : (pill.alignRight ? parent.width - footprintWidth : (parent.width - footprintWidth) / 2)
+
                     width: pill.compactWidth
                     height: pill.compactHeight
-                    // Outer-aligned (top-fixed) so text stays put while the
-                    // pill grows from the fixed outer edge (sides) or center.
-                    // Centered would slide by half the growth during expansion;
-                    // top-fixed keeps it from sinking as height grows.
                     // Under notch glass, cancel the symmetric face inset so the
                     // content center stays on the visible glass center (20px).
                     y: -pill.notchTopInset
-                    x: pill.alignLeft ? 0 : (pill.alignRight ? parent.width - width : (parent.width - width) / 2)
+                    x: footprintX + (footprintWidth - width) / 2
                 }
                 Behavior on opacity {
                     SequentialAnimation {

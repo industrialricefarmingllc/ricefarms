@@ -1,5 +1,6 @@
 import QtQuick
 import qs
+import qs.lucidui
 import "../squircle"
 
 // QML glass removed: liquid-glass-hypr compositor plugin owns all glass.
@@ -33,6 +34,13 @@ Item {
     property real bgBottomLeftRadius: -1
     property real bgBottomRightRadius: -1
     property bool usePill: true
+    // 0 = draw the QML fallback surface (fill + hairline), 1 = the compositor
+    // owns the surface (glass or rim-only). Default 1 preserves every existing
+    // caller; expanding bar panels drive this from 0 to 1.
+    property real reveal: 1
+    // Hairline width used while the QML surface is visible under external
+    // glass; the settled state uses borderWidth (usually 0 under glass).
+    property real fallbackBorderWidth: 0
     // the window hairline the bar wears (WindowBorder), 0/clear for none
     property color borderColor: "transparent"
     property real borderWidth: 0
@@ -44,20 +52,42 @@ Item {
 
     SquircleRect {
         anchors.fill: parent
-        // external glass: the compositor fills the shape, so this becomes a
-        // transparent fill that still traces the window hairline on top
-        fillColor: root.externalGlass ? "transparent" : Theme.bg
+        // external glass: the compositor fills the shape. While reveal < 1 the
+        // QML fill/hairline stands in for it and crossfades out as the plugin
+        // surface takes over. Without external glass this stays the solid bar
+        // background exactly as before.
+        fillColor: root.externalGlass
+            ? Theme.alpha(Theme.bg, Theme.bg.a * (1 - root.reveal))
+            : Theme.bg
         radius: root.bgRadius
         topLeftRadius: root.bgTopLeftRadius >= 0 ? root.bgTopLeftRadius : root.bgRadius
         topRightRadius: root.bgTopRightRadius >= 0 ? root.bgTopRightRadius : root.bgRadius
         bottomLeftRadius: root.bgBottomLeftRadius >= 0 ? root.bgBottomLeftRadius : root.bgRadius
         bottomRightRadius: root.bgBottomRightRadius >= 0 ? root.bgBottomRightRadius : root.bgRadius
-        borderColor: root.borderColor
-        borderWidth: root.borderWidth
+        borderColor: root.externalGlass
+            ? Theme.alpha(root.borderColor, root.borderColor.a * (1 - root.reveal))
+            : root.borderColor
+        borderWidth: root.externalGlass
+            ? (root.reveal < 0.999 ? root.fallbackBorderWidth : root.borderWidth)
+            : root.borderWidth
         borderTop: root.borderTop
         borderGap: root.borderGap
         smoothing: Prefs.squircleF
-        visible: !root.externalGlass || root.borderWidth > 0
+        visible: !root.externalGlass || root.reveal < 0.999 || root.borderWidth > 0
         z: -1
+    }
+
+    PatternOverlay {
+        anchors.fill: parent
+        radius: root.bgRadius
+        topLeftRadius: root.bgTopLeftRadius >= 0 ? root.bgTopLeftRadius : root.bgRadius
+        topRightRadius: root.bgTopRightRadius >= 0 ? root.bgTopRightRadius : root.bgRadius
+        bottomLeftRadius: root.bgBottomLeftRadius >= 0 ? root.bgBottomLeftRadius : root.bgRadius
+        bottomRightRadius: root.bgBottomRightRadius >= 0 ? root.bgBottomRightRadius : root.bgRadius
+        smoothing: Prefs.squircleF
+        intensity: 0.45
+        surfaceFill: Theme.surfaceHigh
+        frosted: true
+        allowed: root.visible
     }
 }

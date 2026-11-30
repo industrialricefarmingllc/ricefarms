@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "provider": "library",
+  "source": "/home/nicerice/.local/share/lucid/patterns/library/chinese-4/pattern.svg",
+  "patternId": "chinese-4",
+  "pinned": true,
+  "intensity": 1.0,
+  "scale": 87.0,
+  "opacity": 0.29,
+  "colour": "primary",
+  "seam": "none",
+  "aspect": 1.0
+}

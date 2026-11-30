@@ -125,6 +125,24 @@ Item {
     // belongs to. a body that polls, notifies or writes on its own should only do
     // it from that copy, or two monitors would do everything twice
     readonly property bool live: body.host !== null && !body.preview && body.host.onThisScreen === true
+    // A mapped app window on this output's workspace means the user is working
+    // in it, not watching desktop cards. Keep data polling alive, but stop the
+    // decorative GIF/spectrum/camera churn on the widget layer.
+    readonly property var board: body.host ? body.host.board : null
+    readonly property bool windowOnScreen: board !== null && board !== undefined
+        && board.screen !== null && board.screen !== undefined
+        && SpatialWall.screenHasWindow(board.screen)
+    // Decorative animation is only worth its cost on the output being looked
+    // at. Every "everywhere" card exists on every deck; without this gate each
+    // copy spun its GIF/spectrum/3D face at full refresh, and the widget layer
+    // (a fullscreen surface, with the compositor blurring its cards) repainted
+    // on every output. Fall back to the main output while the pointer is
+    // nowhere in particular.
+    readonly property var focusScreen: Monitors.focusedScreen || Monitors.mainScreen
+    readonly property bool onFocusedScreen: board !== null && board !== undefined
+        && board.screen !== null && board.screen !== undefined
+        && focusScreen !== null && board.screen.name === focusScreen.name
+    readonly property bool animationsAllowed: body.onFocusedScreen && !body.windowOnScreen
 
     function beginEdit() {
         Widgets.editUid = body.uid;

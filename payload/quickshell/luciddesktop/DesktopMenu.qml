@@ -447,6 +447,16 @@ Item {
             borderWidth: 1
             borderColor: Theme.alpha(Theme.text, 0.06)
             smoothing: Prefs.squircleF
+
+            PatternOverlay {
+                anchors.fill: parent
+                radius: parent.radius
+                smoothing: Prefs.squircleF
+                intensity: 0.6
+                surfaceFill: Theme.bgOpaque
+                allowed: menu.open
+            }
+
             opacity: menu.open ? 1 : 0
             scale: card.index === 0 ? (menu.open ? 1 : 0.8) : 1
             transformOrigin: card.flipX ? (card.flipY ? Item.BottomRight : Item.TopRight) : (card.flipY ? Item.BottomLeft : Item.TopLeft)

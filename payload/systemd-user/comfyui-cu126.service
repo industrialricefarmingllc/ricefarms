@@ -6,7 +6,7 @@ Wants=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=%h/comfy-ui/local/ComfyUI
-ExecStart=%h/comfy-ui/local/ComfyUI/.venv-cu126/bin/python -s main.py --enable-manager --force-fp16 --port 8189 --input-directory /run/media/veracrypt3/gen/input --output-directory /run/media/veracrypt3/gen/output
+ExecStart=%h/comfy-ui/local/ComfyUI/.venv-cu126/bin/python -s main.py --enable-manager --force-fp16 --port 8189 --models-directory "/run/media/veracrypt3/gen/models/" --output-directory  "/run/media/veracrypt3/gen/output/" --input-directory  "/run/media/veracrypt3/gen/input/"
 Restart=on-failure
 RestartSec=15
 Nice=10

@@ -107,6 +107,27 @@ Singleton {
         return "";
     }
 
+    // The fallback only has a window title to go on. An idle PWA is just
+    // "YouTube Music"; once it plays, Chromium usually appends the track (or a
+    // play marker) to that title. Requiring the extra text stops an idle PWA
+    // window from making every ordinary browser tab look like PWA playback,
+    // which kept the score at full volume instead of ducking.
+    readonly property string ytMusicPlayingWindow: {
+        const title = root.ytMusicWindow;
+        if (title === "")
+            return "";
+
+        var bare = title.trim().toLowerCase();
+        // Chromium app windows read "YouTube Music - YouTube Music" while the
+        // PWA is idle and "<track> - YouTube Music" once it plays.
+        const suffix = " - youtube music";
+        if (bare.endsWith(suffix))
+            bare = bare.slice(0, -suffix.length).trim();
+        if (bare === "youtube music" || bare === "youtube music - helium" || bare === "youtube music - chromium")
+            return "";
+        return title;
+    }
+
     // every other playback stream, without the ambience's own players
     readonly property var externalStreams: {
         var list = Audio.playbackStreams || [];
@@ -161,8 +182,9 @@ Singleton {
         if (root.browserAudio === "pwa")
             return browserAudible <= 1;
 
-        // helper unavailable: fall back to the PWA window and one stream
-        if (root.ytMusicWindow === "")
+        // helper unavailable: fall back to a PWA window that actually carries
+        // a playing title, plus exactly one browser stream
+        if (root.ytMusicPlayingWindow === "")
             return false;
         return browserAudible === 1;
     }
@@ -189,8 +211,55 @@ Singleton {
         return root.ducked ? root.duckedGain : root.soloGain;
     }
 
-    onDuckedChanged: root.duckGain = root.settledGain()
+    property real duckCutoff: 20000
+    onDuckedChanged: {
+        root.duckGain = root.settledGain();
+        duckCutoffAnim.stop();
+        if (root.ducked) {
+            root.duckCutoff = 20000;
+            duckCutoffAnim.from = 20000;
+            duckCutoffAnim.to = 1300;
+        } else {
+            duckCutoffAnim.from = Math.max(20, root.duckCutoff);
+            duckCutoffAnim.to = 20000;
+        }
+        duckCutoffAnim.start();
+    }
     onDuckGainChanged: root.pushGain()
+    onDuckCutoffChanged: {
+        if (root.ducked || duckCutoffAnim.running)
+            root.writeDuckCutoff();
+    }
+
+    NumberAnimation {
+        id: duckCutoffAnim
+
+        target: root
+        property: "duckCutoff"
+        duration: 400
+        easing.type: Easing.InOutSine
+        onFinished: {
+            if (!root.ducked)
+                root.pushModes();
+        }
+    }
+
+    // while another source is playing the score moves into the next room
+    function writeDuckCutoff() {
+        if (!volumeProc.running || root.activeGroup === "" || root.volumeGroup !== root.activeGroup)
+            return ;
+
+        const list = root.library[root.wallpaperKey];
+        if (!Array.isArray(list))
+            return ;
+
+        const filter = "lowpass=f=" + Math.round(root.duckCutoff);
+        for (let i = 0; i < list.length; i++) {
+            const at = root.liveOrder[i];
+            if (at !== undefined)
+                volumeProc.write(at + " f " + filter + "\n");
+        }
+    }
     // react on the peak itself, not only on the next watch tick, so a source
     // starting up is caught as soon as its first buffer is metered
     onOtherPeakChanged: root.sampleDuck()
@@ -1191,7 +1260,8 @@ Singleton {
                 continue;
 
             var m = root.modeInfo(list[i].mode);
-            volumeProc.write(at + " f " + (m.filter === "" ? "-" : m.filter) + "\n");
+            var filter = root.ducked ? "lowpass=f=" + Math.round(root.duckCutoff) : m.filter;
+            volumeProc.write(at + " f " + (filter === "" ? "-" : filter) + "\n");
         }
     }
 

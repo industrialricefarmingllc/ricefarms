@@ -72,7 +72,8 @@ Keepalive: ServerAliveInterval=15 ServerAliveCountMax=6 TCPKeepAlive=yes ExitOnF
 Forwarding behaviour:
   HTTP forwards (80/443) have their own SSH session and always reconnect.
   The Chrome reverse forward (-R 9222) is a separate best-effort session: if
-  dev:9222 is already busy it waits and retries without touching HTTP.
+  dev:9222 is already busy it waits and retries without touching HTTP. If the
+  port is held by a headless browser (Playwright leftovers), it is reclaimed.
 
 Env:
   FW_NO_AUTOSSH=1      force manual reconnect loop (preferred under systemd)
@@ -265,6 +266,38 @@ else
 fi
 echo ""
 
+# Reclaim dev:9222 when a *headless* browser (Playwright/Puppeteer leftovers,
+# stray `headless_shell`) is squatting on it. Real browsers are never touched:
+# only cmdlines containing headless_shell or --headless qualify. Returns 0 when
+# the port is free afterwards.
+reclaim_remote_9222() {
+  local listener pid cmd
+
+  listener="$(remote_9222_listener)"
+  [[ -n "$listener" ]] || return 0
+
+  pid="$(printf '%s\n' "$listener" | sed -n 's/.*pid=\([0-9][0-9]*\).*/\1/p' | head -n1)"
+  [[ -n "$pid" ]] || return 1
+
+  cmd="$(ssh "${MUX_OFF[@]}" -o ConnectTimeout=3 -o BatchMode=yes \
+    -o StrictHostKeyChecking=accept-new "$HOST" \
+    "ps -o cmd= -p '$pid' 2>/dev/null" 2>/dev/null || true)"
+
+  case "$cmd" in
+    *headless_shell*|*--headless*) ;;
+    *) return 1 ;;
+  esac
+
+  echo "info: dev:9222 is held by a headless browser (pid $pid) — reclaiming the port" >&2
+  ssh "${MUX_OFF[@]}" -o ConnectTimeout=5 -o BatchMode=yes \
+    -o StrictHostKeyChecking=accept-new "$HOST" \
+    "kill '$pid' 2>/dev/null; sleep 1; ss -tlnH 'sport = :9222' 2>/dev/null | grep -q . && echo 'still busy' || echo 'freed'" \
+    2>&1 | sed 's/^/[reclaim] /' >&2 || true
+
+  sleep 1
+  [[ -z "$(remote_9222_listener)" ]]
+}
+
 # Best-effort reverse Chrome forward. This is a separate SSH process: if
 # dev:9222 is busy or the reverse bind fails for any reason, only this loop
 # reacts. The -L 80/443 session is never affected.
@@ -287,9 +320,13 @@ reverse_chrome_loop() {
 
     listener="$(remote_9222_listener)"
     if [[ -n "$listener" && "$listener" != *sshd* ]]; then
-      note "dev:9222 is held by a non-SSH process — reverse forward paused (${listener})"
-      sleep 30
-      continue
+      if reclaim_remote_9222; then
+        note "reclaimed dev:9222 from a headless browser"
+      else
+        note "dev:9222 is held by a non-SSH process — reverse forward paused (${listener})"
+        sleep 30
+        continue
+      fi
     fi
 
     if [[ -n "$listener" ]]; then

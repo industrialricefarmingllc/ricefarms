@@ -1,0 +1,29 @@
+{
+  "id": "geometric-1",
+  "title": "Geometric Pattern - 1",
+  "tags": [
+    "geometric",
+    "triangles",
+    "hexagon",
+    "diamond",
+    "rhombus"
+  ],
+  "mode": "fill",
+  "colors": 4,
+  "tile": {
+    "width": 97.5,
+    "height": 49.15
+  },
+  "geometry": {
+    "ink": 0.413,
+    "seam_ratio": 0.498,
+    "seam_step": 0.0352
+  },
+  "defaults": {
+    "scale": 262,
+    "opacity": 0.22
+  },
+  "source": "https://pattern.monster/geometric-1",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

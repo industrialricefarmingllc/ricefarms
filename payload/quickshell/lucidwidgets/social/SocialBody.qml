@@ -19,6 +19,11 @@ ColumnLayout {
     property int maxLines: 1000
     property real lineHeight: 1.0
     property color ink: Theme.text
+    property color linkColor: Theme.primary
+    // A quote block sits on the same surface as the body. Deriving its bar and
+    // text from the card ink keeps it readable when a cover image is behind it.
+    property color quoteBar: body.linkColor
+    property color quoteText: body.ink
 
     signal linkActivated(string link)
     // A plain tap on the body, without dragging a selection and not on a link.
@@ -30,7 +35,7 @@ ColumnLayout {
     readonly property int emojiPx: Math.round(Theme.typeSize(body.role) + 2)
     // TextEdit has no linkColor property; inline the palette colour instead of
     // letting Qt's default deep blue through.
-    readonly property string linkColorHex: body.colorHex(Theme.primary)
+    readonly property string linkColorHex: body.colorHex(body.linkColor)
     readonly property var parts: {
         var source = (body.segments && body.segments.length > 0) ? body.segments : [body.fallback];
         var clean = [];
@@ -78,10 +83,22 @@ ColumnLayout {
         return "#" + channel(value.r) + channel(value.g) + channel(value.b);
     }
 
+    function cssColor(value, opacity) {
+        var alpha = Number(value.a === undefined ? 1 : value.a) * (opacity === undefined ? 1 : opacity);
+        return "rgba(" + Math.round(value.r * 255) + "," + Math.round(value.g * 255)
+            + "," + Math.round(value.b * 255) + "," + alpha.toFixed(3) + ")";
+    }
+
+    // Overrides merged into the shared Markdown palette by the host.
+    readonly property var markdownStyle: ({
+        "quoteBar": body.colorHex(body.quoteBar),
+        "quoteText": body.cssColor(body.quoteText, 0.6)
+    })
+
     function renderParts(value) {
         var text = String(value || "");
         if (body.host && body.host.discordParts) {
-            var parts = body.host.discordParts(text, body.emojiPx, body.linkify, body.linkColorHex);
+            var parts = body.host.discordParts(text, body.emojiPx, body.linkify, body.linkColorHex, body.markdownStyle);
             if (parts && parts.html !== undefined)
                 return parts;
         }
@@ -94,10 +111,10 @@ ColumnLayout {
         // Twemoji and ordinary links. Fall back to the old split renderer if
         // an older host is driving this body.
         if (body.host && body.host.discordRich)
-            return body.host.discordRich(text, body.emojiPx, body.linkify, body.linkColorHex);
+            return body.host.discordRich(text, body.emojiPx, body.linkify, body.linkColorHex, body.markdownStyle);
 
         if (!body.linkify)
-            return body.host && body.host.emojiRich ? body.host.emojiRich(text, body.emojiPx) : text;
+            return body.host && body.host.emojiRich ? body.host.emojiRich(text, body.emojiPx, body.markdownStyle) : text;
 
         text = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         text = text.replace(/(https?:\/\/[^\s<>"']+)/g, function (url) {

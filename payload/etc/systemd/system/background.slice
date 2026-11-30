@@ -1,0 +1,8 @@
+[Unit]
+Description=Background bulk I/O slice
+
+[Slice]
+IOWeight=10
+CPUWeight=20
+MemoryHigh=8G
+IOWriteBandwidthMax=8:16 50M

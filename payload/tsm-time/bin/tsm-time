@@ -1,0 +1,15 @@
+#!/usr/bin/env python3
+"""Small launcher that works both from the repo and through ~/.local/bin."""
+from __future__ import annotations
+
+import os
+import sys
+
+SOURCE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+if SOURCE not in sys.path:
+    sys.path.insert(0, SOURCE)
+
+from tsm_time.cli import main  # noqa: E402
+
+if __name__ == "__main__":
+    raise SystemExit(main())

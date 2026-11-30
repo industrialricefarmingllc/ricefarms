@@ -1,0 +1,25 @@
+{
+  "id": "new-1",
+  "title": "New Pattern - 1",
+  "tags": [
+    "new pattern"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 48.0,
+    "height": 48.0
+  },
+  "geometry": {
+    "ink": 0.349,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 256,
+    "opacity": 0.24
+  },
+  "source": "https://pattern.monster/new-1",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

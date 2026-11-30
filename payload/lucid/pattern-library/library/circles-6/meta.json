@@ -1,0 +1,25 @@
+{
+  "id": "circles-6",
+  "title": "Circles - 6",
+  "tags": [
+    "circles"
+  ],
+  "mode": "stroke",
+  "colors": 3,
+  "tile": {
+    "width": 25.0,
+    "height": 25.0
+  },
+  "geometry": {
+    "ink": 0.169,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 133,
+    "opacity": 0.28
+  },
+  "source": "https://pattern.monster/circles-6",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lucid.local/schema/thread.schema.json",
+  "title": "lucid.social/thread",
+  "description": "The detail view: one item and its comment chain, oldest first. Pending comments are included when the relay has not delivered yet.",
+  "type": "object",
+  "required": ["schema", "schema_version", "generated_at", "item_id", "item", "comments"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "lucid.social/thread" },
+    "schema_version": { "const": 2 },
+    "generated_at": { "type": "string" },
+    "item_id": { "type": "string" },
+    "item": {
+      "oneOf": [
+        { "$ref": "feed.schema.json#/$defs/item" },
+        { "type": "null" }
+      ]
+    },
+    "comments": { "type": "array", "items": { "$ref": "feed.schema.json#/$defs/comment" } },
+    "errors": { "type": "array", "items": { "type": "object" } }
+  }
+}

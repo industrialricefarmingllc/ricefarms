@@ -1,0 +1,26 @@
+{
+  "id": "brick-wall-2",
+  "title": "Brick Wall - 2",
+  "tags": [
+    "brick wall",
+    "lines"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 60.0,
+    "height": 30.0
+  },
+  "geometry": {
+    "ink": 0.82,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 160,
+    "opacity": 0.12
+  },
+  "source": "https://pattern.monster/brick-wall-2",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

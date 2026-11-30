@@ -69,6 +69,19 @@ Item {
 
     }
 
+    PatternOverlay {
+        anchors.fill: parent
+        radius: 0
+        topLeftRadius: li.first ? li.outerRadius : li.innerRadius
+        topRightRadius: li.first ? li.outerRadius : li.innerRadius
+        bottomLeftRadius: li.last ? li.outerRadius : li.innerRadius
+        bottomRightRadius: li.last ? li.outerRadius : li.innerRadius
+        smoothing: 0
+        intensity: 0.75
+        surfaceFill: li.selected ? "transparent" : li.containerColor
+        allowed: !li.selected
+    }
+
     StateLayer {
         visible: li.clickable
         enabled: li.clickable && !li.disabled

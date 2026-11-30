@@ -1,0 +1,27 @@
+{
+  "id": "scales-6",
+  "title": "Scales - 6",
+  "tags": [
+    "scales",
+    "clouds",
+    "fish"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 79.508,
+    "height": 40.0
+  },
+  "geometry": {
+    "ink": 0.587,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 213,
+    "opacity": 0.18
+  },
+  "source": "https://pattern.monster/scales-6",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

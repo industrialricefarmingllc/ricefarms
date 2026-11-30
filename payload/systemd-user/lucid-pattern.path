@@ -1,0 +1,17 @@
+[Unit]
+Description=Watch the palette and pattern policy for Lucid surface tiles
+After=graphical-session.target
+
+[Path]
+PathModified=%h/.cache/quickshell/matugen.json
+PathChanged=%h/.cache/quickshell/matugen.json
+PathModified=%h/.cache/quickshell/theme_mode
+PathChanged=%h/.cache/quickshell/theme_mode
+PathModified=%h/.config/lucid/pattern.json
+PathChanged=%h/.config/lucid/pattern.json
+PathModified=%h/.cache/skwd-wall-v2/last-applied.json
+PathChanged=%h/.cache/skwd-wall-v2/last-applied.json
+Unit=lucid-pattern.service
+
+[Install]
+WantedBy=default.target

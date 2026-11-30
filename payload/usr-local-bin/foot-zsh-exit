@@ -1,0 +1,5 @@
+#!/bin/sh
+zsh -l
+if [ -n "$WAYLAND_DISPLAY" ] && command -v swaymsg >/dev/null 2>&1; then swaymsg exit >/dev/null 2>&1 || true; fi
+sleep 0.3
+chvt 1 >/dev/null 2>&1 || true

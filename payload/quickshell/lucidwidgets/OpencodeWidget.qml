@@ -70,13 +70,12 @@ WidgetBody {
     readonly property int gridRows: Math.max(1, Math.ceil(w.sessions.length / w.gridColumns))
     readonly property bool grid4x3: w.gridColumns === 4 && w.gridRows === 3
     // The morphing indicator repaints every frame; only spend that when the
-    // shell is already running a compositor/3D wallpaper effect.
-    // The busy marker must not animate just because a visual effect is on.
-    // LoadingIndicator is a Shape with CurveRenderer: it rebuilds its path and
-    // re-tessellates every frame on the GUI thread, and a busy session runs it
-    // forever. Measured: this widget alone held the shell's main thread at
-    // ~50% CPU; freezing it drops it to ~6%. Static circle still reads busy.
-    readonly property bool animateStatus: false
+    // shell is already running a compositor/3D wallpaper effect and motion is
+    // enabled. The perf pass that froze every spinner removed the animation
+    // users had before; this keeps it back but still honours the global
+    // animation switch (Theme.motionScale is 0 under gt / Reduce motion).
+    readonly property bool animateStatus: Theme.motionScale > 0
+        && (Prefs.liquidGlassEnabled || Prefs.spatialWallpapers)
     readonly property real gridGap: Theme.dp(6)
     readonly property real gridAvailable: Math.min(w.width, w.height) - Theme.dp(20)
     readonly property real gridCell: {
@@ -87,8 +86,10 @@ WidgetBody {
         const byRows = (w.gridAvailable - (w.gridRows - 1) * w.gridGap) / w.gridRows;
         return Math.max(Theme.dp(10), Math.min(Theme.dp(96), Math.floor(Math.min(byColumns, byRows))));
     }
-    readonly property real markWidth: Math.max(0, Math.min(w.width, w.height) * 0.64 - Theme.dp(40))
-    readonly property real markHeight: Math.max(0, Math.min(w.width, w.height) * 0.80 - Theme.dp(40))
+    // 25% smaller than the old 0.64 / 0.80 ratios, so the O sits quietly in
+    // the grid instead of filling the card.
+    readonly property real markWidth: Math.max(0, Math.min(w.width, w.height) * 0.48 - Theme.dp(40))
+    readonly property real markHeight: Math.max(0, Math.min(w.width, w.height) * 0.60 - Theme.dp(40))
     // Draw an opaque colour that *looks* like 10% ink on the card. Alpha
     // compositing on the transparent liquid-glass surface is unreliable, so
     // this bakes the tint into the RGB instead of relying on opacity.
@@ -176,7 +177,7 @@ WidgetBody {
     Timer {
         interval: 2000
         repeat: true
-        running: w.primaryScreen
+        running: w.primaryScreen && !Theme.revealActive
         triggeredOnStart: true
         onTriggered: w.refresh()
     }
@@ -590,11 +591,11 @@ WidgetBody {
         }
 
         SequentialAnimation {
-            running: hoverName.overflow && hoverName.visible
+            running: hoverName.overflow && hoverName.visible && Theme.animationsEnabled
             loops: Animation.Infinite
 
             PauseAnimation {
-                duration: 350
+                duration: Theme.ms(350)
             }
 
             NumberAnimation {

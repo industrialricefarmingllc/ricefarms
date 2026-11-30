@@ -1,0 +1,25 @@
+{
+  "id": "squares-2",
+  "title": "Squares - 2",
+  "tags": [
+    "squares"
+  ],
+  "mode": "fill",
+  "colors": 5,
+  "tile": {
+    "width": 65.0,
+    "height": 65.0
+  },
+  "geometry": {
+    "ink": 0.715,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 347,
+    "opacity": 0.15
+  },
+  "source": "https://pattern.monster/squares-2",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

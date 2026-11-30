@@ -1,0 +1,27 @@
+{
+  "id": "diamonds-5",
+  "title": "Diamonds - 5",
+  "tags": [
+    "diamonds",
+    "rhombus",
+    "triangles"
+  ],
+  "mode": "fill",
+  "colors": 4,
+  "tile": {
+    "width": 75.0,
+    "height": 66.309
+  },
+  "geometry": {
+    "ink": 0.489,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 354,
+    "opacity": 0.2
+  },
+  "source": "https://pattern.monster/diamonds-5",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

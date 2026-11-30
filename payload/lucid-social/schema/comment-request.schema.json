@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lucid.local/schema/comment-request.schema.json",
+  "title": "lucid.social/comment-request",
+  "description": "What lucid-social writes to a comment relay's stdin, and what it queues in the local outbox.",
+  "type": "object",
+  "required": ["schema", "schema_version", "action", "item", "body", "reply_to", "created_at"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "lucid.social/comment-request" },
+    "schema_version": { "const": 2 },
+    "action": { "const": "comment" },
+    "item": { "$ref": "feed.schema.json#/$defs/item" },
+    "body": { "type": "string", "minLength": 1 },
+    "reply_to": { "type": "string" },
+    "created_at": { "type": "string" },
+    "item_id": { "type": "string" },
+    "source": { "type": "string" }
+  }
+}

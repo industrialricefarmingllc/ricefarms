@@ -1,0 +1,25 @@
+{
+  "id": "lines-6",
+  "title": "Lines - 6",
+  "tags": [
+    "lines"
+  ],
+  "mode": "stroke-join",
+  "colors": 2,
+  "tile": {
+    "width": 31.94,
+    "height": 28.5
+  },
+  "geometry": {
+    "ink": 0.178,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 152,
+    "opacity": 0.28
+  },
+  "source": "https://pattern.monster/lines-6",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

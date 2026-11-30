@@ -350,6 +350,257 @@ Singleton {
 
     }
 
+    // ---- Duolingo focus --------------------------------------------------
+    // While the lesson card is open every other playback stream is lowered
+    // with the same short attack / long release the ambience duck uses, then
+    // restored when it closes. The lesson's own WebEngine stream is left
+    // alone, and the saved levels survive a shell restart on disk.
+    property bool ducking: false
+    property bool duckApplying: false
+    property real duckMix: 0
+    property var duckSaved: ({})
+    property string duckRestoreRaw: ""
+    readonly property real duckRatio: 0.75
+    readonly property string roomScript: Quickshell.shellPath("scripts/audio-room.py")
+    readonly property string roomFilterScript: Quickshell.shellPath("scripts/audio-room-filter.py")
+    readonly property string duckPath: (Quickshell.env("HOME") || "") + "/.local/state/lucid-gate/audio-duck.json"
+
+    function isLessonStream(node) {
+        if (!node)
+            return false;
+
+        const p = node.properties || ({});
+        const hay = String(p["application.name"] || "") + " "
+            + String(p["application.process.binary"] || "") + " "
+            + String(p["media.name"] || "") + " "
+            + String(node.name || "");
+        // the lesson, and the keyboard clicker, keep their level
+        return /quickshell|qs-web|qtwebengine|duolingo|buckle/i.test(hay);
+    }
+
+    // pipewire sink-input ids change between shell restarts; an app name and
+    // binary do not, so saved levels are keyed by those instead
+    function streamKey(node) {
+        if (!node)
+            return "";
+
+        const p = node.properties || ({});
+        const app = String(p["application.name"] || "");
+        const bin = String(p["application.process.binary"] || "");
+        return (app || bin || String(node.name || "")) + "|" + bin;
+    }
+
+    // every saved stream follows the mix, so the whole duck is one animation
+    function applyDuckMix() {
+        if (root.duckRatio >= 0.999)
+            return ;
+
+        for (const node of root.playbackStreams) {
+            if (!node || !node.audio || node.audio.muted || root.isLessonStream(node))
+                continue;
+
+            const key = root.streamKey(node);
+            if (!(key in root.duckSaved))
+                continue;
+
+            const base = Number(root.duckSaved[key]);
+            const target = base * (1 - (1 - root.duckRatio) * root.duckMix);
+            root.setVolume(node, Math.round(target * 100));
+        }
+    }
+
+    function captureDucking() {
+        if (!root.ducking || root.duckApplying || root.duckRatio >= 0.999)
+            return ;
+
+        root.duckApplying = true;
+        const saved = Object.assign({}, root.duckSaved);
+        let changed = false;
+        for (const node of root.playbackStreams) {
+            if (!node || !node.audio || node.audio.muted || root.isLessonStream(node))
+                continue;
+
+            const key = root.streamKey(node);
+            if (key === "" || key in saved)
+                continue;
+
+            const level = root.levelOf(node);
+            if (level <= 0.001)
+                continue;
+
+            saved[key] = level;
+            changed = true;
+        }
+        root.duckSaved = saved;
+        root.duckApplying = false;
+        if (changed) {
+            root.applyDuckMix();
+            root.saveDuck();
+        }
+    }
+
+    function routeDuck(on) {
+        if (root.roomScript === "")
+            return ;
+
+        root.run("python3 " + root.shq(root.roomScript) + (on ? " duck" : " unduck"));
+    }
+
+    // sweep the room cutoff rather than switching the filter in one step
+    function sweepFilter(hz, ms) {
+        if (root.roomFilterScript === "")
+            return ;
+
+        root.run("python3 " + root.shq(root.roomFilterScript) + " " + hz + " " + ms);
+    }
+
+    function duck() {
+        if (root.ducking)
+            return ;
+
+        root.ducking = true;
+        root.duckSaved = ({});
+        unduckRoute.stop();
+        // transparent first, so routing is heard as the same sound
+        root.sweepFilter(20000, 0);
+        root.routeDuck(true);
+        root.captureDucking();
+        duckAnim.stop();
+        duckAnim.duration = 240;
+        duckAnim.to = 1;
+        duckAnim.start();
+        root.sweepFilter(1300, 380);
+        root.saveDuck();
+    }
+
+    function unduck() {
+        if (!root.ducking)
+            return ;
+
+        root.ducking = false;
+        // back to transparent before moving the streams off the room sink
+        root.sweepFilter(20000, 380);
+        duckAnim.stop();
+        duckAnim.duration = 450;
+        duckAnim.to = 0;
+        duckAnim.start();
+        unduckRoute.restart();
+    }
+
+    function saveDuck() {
+        duckFile.setText(JSON.stringify(root.duckSaved) + "\n");
+    }
+
+    function restoreDuck(raw) {
+        let saved = null;
+        try {
+            saved = JSON.parse(raw);
+        } catch (e) {
+            saved = null;
+        }
+        if (!saved || typeof saved !== "object" || Object.keys(saved).length === 0) {
+            root.duckRestoreRaw = "";
+            return ;
+        }
+        // drop ids saved by the old node-keyed build; they cannot be matched
+        for (const key in saved) {
+            if (/^\d+$/.test(key))
+                delete saved[key];
+        }
+        root.duckRestoreRaw = JSON.stringify(saved);
+        root.duckRestoreTries = 0;
+        root.tryRestoreDuck();
+    }
+
+    function tryRestoreDuck() {
+        if (root.ducking || root.duckRestoreRaw === "")
+            return ;
+
+        let saved = ({});
+        try {
+            saved = JSON.parse(root.duckRestoreRaw);
+        } catch (e) {
+            root.duckRestoreRaw = "";
+            return ;
+        }
+        const found = ({});
+        for (const node of root.playbackStreams) {
+            if (!node || !node.audio || node.audio.muted)
+                continue;
+
+            const key = root.streamKey(node);
+            if (!(key in saved))
+                continue;
+
+            root.setVolume(node, Math.round(Number(saved[key]) * 100));
+            found[key] = true;
+        }
+        for (const key in found)
+            delete saved[key];
+        if (Object.keys(saved).length === 0) {
+            root.duckRestoreRaw = "";
+            duckFile.setText("{}\n");
+        } else {
+            root.duckRestoreRaw = JSON.stringify(saved);
+        }
+    }
+
+    Timer {
+        id: unduckRoute
+
+        interval: 420
+        onTriggered: root.routeDuck(false)
+    }
+
+    onDuckMixChanged: root.applyDuckMix()
+    onPlaybackStreamsChanged: {
+        if (root.ducking)
+            root.captureDucking();
+        else
+            root.tryRestoreDuck();
+    }
+
+    NumberAnimation {
+        id: duckAnim
+
+        target: root
+        property: "duckMix"
+        easing.type: Easing.OutCubic
+        onStopped: {
+            if (root.duckMix <= 0.001) {
+                root.duckSaved = ({});
+                root.saveDuck();
+            }
+        }
+    }
+
+    FileView {
+        id: duckFile
+
+        path: root.duckPath
+        blockLoading: true
+        printErrors: false
+        onLoaded: root.restoreDuck(text())
+    }
+
+    // streams appear after the file is read; keep retrying for a while, then
+    // give up rather than restoring an app that is not coming back
+    property int duckRestoreTries: 0
+    Timer {
+        interval: 700
+        repeat: true
+        running: root.duckRestoreRaw !== ""
+        onTriggered: {
+            root.duckRestoreTries++;
+            if (root.duckRestoreTries > 25) {
+                root.duckRestoreRaw = "";
+                duckFile.setText("{}\n");
+            } else {
+                root.tryRestoreDuck();
+            }
+        }
+    }
+
     function isDefault(node) {
         return !!node && ((node.isSink && node === root.sink) || (!node.isSink && node === root.source));
     }
@@ -840,6 +1091,9 @@ Singleton {
     Component.onCompleted: {
         root.refresh();
         root.refreshWp();
+        // a shell killed mid-duck leaves streams on the room sink
+        root.routeDuck(false);
+        root.sweepFilter(20000, 0);
         combineSettle.restart();
     }
 }

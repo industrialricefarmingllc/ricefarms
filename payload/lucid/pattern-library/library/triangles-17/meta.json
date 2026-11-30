@@ -1,0 +1,25 @@
+{
+  "id": "triangles-17",
+  "title": "Triangles - 17",
+  "tags": [
+    "triangles"
+  ],
+  "mode": "fill",
+  "colors": 4,
+  "tile": {
+    "width": 150.0,
+    "height": 130.0
+  },
+  "geometry": {
+    "ink": 0.813,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 512,
+    "opacity": 0.12
+  },
+  "source": "https://pattern.monster/triangles-17",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

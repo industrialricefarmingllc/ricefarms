@@ -1,0 +1,29 @@
+{
+  "id": "snowflakes-1",
+  "title": "Snowflakes - 1",
+  "tags": [
+    "christmas",
+    "snowflakes",
+    "holidays",
+    "winter",
+    "santaclaus"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 60.0,
+    "height": 60.0
+  },
+  "geometry": {
+    "ink": 0.217,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 320,
+    "opacity": 0.27
+  },
+  "source": "https://pattern.monster/snowflakes-1",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

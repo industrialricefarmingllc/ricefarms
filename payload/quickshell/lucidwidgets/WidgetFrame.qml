@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import qs
 import qs.lucidui
 import "../squircle"
@@ -187,9 +188,9 @@ Item {
     }
 
     function clampX(v) {
-        // a board has no size until the compositor has configured its layer.
-        // clamping against zero would park every card in the top-left corner and
-        // the x/y Behaviors would then make it drift into place on load
+        // A board has no size until the compositor has configured its layer.
+        // Clamping against zero would park every card in the top-left corner
+        // and the x/y Behaviors would then drift it into place on load.
         return (frame.board && frame.board.width > 0) ? Math.max(0, Math.min(frame.board.width - frame.cardW, v)) : v;
     }
 
@@ -275,6 +276,23 @@ Item {
     function publishCarry() {
         var bx = frame.board ? frame.board.screenX : 0;
         var by = frame.board ? frame.board.screenY : 0;
+        // A card held inside one output does not need copies on the others.
+        // Only publish the cross-output rects once it actually straddles a
+        // seam; otherwise every press looks like the card spawned on the side
+        // monitors.
+        var gx = bx + frame.dragX;
+        var gy = by + frame.dragY;
+        var overlaps = 0;
+        for (var s = 0; s < Quickshell.screens.length; s++) {
+            var sc = Quickshell.screens[s];
+            if (gx < sc.x + sc.width && gx + frame.width > sc.x
+                    && gy < sc.y + sc.height && gy + frame.height > sc.y)
+                overlaps++;
+        }
+        if (overlaps <= 1) {
+            Widgets.dragRects = ({});
+            return ;
+        }
         var out = {};
         out[frame.uid] = {
             "x": bx + frame.dragX,
@@ -658,12 +676,20 @@ Item {
     width: frame.cardW
     height: frame.cardH
     z: frame.zOrder
-    x: frame.resizing ? frame.resX : (frame.carried && frame.board ? frame.carry.x - frame.board.screenX : frame.clampX(frame.wx))
-    y: frame.resizing ? frame.resY : (frame.carried && frame.board ? frame.carry.y - frame.board.screenY : frame.clampY(frame.wy))
-    // A card is just there once it is placed: no fade or zoom on load. Only
-    // leaving, the bin, the pointer (hover/lift) and a carry move it.
-    opacity: (frame.closing || frame.blanked) ? 0 : (frame.overBin ? 0.4 : 1)
-    scale: frame.closing ? 0.9 : (frame.overBin ? 0.94 : (frame.carried ? 1.025 : (frame.lifting ? 1.0125 : 1)))
+    // While the card is held by this board's own drag it must follow dragX/Y
+    // directly. Cross-output `carry` is only published when the card straddles
+    // a seam (so other outputs can draw their part), so on a single-screen
+    // drag `carried` is false and binding to wx/wy left the card behind.
+    x: frame.resizing ? frame.resX
+        : (frame.dragging ? frame.dragX
+        : (frame.carried && frame.board ? frame.carry.x - frame.board.screenX
+        : frame.clampX(frame.wx)))
+    y: frame.resizing ? frame.resY
+        : (frame.dragging ? frame.dragY
+        : (frame.carried && frame.board ? frame.carry.y - frame.board.screenY
+        : frame.clampY(frame.wy)))
+    opacity: (frame.closing || frame.blanked) ? 0 : (frame.appeared ? (frame.overBin ? 0.4 : 1) : 0)
+    scale: frame.closing ? 0.9 : (frame.appeared ? (frame.overBin ? 0.94 : (frame.carried ? 1.025 : (frame.lifting ? 1.0125 : 1))) : (frame.landed ? 1 : (frame.born ? 0.86 : 0.97)))
 
     property bool appeared: false
 
@@ -756,7 +782,7 @@ Item {
     }
 
     Behavior on x {
-        enabled: frame.appeared && !frame.dragging && !frame.carried && !frame.resizing
+        enabled: !frame.dragging && !frame.carried && !frame.resizing
 
         NumberAnimation {
             duration: Theme.durMedium
@@ -766,7 +792,7 @@ Item {
     }
 
     Behavior on y {
-        enabled: frame.appeared && !frame.dragging && !frame.carried && !frame.resizing
+        enabled: !frame.dragging && !frame.carried && !frame.resizing
 
         NumberAnimation {
             duration: Theme.durMedium
@@ -829,14 +855,26 @@ Item {
 
         }
 
-        // the card still clips its contents to the bounding rectangle (the
-        // rounded edge itself is drawn by the squircle, as a Rectangle's
-        // radius never cut children either)
-        SquircleClip {
+        // Every desktop widget goes through this card. The texture sits above
+        // the compositor glass and below the body, so a widget with its own
+        // opaque internals still reads as the same material as the bar.
+        PatternOverlay {
             anchors.fill: parent
             radius: frame.radius
             smoothing: Prefs.squircleF
-            color: "transparent"
+            intensity: 1.0
+            surfaceFill: card.fillColor
+            // The compositor-drawn glass is chrome, like the bar; the texture
+            // belongs to the opaque body and the cards inside it.
+            allowed: !frame.bare && !frame.externalGlass
+        }
+
+        // the card still clips its contents to the bounding rectangle (the
+        // rounded edge itself is drawn by the squircle, as a Rectangle's
+        // radius never cut children either)
+        Item {
+            anchors.fill: parent
+            clip: true
 
             // the body lays out at its natural size and the whole thing is scaled, so a
             // variant never has to know what zoom it is being drawn at

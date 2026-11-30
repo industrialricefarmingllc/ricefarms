@@ -1,0 +1,28 @@
+{
+  "id": "santa-claus",
+  "title": "Santa Claus",
+  "tags": [
+    "christmas",
+    "holidays",
+    "winter",
+    "santaclaus"
+  ],
+  "mode": "fill",
+  "colors": 5,
+  "tile": {
+    "width": 36.92,
+    "height": 45.0
+  },
+  "geometry": {
+    "ink": 0.221,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 197,
+    "opacity": 0.27
+  },
+  "source": "https://pattern.monster/santa-claus",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

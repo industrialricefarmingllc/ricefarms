@@ -116,6 +116,28 @@ Singleton {
     }
     readonly property var running: root.runningSessions.length > 0 ? root.runningSessions[root.runningSessions.length - 1] : null
 
+    // weekends and 20:00–04:00: no lock screen at all, and any gate already
+    // waiting opens
+    property int clockTick: 0
+    readonly property bool quietHours: {
+        root.clockTick;
+        const now = new Date();
+        return now.getDay() === 0 || now.getDay() === 6
+            || now.getHours() >= 20 || now.getHours() < 4;
+    }
+    readonly property bool gatesFree: root.freeUnlock || root.quietHours
+
+    function enforceQuietHours() {
+        if (!root.quietHours)
+            return ;
+
+        const gates = root.pendingGates;
+        for (let i = 0; i < gates.length; i++)
+            root.run([root.binPath, "grant", gates[i].id]);
+    }
+
+    onPendingGatesChanged: root.enforceQuietHours()
+
     function blankState() {
         return ({
             "version": 1,
@@ -337,17 +359,13 @@ Singleton {
         }
 
         const delta = xp - root.duoLastXp;
-        if (!internal) {
-            // A 60 s poll cannot really span a pile of lessons, and totalXp
-            // also counts quests, boosts and everything else on the account.
-            // A large jump means the shell was away: pay at most a few
-            // lessons for it instead of minting one per 20 XP.
-            const lessons = Math.min(3, Math.max(1, Math.round(delta / 20)));
-            for (let i = 0; i < lessons; i++) {
-                root.run([root.binPath, "credit", "160",
-                    "--ref", "duolingo-xp-" + xp + "-" + i,
-                    "--label", "Duolingo lesson"]);
-            }
+        // One lesson-sized step earns one lesson. totalXp also counts quests,
+        // boosts and everything else on the account, so a tiny trickle or a
+        // large catch-up (the shell was away) pays nothing.
+        if (!internal && delta >= 10 && delta <= 60) {
+            root.run([root.binPath, "credit", "160",
+                "--ref", "duolingo-xp-" + xp,
+                "--label", "Duolingo lesson"]);
         }
         root.duoLastXp = xp;
         root.saveDuoProgress();
@@ -487,6 +505,16 @@ Singleton {
         path: root.alivePath
         blockLoading: true
         printErrors: false
+    }
+
+    Timer {
+        interval: 30000
+        repeat: true
+        running: true
+        onTriggered: {
+            root.clockTick++;
+            root.enforceQuietHours();
+        }
     }
 
     // inotify normally delivers the gate at once; polling is the fallback for

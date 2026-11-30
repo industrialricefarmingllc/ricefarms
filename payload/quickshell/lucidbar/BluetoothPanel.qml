@@ -471,6 +471,14 @@ Item {
 
             }
 
+            PatternOverlay {
+                anchors.fill: parent
+                radius: parent.radius
+                smoothing: 0
+                intensity: 0.7
+                surfaceFill: parent.color
+            }
+
             Row {
                 anchors.fill: parent
                 anchors.leftMargin: Theme.dp(10)
@@ -521,7 +529,7 @@ Item {
                         // visible is the effective one, so a closed panel stops the pulse
                         // instead of driving a repaint every frame for nobody
                         SequentialAnimation on opacity {
-                            running: btDot.visible
+                            running: btDot.visible && Theme.animationsEnabled
                             loops: Animation.Infinite
 
                             NumberAnimation {

@@ -68,7 +68,7 @@ Item {
 
     Behavior on contentScale {
         NumberAnimation {
-            duration: 320
+            duration: Theme.ms(320)
             easing.type: Easing.OutCubic
         }
     }

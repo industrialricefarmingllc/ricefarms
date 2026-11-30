@@ -1,0 +1,26 @@
+{
+  "id": "waves-13",
+  "title": "Waves - 13",
+  "tags": [
+    "waves",
+    "curves"
+  ],
+  "mode": "fill",
+  "colors": 4,
+  "tile": {
+    "width": 39.98,
+    "height": 48.0
+  },
+  "geometry": {
+    "ink": 0.415,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 213,
+    "opacity": 0.22
+  },
+  "source": "https://pattern.monster/waves-13",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

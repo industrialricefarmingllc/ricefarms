@@ -66,7 +66,8 @@ After 10 tasks in a day, every place opens for free: the gate still appears,
 but its unlock card crosses out the usual price, shows 0 and says so, and
 tasks finished while the day is free pay their reward instead of the gate.
 The day rolls at 02:00; a reboot starts a fresh count, and a machine left on
-overnight carries the count over. Everything is editable in
+overnight carries the count over. Weekends and 20:00–04:00 are open: no lock
+screen at all, and a request made then is granted as it arrives. Everything is editable in
 `~/.config/lucid-gate/config.json` (`free_after`, default 10).
 
 ## Trying it
@@ -101,7 +102,8 @@ Installed at `~/.config/opencode/plugins/lucid-gate.ts` (source of truth in
 `examples/opencode/lucid-gate.ts`).  It
 uses the `prompt` hook: the admission is refused (with a human-readable reason)
 and the text is kept in memory; after the gate opens, it is submitted again.
-If quickshell is not running, prompts are not gated at all: the plugin reads
+Weekends and 20:00–04:00 are open too, so no gate is created then. If
+quickshell is not running, prompts are not gated at all: the plugin reads
 the shell's `~/.local/state/lucid-gate/shell-alive` heartbeat (written every two
 seconds), and a stale or missing file means there is no lock screen to show, so
 the prompt passes straight through. A gate that was already waiting when the
@@ -134,17 +136,10 @@ A full build, from a clean checkout:
 
 ```sh
 git clone --depth 1 --branch v0.3.2 https://github.com/quickshell-mirror/quickshell.git
-cd quickshell \
-  && git apply ~/src/lucid-gate/patches/quickshell-webengine.patch \
-  && git apply ~/src/lucid-gate/patches/quickshell-jsonadapter-null-engine.patch
+cd quickshell && git apply ~/src/lucid-gate/patches/quickshell-webengine.patch
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DUSE_JEMALLOC=OFF
 ninja -C build && sudo cmake --install build --prefix /usr/local
 ```
-
-The second patch is a crash fix: a `blockLoading` FileView (e.g. the emoji
-usage adapter in `SocialWidget.qml`) can deserialize before its `JsonAdapter`
-has a QML engine, and `qmlEngine(this)->fromVariant<QJSValue>()` segfaults on
-the null engine. It now skips that property until an engine exists.
 
 `GateWeb.qml` owns one persistent profile for the whole shell:
 

@@ -22,15 +22,19 @@ Singleton {
     property real lookX: 0
     property real lookY: 0
     property real phase: 0
-    // Renderer multiplies this by the mesh focus distance. Slower sines read
-    // as less motion at the same travel, so this is up from the old 0.0032.
-    readonly property real amplitude: 0.0046
+    // Renderer multiplies this by the mesh focus distance. Halved from 0.0046
+    // so the camera tremble travels half as far at the same speed.
+    readonly property real amplitude: 0.0023
     // z is the camera dolly axis (the apparent zoom in/out). Halve it without
     // changing the lateral x/y tremble.
     readonly property real zoomScale: 0.5
+    // 1.5x the original idle speed: the sine drift, tremble and look-around
+    // circle all advance faster by the same factor.
+    readonly property real motionScale: 1.5
     readonly property real orbitPeriod: 20
-    // fraction of the pointer range the circle covers
-    readonly property real orbitRadius: 0.2125
+    // fraction of the pointer range the circle covers; halved with the
+    // tremble amplitude so the whole passive camera travels half as far.
+    readonly property real orbitRadius: 0.10625
     // A focused client window covers the wallpaper the user is looking at.
     // Every surface is paused in that state, so the only timer that would
     // still wake the renderer is this one; stop it when no screen is free.
@@ -61,7 +65,7 @@ Singleton {
     function step() {
         // Advance by the timer's real interval, so changing the update rate
         // does not also change the idle motion's speed.
-        root.phase += 0.033;
+        root.phase += 0.033 * root.motionScale;
         const p = root.phase;
         // Three incommensurate bands: slow drift, a little sway, tiny tremor.
         const fastX = 0.55 * Math.sin(p * 0.85 + 0.3)
@@ -100,12 +104,13 @@ Singleton {
     // 30 Hz is the smoothness/power compromise for a slow idle drift. Every
     // tick dirties the camera and repaints the fullscreen 3D wallpaper on every
     // output, so this is far more expensive than the timer math suggests.
-    // While the launcher is up the motion is invisible behind the panel and the
-    // render threads are needed for the reveal, so park the timer instead of
-    // stopping it: changing `running` resets the pose and would snap the
-    // wallpaper to center when the launcher opens.
+    // While the launcher or a wallpaper transition is up the motion is
+    // invisible behind it, and the render threads belong to the visible
+    // animation, so park the timer instead of stopping it: changing `running`
+    // resets the pose and would snap the wallpaper to center when the overlay
+    // closes.
     Timer {
-        interval: SpatialWall.launcherOpen ? 3600000 : 33
+        interval: (SpatialWall.launcherOpen || Theme.revealActive) ? 3600000 : 33
         repeat: true
         running: root.running && !root.pointerBusy
         onTriggered: root.step()

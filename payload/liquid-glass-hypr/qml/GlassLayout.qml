@@ -69,6 +69,15 @@ Item {
     // Shape is the live committed layer-surface box; only radius/squircle
     // come from the pills. Removes size/position from the bridge entirely.
     property bool full: false
+    // Let a host keep the plugin completely out of a transient path. The
+    // launcher disables this while opening so a size change cannot trigger a
+    // shape-file write (a blocking FileView write) before the first frame.
+    property bool publish: true
+    // Non-full pills are cached by the plugin in absolute screen coordinates,
+    // so they do not follow a surface that moves. Hosts bump this when their
+    // surface position changes, forcing a republish even when the pill rect
+    // is otherwise identical.
+    property int geometryEpoch: 0
 
     readonly property string monitorName: root.targetScreen && root.targetScreen.name ? root.targetScreen.name : "DP-1"
 
@@ -119,6 +128,7 @@ Item {
     property string _lastNs: ""
     property string _lastMon: ""
     property bool _lastFull: false
+    property int _lastEpoch: -1
     property double _lastWriteMs: 0
 
     Timer {
@@ -193,6 +203,7 @@ Item {
         return root.monitorName === root._lastMon
             && root.surfaceNamespace === root._lastNs
             && root.full === root._lastFull
+            && root.geometryEpoch === root._lastEpoch
             && root.surfaceW === root._lastSurfaceW
             && root.surfaceH === root._lastSurfaceH
             && root.sameMask(root.mask, root._lastMask)
@@ -203,6 +214,7 @@ Item {
         root._lastMon = root.monitorName;
         root._lastNs = root.surfaceNamespace;
         root._lastFull = root.full;
+        root._lastEpoch = root.geometryEpoch;
         root._lastSurfaceW = root.surfaceW;
         root._lastSurfaceH = root.surfaceH;
         root._lastMask = root.mask ? { "x": root.mask.x, "y": root.mask.y, "r": root.mask.r } : ({});
@@ -210,6 +222,8 @@ Item {
     }
 
     function doWrite() {
+        if (!root.publish)
+            return;
         if (root._writing) {
             root._pending = true;
             return;
@@ -236,11 +250,18 @@ Item {
     }
 
     function flushPending() {
+        if (!root.publish)
+            return;
         if (root.name === "" || file.path === "")
             return;
         if (root.geometrySame())
             return;
         root.doWrite();
+    }
+
+    onPublishChanged: {
+        if (root.publish)
+            Qt.callLater(root.flushPending);
     }
 
     property int _writes: 0
@@ -323,6 +344,7 @@ Item {
     onPillsChanged: root.sync()
     onMaskChanged: root.sync()
     onFullChanged: root.sync()
+    onGeometryEpochChanged: root.sync()
     onMonitorNameChanged: root.sync()
     onSurfaceNamespaceChanged: root.sync()
     onSurfaceWChanged: root.sync()

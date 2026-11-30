@@ -1,0 +1,25 @@
+{
+  "id": "leaves-3",
+  "title": "Leaves - 3",
+  "tags": [
+    "leaves"
+  ],
+  "mode": "stroke-join",
+  "colors": 3,
+  "tile": {
+    "width": 20.0,
+    "height": 20.0
+  },
+  "geometry": {
+    "ink": 0.206,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 128,
+    "opacity": 0.27
+  },
+  "source": "https://pattern.monster/leaves-3",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

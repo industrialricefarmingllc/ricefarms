@@ -15,14 +15,22 @@ Item {
     property real at: 0
     property string lastError: ""
     property int reloads: 0
+    // This is the full Duolingo web app on a 400x300 off-screen surface. It
+    // used to be left Active all session, which burned ~25% of a core drawing
+    // a page nobody can see. The page is frozen except for a few seconds each
+    // minute, when it is thawed to run the XP poll.
+    property bool awake: true
 
     WebEngineView {
         id: view
 
         anchors.fill: parent
-        // the poller is off-screen; keep its page active instead of letting
-        // the engine freeze an unexposed view
-        lifecycleState: WebEngineView.LifecycleState.Active
+        // the poller is off-screen: keep the page alive while it is being
+        // thawed, and frozen the rest of the time. Hiding the view is what
+        // actually stops Chromium compositing it; lifecycleState alone was not
+        // enough to bring the renderer process down.
+        visible: root.awake
+        lifecycleState: root.awake ? WebEngineView.LifecycleState.Active : WebEngineView.LifecycleState.Frozen
         profile: GateWeb.profile
         url: "https://www.duolingo.com/learn"
 
@@ -121,6 +129,9 @@ Item {
     }
 
     function read() {
+        // a frozen page cannot answer runJavaScript; the cycle thaws it first
+        if (!root.awake)
+            return ;
         view.runJavaScript("JSON.stringify(window.__lucidProgress || {})", (result) => {
             try {
                 const progress = JSON.parse(result);
@@ -142,11 +153,48 @@ Item {
     }
 
     Timer {
-        interval: 20000
+        interval: 60000
         repeat: true
         running: true
         triggeredOnStart: true
-        onTriggered: root.read()
+        onTriggered: root.cycle()
+    }
+
+    // Thaw -> poll -> read -> freeze. About seven seconds a minute is enough
+    // for the fetch to land, and the rest of the minute costs nothing.
+    function cycle() {
+        root.awake = true;
+        thaw.restart();
+    }
+
+    Timer {
+        id: thaw
+
+        interval: 1200
+        repeat: false
+        onTriggered: {
+            view.runJavaScript("window.__lucidProgress && window.__lucidProgress.poll()");
+            readSoon.restart();
+        }
+    }
+
+    Timer {
+        id: readSoon
+
+        interval: 4000
+        repeat: false
+        onTriggered: {
+            root.read();
+            sleep.restart();
+        }
+    }
+
+    Timer {
+        id: sleep
+
+        interval: 1500
+        repeat: false
+        onTriggered: root.awake = false
     }
 
     IpcHandler {

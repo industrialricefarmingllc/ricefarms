@@ -1,0 +1,26 @@
+{
+  "id": "railroad",
+  "title": "Railroad",
+  "tags": [
+    "railroad",
+    "lines"
+  ],
+  "mode": "stroke-join",
+  "colors": 2,
+  "tile": {
+    "width": 30.0,
+    "height": 30.0
+  },
+  "geometry": {
+    "ink": 0.131,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 160,
+    "opacity": 0.29
+  },
+  "source": "https://pattern.monster/railroad",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

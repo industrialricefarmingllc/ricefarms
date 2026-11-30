@@ -582,13 +582,11 @@ BarPill {
             readMaxProc.running = true;
 
     }
-    // the glyph the pointer is on decides where the panel opens
+    // Every compact glyph opens the full control centre first. Clicking a
+    // specific icon used to jump straight into Wi-Fi/Bluetooth, which made the
+    // rest of the panel (and its header) feel unreachable from the bar.
     onCompactClicked: {
-        const want = root.aimedView();
-        root.view = want;
-        if (want === "output")
-            sinkPortsProc.running = true;
-
+        root.view = "main";
     }
     onExpandedChanged: {
         if (expanded) {
@@ -1095,7 +1093,9 @@ BarPill {
         case "dnd":
             return root.dndOn;
         case "awake":
-            return Prefs.idleKeepAwake;
+            // Kept the old catalog key so existing systemTiles layouts keep
+            // their slot; it now means the e-ink / Reading Mode shader.
+            return Eink.active;
         case "dark":
             return Prefs.colorMode === "dark";
         case "airplane":
@@ -1157,7 +1157,7 @@ BarPill {
             Notifs.toggleDnd();
             break;
         case "awake":
-            Prefs.idleKeepAwake = !Prefs.idleKeepAwake;
+            Eink.toggle();
             break;
         case "dark":
             Prefs.setColorMode(Prefs.colorMode === "dark" ? "light" : "dark");
@@ -1412,7 +1412,14 @@ BarPill {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: kbSwitchProc.running = true
+                    // The layout reads as another glyph on the pill, so a tap
+                    // opens the control centre like the rest of the strip.
+                    // The layout itself still switches from the panel/keybind.
+                    onClicked: {
+                        root.view = "main";
+                        root.expanded = true;
+                        root.forceActiveFocus();
+                    }
                 }
 
             }
@@ -1760,6 +1767,14 @@ BarPill {
                             radius: Theme.shapeLgInc
                             color: Theme.withBlur(Theme.surfaceHigh)
 
+                            PatternOverlay {
+                                anchors.fill: parent
+                                radius: parent.radius
+                                smoothing: 0
+                                intensity: 0.75
+                                surfaceFill: parent.color
+                            }
+
                             StateLayer {
                                 radius: parent.radius
                                 onClicked: {
@@ -1930,6 +1945,14 @@ BarPill {
                             height: gaugeRow.implicitHeight + Theme.dp(28)
                             radius: Theme.shapeLgInc
                             color: Theme.withBlur(Theme.surfaceHigh)
+
+                            PatternOverlay {
+                                anchors.fill: parent
+                                radius: parent.radius
+                                smoothing: 0
+                                intensity: 0.75
+                                surfaceFill: parent.color
+                            }
 
                             Row {
                                 id: gaugeRow
@@ -2668,6 +2691,14 @@ BarPill {
             color: Theme.bg
             opacity: root.tipShown ? 1 : 0
             visible: tipCard.opacity > 0.01
+
+            PatternOverlay {
+                anchors.fill: parent
+                radius: parent.radius
+                smoothing: 0
+                intensity: 0.7
+                surfaceFill: parent.color
+            }
 
             // the only hover-enabled area in the card, so nothing can steal it
             MouseArea {

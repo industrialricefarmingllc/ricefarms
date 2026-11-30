@@ -6,6 +6,14 @@ import Kos.Spatial3D 1.0
 Item {
     id: root
     property bool foregroundOnly: false
+    // False for a background-only spatial contract (no separable subject):
+    // the depth mesh draws the whole picture and there is no subject model.
+    property bool hasSubject: true
+    // The wallpaper surface uses the offscreen path; a small in-card avatar
+    // asks for the inline path so the View3D paints inside the widget scene.
+    property bool inlineView: false
+    // Exposed so a small card can sample the offscreen View3D texture itself.
+    property alias view: view
     property url wallpaperPath
     property url depthPath
     property url backgroundPath
@@ -13,28 +21,21 @@ Item {
     property size textureSize: Qt.size(Math.max(1, width), Math.max(1, height))
     property real pointerX: 0
     property real pointerY: 0
-    // Set while a focused client window freezes this surface. The mesh stays
-    // loaded; only camera work and the view's paint pass stop.
+    // A small avatar amplifies the shared tremble and the camera tilt; the
+    // wallpaper keeps the neutral 1/1.
+    property real lookGain: 1
+    property real tiltScale: 1
+    // Set by SpatialSurface's freeze/endFreeze handshake. This view has no
+    // animation clock of its own: the camera only moves when the surface
+    // pushes pointerX/pointerY (and the surface stops doing that while a
+    // window owns the output).
     property bool animationPaused: false
-    // Camera poses are capped at ~60 Hz. A 165 Hz output can present a slow
-    // parallax faster than the eye needs; the first event after a gap still
-    // applies immediately, then further events coalesce to the next 16 ms tick.
-    property double lastCameraMs: 0
-    // Diagnostics: verifies the camera is actually being recomputed while the
-    // background appears static.
-    property int cameraRevision: 0
-    readonly property vector3d cameraPosition: camera.position
-    // The subject's extra near-field translation is committed with the camera,
-    // not bound live to boundedPointer. A live binding kept moving the subject
-    // even when animationPaused froze the camera, which read as "only the
-    // foreground reacts".
-    property vector3d subjectOffset: Qt.vector3d(0, 0, 0)
-    // Emitted after the camera pose was actually committed. Consumers that
-    // capture this View3D (the widget foreground texture) update on this
-    // signal instead of running a live capture at the display refresh rate.
-    signal cameraUpdated()
     // set by SpatialSurface while the wallpaper under it changes
     property real fadeOpacity: 1
+    // Emitted after the camera pose was actually committed. Consumers that
+    // capture this View3D update on this signal instead of running a live
+    // capture at the display refresh rate.
+    signal cameraUpdated()
     property real outputAspect: width > 0 && height > 0 ? width / height : 16 / 9
     // The resolver already knows the poster size; using it avoids one mesh
     // rebuild when the QML Image finishes decoding.
@@ -42,17 +43,21 @@ Item {
     // A VideoOutput / AnimatedImage / ShaderEffectSource for live video frames.
     // When set, the mesh samples the live frame instead of the poster file.
     property Item liveSource: null
-    readonly property real imageZoom: 1.16
+    property real imageZoom: 1.16
+    // Optional ring painted by the subject shader. It lives on the 3D surface,
+    // so it follows the same perspective as the squircle edge.
+    property color borderColor: "transparent"
+    property real borderWidth: 0
     readonly property real focusZ: -depthGeometry.focusDistance
     readonly property real foregroundTravel: 0.005
     readonly property vector2d boundedPointer: Qt.vector2d(
-        Math.max(-1, Math.min(1, root.pointerX + SpatialShake.lookX)),
-        Math.max(-1, Math.min(1, root.pointerY + SpatialShake.lookY)))
+        Math.max(-1, Math.min(1, root.pointerX + SpatialShake.lookX * root.lookGain)),
+        Math.max(-1, Math.min(1, root.pointerY + SpatialShake.lookY * root.lookGain)))
     readonly property real focusHalfHeight: depthGeometry.focusDistance
         * Math.tan(Math.PI * 42 / 360)
     readonly property real shakeScale: depthGeometry.focusDistance * SpatialShake.amplitude
     readonly property bool ready: depthGeometry.valid
-        && foregroundGeometry.valid
+        && (!root.hasSubject || foregroundGeometry.valid)
         && (root.liveSource !== null || sourceInfo.status === Image.Ready)
         && (root.liveSource !== null || backgroundInfo.status === Image.Ready)
         && matteInfo.status === Image.Ready
@@ -93,13 +98,10 @@ Item {
         anchors.fill: parent
         visible: root.ready
         camera: camera
-        renderMode: View3D.Offscreen
+        renderMode: root.inlineView ? View3D.Inline : View3D.Offscreen
         environment: SceneEnvironment {
             backgroundMode: SceneEnvironment.Transparent
-            // Every model covers the viewport (the mesh is overscanned by
-            // imageZoom) and the subject edge is the matte's alpha rather than
-            // a geometric silhouette, so MSAA only costs resolve bandwidth.
-            antialiasingMode: SceneEnvironment.NoAA
+            antialiasingMode: SceneEnvironment.MSAA
             antialiasingQuality: SceneEnvironment.Medium
         }
 
@@ -120,7 +122,7 @@ Item {
             // whose floor pulls the background centroid in front of the subject
             // makes the background paint last and erase it. Force the
             // background to sort behind the subject.
-            depthBias: 2.0
+            depthBias: 10.0
             position: Qt.vector3d(0, 0, -depthGeometry.backgroundDistance)
             source: "#Rectangle"
             scale: Qt.vector3d(
@@ -156,7 +158,7 @@ Item {
             // Same sort fix as the plane above: the depth mesh's bounds centre
             // can sit in front of the subject's (a near floor drags it there),
             // and then this model is drawn last and paints over the cutout.
-            depthBias: 2.0
+            depthBias: 10.0
             geometry: DepthMeshGeometry {
                 id: depthGeometry
                 depthPath: root.depthPath
@@ -190,11 +192,18 @@ Item {
         // relief. Sample the original soft matte at fragment resolution so
         // fingers and hair are not clipped to a coarse triangle silhouette.
         Model {
+            visible: root.hasSubject
+            // Keep the subject sorted in front of the two background models
+            // even when a near floor pulls their bounds centre forward.
+            depthBias: -10.0
             // Orbiting around the focus plane leaves the subject almost
             // stationary. Add a small near-field translation, opposite the
             // far field, without rebuilding the mesh or separating its matte.
-            // Committed in updateCamera() so it pauses with the camera.
-            position: root.subjectOffset
+            position: Qt.vector3d(
+                -root.boundedPointer.x * root.focusHalfHeight * root.outputAspect
+                    * root.foregroundTravel * 2,
+                root.boundedPointer.y * root.focusHalfHeight
+                    * root.foregroundTravel * 2, 0)
             geometry: DepthMeshGeometry {
                 id: foregroundGeometry
                 foreground: true
@@ -212,6 +221,8 @@ Item {
                 // its matte has to be opaque inside the subject, otherwise the
                 // glass underneath bleeds through the soft edge band.
                 property real fgOnly: root.foregroundOnly ? 1 : 0
+                property color borderColor: root.borderColor
+                property real borderWidth: root.borderWidth
                 sourceBlend: CustomMaterial.One
                 destinationBlend: CustomMaterial.OneMinusSrcAlpha
                 depthDrawMode: Material.NeverDepthDraw
@@ -256,12 +267,8 @@ Item {
     function updateCamera() {
         const tiltX = root.boundedPointer.x
         const tiltY = root.boundedPointer.y
-        root.subjectOffset = Qt.vector3d(
-            -tiltX * root.focusHalfHeight * root.outputAspect
-                * root.foregroundTravel * 2,
-            tiltY * root.focusHalfHeight * root.foregroundTravel * 2, 0)
-        const yaw = tiltX * Math.PI * 4 / 180
-        const pitch = -tiltY * Math.PI * 3 / 180
+        const yaw = tiltX * Math.PI * 4 / 180 * root.tiltScale
+        const pitch = -tiltY * Math.PI * 3 / 180 * root.tiltScale
         const radius = depthGeometry.focusDistance
         camera.position = Qt.vector3d(
             Math.sin(yaw) * Math.cos(pitch) * radius + SpatialShake.x * root.shakeScale,
@@ -269,48 +276,17 @@ Item {
             root.focusZ + Math.cos(yaw) * Math.cos(pitch) * radius
                 + SpatialShake.z * root.shakeScale)
         camera.lookAt(Qt.vector3d(0, 0, root.focusZ))
-        root.cameraRevision++
         root.cameraUpdated()
     }
-    function requestCamera() {
-        if (root.animationPaused)
-            return ;
-        const now = Date.now();
-        if (now - root.lastCameraMs >= 16) {
-            root.lastCameraMs = now;
-            root.updateCamera();
-        } else if (!cameraSettle.running) {
-            cameraSettle.restart();
-        }
-    }
-
-    // The pointer, the idle circle and the shake all land in the same event
-    // loop turn. The first event after an idle gap renders immediately; the
-    // trailing timer caps the rest at ~60 Hz instead of the display refresh.
-    Timer {
-        id: cameraSettle
-
-        interval: 16
-        repeat: false
-        onTriggered: {
-            root.lastCameraMs = Date.now();
-            root.updateCamera();
-        }
-    }
-
-    onBoundedPointerChanged: root.requestCamera()
-    onOutputAspectChanged: root.requestCamera()
-    onAnimationPausedChanged: {
-        if (!root.animationPaused)
-            root.requestCamera();
-    }
+    onBoundedPointerChanged: updateCamera()
+    onOutputAspectChanged: updateCamera()
     Connections {
         target: depthGeometry
-        function onFocusDistanceChanged() { root.requestCamera() }
+        function onFocusDistanceChanged() { root.updateCamera() }
     }
     Connections {
         target: SpatialShake
-        function onTick() { root.requestCamera() }
+        function onTick() { root.updateCamera() }
     }
     Component.onCompleted: updateCamera()
 }

@@ -1,0 +1,27 @@
+{
+  "id": "batik-7",
+  "title": "Batik Pattern - 7",
+  "tags": [
+    "batik pattern",
+    "floral",
+    "flower"
+  ],
+  "mode": "fill",
+  "colors": 4,
+  "tile": {
+    "width": 59.641,
+    "height": 40.0
+  },
+  "geometry": {
+    "ink": 0.354,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 213,
+    "opacity": 0.24
+  },
+  "source": "https://pattern.monster/batik-7",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

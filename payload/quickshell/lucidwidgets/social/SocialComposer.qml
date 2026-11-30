@@ -709,6 +709,14 @@ Item {
                 border.width: field.activeFocus ? 1 : 0
                 border.color: Theme.alpha(Theme.primary, 0.55)
 
+                PatternOverlay {
+                    anchors.fill: parent
+                    radius: parent.radius
+                    smoothing: 0
+                    intensity: 0.65
+                    surfaceFill: parent.color
+                }
+
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.IBeamCursor

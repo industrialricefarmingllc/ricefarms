@@ -1,0 +1,26 @@
+{
+  "id": "diamonds-2",
+  "title": "Diamonds - 2",
+  "tags": [
+    "diamonds",
+    "rhombus"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 50.0,
+    "height": 100.0
+  },
+  "geometry": {
+    "ink": 0.508,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 267,
+    "opacity": 0.2
+  },
+  "source": "https://pattern.monster/diamonds-2",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import qs
+import qs.lucidui
 import "../squircle"
 
 // One continuous background for a notch-mode side group.

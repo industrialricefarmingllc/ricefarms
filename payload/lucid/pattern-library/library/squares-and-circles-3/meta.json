@@ -1,0 +1,26 @@
+{
+  "id": "squares-and-circles-3",
+  "title": "Squares & Circles - 3",
+  "tags": [
+    "squares",
+    "circles"
+  ],
+  "mode": "fill",
+  "colors": 4,
+  "tile": {
+    "width": 45.0,
+    "height": 45.0
+  },
+  "geometry": {
+    "ink": 0.313,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 240,
+    "opacity": 0.24
+  },
+  "source": "https://pattern.monster/squares-and-circles-3",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

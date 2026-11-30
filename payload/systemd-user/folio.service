@@ -1,0 +1,13 @@
+[Unit]
+Description=Folio PWA (local build)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/nicerice/src/folio
+ExecStart=/usr/bin/python3 -m http.server 8787 --bind 127.0.0.1
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

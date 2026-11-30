@@ -1,0 +1,26 @@
+{
+  "id": "ethnic-pattern-2",
+  "title": "Ethnic Pattern - 2",
+  "tags": [
+    "ethnic pattern",
+    "tribal"
+  ],
+  "mode": "fill",
+  "colors": 4,
+  "tile": {
+    "width": 50.0,
+    "height": 50.0
+  },
+  "geometry": {
+    "ink": 0.387,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 267,
+    "opacity": 0.23
+  },
+  "source": "https://pattern.monster/ethnic-pattern-2",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

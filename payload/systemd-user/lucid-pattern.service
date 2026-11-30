@@ -1,0 +1,9 @@
+[Unit]
+Description=Rebuild the Lucid surface pattern tile
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.config/lucid/pattern-refresh.sh
+Nice=10
+IOSchedulingClass=idle

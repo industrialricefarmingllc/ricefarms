@@ -111,6 +111,14 @@ Item {
         border.width: ib.variant === "outlined" && !ib.on ? 1 : 0
         border.color: Theme.outline
 
+        PrimaryGlow {
+            anchors.fill: parent
+            baseColor: ib.container
+            radius: parent.radius
+            smoothing: 0
+            active: !ib.disabled
+        }
+
         Behavior on radius {
             NumberAnimation {
                 duration: Theme.durFastSpatial

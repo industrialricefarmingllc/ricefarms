@@ -1,0 +1,26 @@
+{
+  "id": "stars-and-lines-2",
+  "title": "Stars & Lines - 2",
+  "tags": [
+    "stars & lines",
+    "stripes"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 20.0,
+    "height": 35.0
+  },
+  "geometry": {
+    "ink": 0.664,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 128,
+    "opacity": 0.16
+  },
+  "source": "https://pattern.monster/stars-and-lines-2",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

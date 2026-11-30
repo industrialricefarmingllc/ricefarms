@@ -28,6 +28,13 @@
 
 set -euo pipefail
 
+# Optional end-to-end timing trace: LUCID_TRACE=/path/to/file set-wallpaper.sh ...
+TRACE_FILE="${LUCID_TRACE:-}"
+trace() {
+    [ -n "$TRACE_FILE" ] || return 0
+    printf '%s %s\n' "$(date +%s%3N)" "$*" >>"$TRACE_FILE"
+}
+
 WALLPAPER="${1:-}"
 EXPLICIT_MODE="${2:-}"
 CACHE_DIR="$HOME/.cache"
@@ -160,6 +167,7 @@ else
 fi
 
 [[ -f "$WALLPAPER" ]] || { echo "error: file not found: $WALLPAPER" >&2; exit 1; }
+trace "start target=$TARGET_LABEL reveal_source=$WALLPAPER mode=${EXPLICIT_MODE:-auto}"
 
 # skwd renders the video itself, but the palette still needs a still. Its own
 # video thumbnail is exactly that first frame and already on disk, so prefer
@@ -305,10 +313,9 @@ reveal_heartbeat_stop() {
 }
 wait_reveal_ready() {
     local i
-    # The ready marker is announced when the drawing has finished, so this
-    # also covers the whole animation. Everything that follows (mode detect,
-    # palette, depth, wallpaper) runs on the drawing's last frame instead of
-    # competing with it.
+    # The ready marker is announced as soon as the new picture has decoded and
+    # the paper iris can start. Mode detection and the palette/decode work that
+    # follows run while the circle is closing, not after the drawing has ended.
     for i in {1..500}; do
         [ -f "$REVEAL_READY" ] && return 0
         sleep 0.02
@@ -317,9 +324,9 @@ wait_reveal_ready() {
 }
 wait_reveal_covered() {
     local i
-    # The drawing now holds the "covered" marker until it has played out, so
-    # the palette/depth work starts on its finished frame instead of stalling
-    # the animation. Allow the full drawing plus a few stalled frames.
+    # The covered marker lands when the paper covers the screen and the sketch
+    # starts drawing. The palette/depth work then runs underneath the drawing,
+    # which keeps progressing for up to ten seconds until this apply is ready.
     for i in {1..500}; do
         [ -f "$REVEAL_COVERED" ] && return 0
         sleep 0.02
@@ -327,14 +334,17 @@ wait_reveal_covered() {
     return 0
 }
 reveal_write() { # $1 = in|out
-    # qs ipc call waits for the handler to answer, and the handler's reply is
-    # held until the shell finishes the animation frame (300-600 ms). Send it
-    # detached so the wallpaper/palette writes happen while the circle is
-    # already growing, not after it has gone.
+    # The drawing lives in its own Quickshell process so the main shell's
+    # palette/widget work cannot stall it. Start it if this is the first apply
+    # after login, then retry briefly while its IPC target comes up.
     if [[ "$1" == "in" ]]; then
-        ( timeout 2 qs ipc call wallpaper-reveal reveal "$TOKEN" "$REVEAL_SOURCE" >/dev/null 2>&1 & ) 2>/dev/null || true
+        ( systemctl --user start lucid-reveal.service >/dev/null 2>&1 || true
+          for i in {1..20}; do
+              timeout 1 qs ipc -p "$HOME/.config/quickshell/reveal-shell.qml" call lucid-reveal reveal "$TOKEN" "$REVEAL_SOURCE" "${MODE:-}" "$DRAW_ZOOM" >/dev/null 2>&1 && exit 0
+              sleep 0.05
+          done ) 2>/dev/null || true
     else
-        ( timeout 2 qs ipc call wallpaper-reveal conceal "$TOKEN" >/dev/null 2>&1 & ) 2>/dev/null || true
+        ( timeout 2 qs ipc -p "$HOME/.config/quickshell/reveal-shell.qml" call lucid-reveal conceal "$TOKEN" >/dev/null 2>&1 & ) 2>/dev/null || true
     fi
 }
 
@@ -520,11 +530,57 @@ if [[ "${FORCE:-0}" != "1" && -n "$MODE" && "$CURRENT_THEME" == "matugen" \
     exit 0
 fi
 
+# Wallpaper Engine scenes and Workshop videos are rendered by skwd, not by
+# Lucid's spatial layer. Sending them a spatial request clears/reloads that
+# layer for nothing, and the QML churn lands on the drawing. Skip it entirely.
+SPATIAL_NEEDED=1
+if [[ "$SKWD" == "1" && ( "$SKWD_TARGET" == we:* || "$SKWD_TARGET" == *"/431960/"* || "$WALLPAPER" == *"/431960/"* || "$SKWD_LIVE_LABEL" == *"/431960/"* ) ]]; then
+    SPATIAL_NEEDED=0
+fi
+trace "spatial_needed=$SPATIAL_NEEDED"
+
+# The flat drawing must use the spatial mesh's imageZoom (1.16) so the pour
+# lands without a framing snap. Scenes/videos and spatial-off sessions keep 1.0.
+DRAW_ZOOM=1.0
+if [[ "$SPATIAL_NEEDED" == "1" ]]; then
+    spatial_pref=$(jq -r '.spatialWallpapers // true' "$PREFS" 2>/dev/null || echo true)
+    [[ "$spatial_pref" == "true" ]] && DRAW_ZOOM=1.16
+fi
+trace "draw_zoom=$DRAW_ZOOM"
+
+# A day/night toggle applies the same wallpaper again. The spatial layer is
+# already showing it, so asking it to reload costs a surface handshake for no
+# visual change. Reuse it only when the wallpaper is still current and the
+# ready file proves the layer for this exact path is up.
+SPATIAL_REUSE=0
+if [[ -n "$EXPLICIT_MODE" ]] && wallpaper_is_current; then
+    ready_file="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/lucid-spatial-ready.json"
+    if [[ -f "$ready_file" ]] && jq -e --arg p "$TARGET_LABEL" \
+            '.path == $p and .ready == true' "$ready_file" >/dev/null 2>&1; then
+        SPATIAL_REUSE=1
+    fi
+fi
+trace "spatial_reuse=$SPATIAL_REUSE"
+
 # Latest selection wins. Every later invocation overwrites this token; stale
 # invocations exit before they can paint over the newer one.
 TOKEN="$(date +%s%N)-$$"
 printf '%s|%s|%s' "$TOKEN" "$WALLPAPER" "$MODE" >"$REQ_FILE.tmp"
 mv -f "$REQ_FILE.tmp" "$REQ_FILE"
+
+# The widget board belongs to a wallpaper key: the live source for videos and
+# scenes, the picture otherwise. Ask Widgets.qml to confirm it has switched and
+# placed that board before the reveal closes.
+WIDGETS_REQUEST="$CACHE_DIR/quickshell/widgets-request.json"
+WIDGETS_READY="$CACHE_DIR/quickshell/widgets-ready"
+WIDGET_KEY="${SKWD_LIVE_LABEL:-$WALLPAPER}"
+if command -v jq >/dev/null 2>&1; then
+    jq -n --arg t "$TOKEN" --arg k "$WIDGET_KEY" '{token:$t,key:$k}' \
+        >"$WIDGETS_REQUEST.tmp" && mv -f "$WIDGETS_REQUEST.tmp" "$WIDGETS_REQUEST"
+else
+    printf '{"token":"%s","key":"%s"}' "$TOKEN" "$WIDGET_KEY" >"$WIDGETS_REQUEST"
+fi
+rm -f "$WIDGETS_READY"
 
 # Tell the shell which wallpaper this token belongs to, so depth/matte/mesh
 # generation starts for this selection instead of waiting for skwd's output
@@ -533,6 +589,7 @@ mv -f "$REQ_FILE.tmp" "$REQ_FILE"
 # old 3D layer fade out while the iris is still growing, which is visible.
 write_spatial_request() {
     [[ "${THEME_ONLY:-0}" != "1" ]] || return 0
+    [[ "$SPATIAL_NEEDED" == "1" ]] || return 0
     command -v jq >/dev/null 2>&1 || return 0
     local req="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/lucid-spatial-request.json"
     jq -n --arg p "$TARGET_LABEL" --arg t "$TOKEN" --argjson c "$(date +%s%3N)" \
@@ -563,6 +620,7 @@ start_reveal() {
     printf '1' >"$REVEAL_FLAG"
     reveal_heartbeat_start
     is_current || exit 0
+    trace "reveal_source=$REVEAL_SOURCE"
     # Clear markers before the trigger. A stale reveal-covered from the
     # previous animation otherwise lets the palette write immediately.
     rm -f "$REVEAL_READY" "$REVEAL_COVERED"
@@ -605,22 +663,34 @@ if [[ "$CURRENT_THEME" == "matugen" && "${THEME_ONLY:-0}" != "1" \
         fi
     fi
 
+    trace "reveal_in"
     start_reveal
+    trace "wait_ready"
     wait_reveal_ready
+    trace "ready"
     is_current || exit 0
     # Do not touch the live wallpaper or palette until the iris has finished
     # growing. That is the whole point: the old desktop stays visible outside
     # the growing circle, and every colour change happens under full cover.
+    trace "wait_covered"
     wait_reveal_covered
+    trace "covered"
     is_current || exit 0
     # Only now hand the new path to the spatial layer. Accepting it before the
     # cover made the old 3D wallpaper fade out under the growing circle, where
-    # it could still be seen.
-    write_spatial_request
+    # it could still be seen. A same-wallpaper mode toggle keeps the layer it
+    # already has.
+    if [[ "$SPATIAL_REUSE" == "1" ]]; then
+        trace "spatial_reuse_skip"
+    else
+        write_spatial_request
+        trace "spatial_request"
+    fi
 fi
 
 # Themes other than matugen skip the block above but still tag the mode files.
 detect_mode
+trace "mode_done mode=$MODE"
 [[ "$MODE" == "light" || "$MODE" == "dark" ]] || { echo "error: mode must be dark or light (got: $MODE)" >&2; exit 1; }
 
 
@@ -649,7 +719,9 @@ prepare_scene_depth() {
         return 0
     fi
     # A cold depth model can take a while; never wedge the iris on it.
-    timeout 70 /usr/bin/python3 "$script" --scene "$scene" --prepare-depth >/dev/null 2>&1 || true
+    local python="$HOME/.config/quickshell/luciddocks/ort-python.sh"
+    [ -x "$python" ] || python=/usr/bin/python3
+    timeout 70 "$python" "$script" --scene "$scene" --prepare-depth >/dev/null 2>&1 || true
 }
 
 # A freshly installed Workshop scene exists on disk before skwd's library has
@@ -677,6 +749,7 @@ wait_skwd_target
 # The iris stays closed until the spatial layer has its first usable frame.
 # Without this the geometric wallpaper pops in after the circle has gone.
 wait_spatial_ready() {
+    [[ "$SPATIAL_NEEDED" == "1" ]] || return 0
     [[ "${REVEALING:-0}" == "1" ]] || return 0
     [[ "${THEME_ONLY:-0}" != "1" ]] || return 0
     command -v jq >/dev/null 2>&1 || return 0
@@ -718,6 +791,23 @@ wait_wallpaper() {
         wait "$WP_PID" 2>/dev/null || true
         WP_PID=""
     fi
+}
+
+wait_widgets_ready() {
+    # Widgets.qml writes widgets-ready with the apply token once the board for
+    # this wallpaper has switched and its cards have had a frame to place.
+    # Never let a lost/stuck QML side hold the transition past 6 s.
+    local i
+    for i in {1..300}; do
+        if [[ -f "$WIDGETS_READY" ]] && [[ "$(cat "$WIDGETS_READY" 2>/dev/null)" == "$TOKEN" ]]; then
+            trace "widgets_ready"
+            return 0
+        fi
+        is_current || return 0
+        sleep 0.02
+    done
+    trace "widgets_timeout"
+    return 0
 }
 
 wait_fanout() {
@@ -988,31 +1078,52 @@ matugen)
         # need to wait for the wallpaper; running it here means a slow wallpaper
         # apply hides the colour commit too, while a fast one still opens the
         # iris immediately.
-        THEME_SETTLE_MS=50 "$LUCID_DIR/theme-fanout.sh" --request >/dev/null 2>&1 &
-        FANOUT_PID=$!
+        trace "palette_ready"
+        trace "wait_wallpaper"
         wait_wallpaper
-        wait_spatial_ready
-        # The apps are told about the new palette here, still under the circle.
-        # It used to be waited for after "out", so kitty/hypr/opencode could
-        # visibly recolour after the iris had already opened.
-        wait_fanout
+        trace "wallpaper_done"
+        if [[ "$SPATIAL_REUSE" == "1" ]]; then
+            trace "spatial_done_reuse"
+        else
+            trace "wait_spatial"
+            wait_spatial_ready
+            trace "spatial_done"
+        fi
         # Only the selection that still owns the screen may open it. A newer
         # pick is already staging its own reveal; closing this one would flash
         # the desktop before the new circle grows.
+        deferred_fanout=0
         if [[ "$REVEALING" == "1" ]]; then
+            deferred_fanout=1
+            trace "wait_widgets"
+            wait_widgets_ready
+            trace "widgets_done"
             if is_current; then
+                trace "reveal_out"
                 reveal_write out
                 printf '0' >"$REVEAL_FLAG"
             fi
             reveal_heartbeat_stop
             REVEALING=0
         fi
+        # theme-fanout runs hyprctl reload, which reconfigures the compositor.
+        # Doing that while the drawing is on screen is the largest GUI hitch in
+        # a real switch. Defer it until the reveal has finished closing; the
+        # palette itself is already written and the shell watchers are paused.
+        if [[ "$deferred_fanout" == "1" ]]; then
+            trace "fanout_deferred"
+            ( setsid sh -c 'sleep 1.6; exec env THEME_SETTLE_MS=50 "$0" --request'                 "$LUCID_DIR/theme-fanout.sh" >/dev/null 2>&1 < /dev/null & ) 2>/dev/null || true
+        else
+            THEME_SETTLE_MS=50 "$LUCID_DIR/theme-fanout.sh" --request >/dev/null 2>&1 &
+            FANOUT_PID=$!
+        fi
     else
         # The scheme-cache write path failed but matugen's direct fallback
         # succeeded; still deliver the side effects once.
         printf '%s' "$SIG" >"$SIG_FILE.tmp" && mv -f "$SIG_FILE.tmp" "$SIG_FILE"
         wait_wallpaper
-        wait_spatial_ready
+        [[ "$SPATIAL_REUSE" == "1" ]] || wait_spatial_ready
+        wait_widgets_ready
         ( setsid "$LUCID_DIR/theme-fanout.sh" --request >/dev/null 2>&1 < /dev/null & ) 2>/dev/null || true
         # The exit trap closes the iris for this fallback path.
     fi
@@ -1062,6 +1173,7 @@ if [[ "$SKWD" == 1 && "${THEME_ONLY:-0}" != "1" && -n "$LIVE_KEY" && -x "$LIVE_C
     fi
 fi
 
+trace "end"
 if [[ "${THEME_ONLY:-0}" == "1" ]]; then
     echo "done: $TARGET_LABEL ($MODE, theme: $CURRENT_THEME, theme-only - wallpaper untouched)"
 else

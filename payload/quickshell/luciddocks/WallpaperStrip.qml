@@ -56,10 +56,16 @@ Item {
     // it, and every rank scales from there so the aspect never changes.
     readonly property int cardH: {
         var hero = isFinite(strip.heroW) && strip.heroW > 0 ? strip.heroW : Theme.dp(280);
+        // The launcher hands every tab the same face width now, so the strip
+        // also has to fit its visible columns horizontally instead of sizing
+        // itself only from the panel height.
+        var columns = strip.halfVisible * 2 + 1;
+        var widthRoom = strip.width - (columns - 1) * strip.itemGap - Theme.dp(16);
+        var byWidth = widthRoom > 0 ? Math.max(Theme.dp(110), Math.floor(widthRoom / columns)) * 2 : hero * 2;
         var room = strip.stableHeight - Theme.dp(50);
         if (!isFinite(room) || room <= 0)
-            return hero * 2; // before the launcher has handed down its height
-        return Math.max(Theme.dp(160), Math.min(hero * 2, Math.round(room)));
+            return Math.min(hero * 2, byWidth); // before the launcher has handed down its height
+        return Math.max(Theme.dp(140), Math.min(hero * 2, Math.round(room), byWidth));
     }
     readonly property int cardW: {
         var h = strip.cardH;

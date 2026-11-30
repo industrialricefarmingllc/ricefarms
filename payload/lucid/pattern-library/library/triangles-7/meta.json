@@ -1,0 +1,25 @@
+{
+  "id": "triangles-7",
+  "title": "Triangles - 7",
+  "tags": [
+    "triangles"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 30.0,
+    "height": 30.0
+  },
+  "geometry": {
+    "ink": 0.435,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 160,
+    "opacity": 0.22
+  },
+  "source": "https://pattern.monster/triangles-7",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

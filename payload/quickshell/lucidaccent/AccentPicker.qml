@@ -26,14 +26,26 @@ PanelWindow {
     // The system repeat rate here is 125 Hz.  25 ms lets a held arrow/Tab
     // move at roughly the keyboard's own pace instead of feeling throttled.
     property double lastStepMs: 0
+    // true while a navigation key is auto-repeating; the selection blob uses a
+    // shorter travel time then so it does not trail behind a held key
+    property bool rapidNav: false
 
     function nav(delta, autoRepeat) {
         const now = Date.now();
         if (autoRepeat && now - picker.lastStepMs < 25)
             return ;
 
+        picker.rapidNav = autoRepeat;
+        rapidEnd.restart();
         picker.lastStepMs = now;
         Accent.step(delta);
+    }
+
+    Timer {
+        id: rapidEnd
+
+        interval: 140
+        onTriggered: picker.rapidNav = false
     }
 
     color: "transparent"
@@ -41,8 +53,21 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: picker.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.namespace: picker.ns
-    // remapped with the rest of the shell when displays change
-    visible: Monitors.surfacesUp
+    // remapped with the rest of the shell when displays change. Only one
+    // output keeps its surface mapped: the pre-mapped surface exists so the
+    // repeat that opens the picker can take focus in time. Keeping all three
+    // mapped cost four render threads and a fullscreen layer per output, idle.
+    // The target follows the last screen an accent was requested from (and the
+    // focused one at startup), so the next long-press there is still warm.
+    //
+    // The target is latched instead of read live: mapping a surface with
+    // exclusive keyboard focus moves Hyprland's focused monitor, so binding
+    // `visible` straight to Monitors.focusedScreen is a binding loop.
+    property string warmScreen: ""
+    Component.onCompleted: if (Monitors.focusedScreen !== null)
+        picker.warmScreen = Monitors.focusedScreen.name
+    visible: Monitors.surfacesUp && (picker.shown
+        || (picker.screen !== null && picker.screen.name === picker.warmScreen))
 
     anchors {
         top: true
@@ -225,6 +250,66 @@ PanelWindow {
                     Qt.callLater(() => list.positionViewAtIndex(Accent.selected, ListView.Center));
             }
 
+            // One continuous selected pill. It lives in the list's content
+            // item, so it scrolls with the letters, and slides between slots
+            // with the expressive spatial curve instead of every chip fading
+            // its own fill out while the next fades in.
+            SquircleRect {
+                id: selectionBlob
+
+                // Content coordinates: the blob scrolls with the chips when
+                // the list recentres, and only its slot x changes when the
+                // selection moves - which is the motion we want to animate.
+                parent: list.contentItem
+                x: selectionSpring.value
+                y: 0
+                width: card.chip
+                height: card.chip
+                radius: width / 2
+                smoothing: 0
+                fillColor: Theme.primary
+                visible: list.count > 0
+                z: -1
+
+                PrimaryGlow {
+                    anchors.fill: parent
+                    baseColor: parent.fillColor
+                    radius: parent.radius
+                    smoothing: 0
+                }
+
+                // QML Behaviors/NumberAnimations advance on a 60 Hz clock in
+                // this Qt build, which is visibly steppy on the 165 Hz output.
+                // LiquidSpring is FrameAnimation-driven, so it runs at the
+                // compositor refresh like the rest of the shell's motion.
+                LucidBar.LiquidSpring {
+                    id: selectionSpring
+
+                    target: Accent.selected * (card.chip + card.gap)
+                    stiffness: picker.rapidNav ? 2200 : 900
+                    damping: picker.rapidNav ? 90 : 45
+                }
+
+                Behavior on width {
+                    NumberAnimation {
+                        duration: picker.rapidNav ? 60 : Theme.durShort
+                        easing.type: Easing.OutCubic
+                    }
+
+                }
+
+                // Liquid stretch: the capsule squashes along x as it travels
+                // between slots, then rings back to a circle.
+                transform: Jelly {
+                    id: selectionJelly
+
+                    target: selectionBlob
+                    frequency: 6.5
+                    damping: 0.25
+                }
+
+            }
+
             delegate: Item {
                 id: slot
 
@@ -236,7 +321,7 @@ PanelWindow {
 
                 width: card.chip
                 height: card.chip
-                scale: slot.selected ? 1 : 0.88
+                scale: slot.hovered && !slot.selected ? 1.04 : 1
 
                 Behavior on scale {
                     NumberAnimation {
@@ -251,7 +336,9 @@ PanelWindow {
                     anchors.fill: parent
                     radius: width / 2
                     smoothing: 0
-                    fillColor: slot.selected ? Theme.primary : (slot.hovered ? Theme.alpha(Theme.text, Theme.stateHover) : "transparent")
+                    // The blob above is the selection now; this layer is only
+                    // the per-chip hover tint.
+                    fillColor: slot.hovered ? Theme.alpha(Theme.text, Theme.stateHover) : "transparent"
 
                     Behavior on fillColor {
                         ColorAnimation {
@@ -351,14 +438,24 @@ PanelWindow {
                 if (list.count > 0)
                     list.positionViewAtIndex(Accent.selected, ListView.Center);
             });
+        else if (Accent.screenName !== "")
+            picker.warmScreen = Accent.screenName;
     }
 
     Connections {
         target: Accent
 
         function onSelectedChanged() {
-            if (picker.shown && list.count > 0)
+            if (!picker.shown) {
+                // The picker is opening or already gone; put the blob on the
+                // first slot without a visible travel.
+                selectionSpring.snap(Accent.selected * (card.chip + card.gap));
+                return ;
+            }
+            if (list.count > 0) {
                 list.positionViewAtIndex(Accent.selected, ListView.Center);
+                selectionJelly.kick(picker.rapidNav ? -0.09 : -0.18);
+            }
 
         }
 

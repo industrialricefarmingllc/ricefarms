@@ -1,0 +1,25 @@
+{
+  "id": "mexican-pattern-2",
+  "title": "Mexican Pattern - 2",
+  "tags": [
+    "mexican pattern"
+  ],
+  "mode": "fill",
+  "colors": 4,
+  "tile": {
+    "width": 50.0,
+    "height": 50.0
+  },
+  "geometry": {
+    "ink": 0.588,
+    "seam_ratio": 0.185,
+    "seam_step": 0.0039
+  },
+  "defaults": {
+    "scale": 267,
+    "opacity": 0.18
+  },
+  "source": "https://pattern.monster/mexican-pattern-2",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

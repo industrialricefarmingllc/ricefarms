@@ -1,0 +1,31 @@
+#!/bin/sh
+# gpu-tty - Minimal GPU-accelerated Wayland tty (TrueColor) via cage + ghostty
+# Usage: run from a logged-in VT, e.g.:
+#   Ctrl+Alt+F3 -> login -> gpu-tty
+# Keeps tty1 plain getty (minimal boot) untouched.
+# For full sway desktop instead, run: sway-ondemand
+set -e
+
+if [ -n "$WAYLAND_DISPLAY" ] || [ -n "$DISPLAY" ]; then
+  echo "Already in Wayland/X (\$WAYLAND_DISPLAY=$WAYLAND_DISPLAY), launching ghostty directly..."
+  exec ghostty "$@"
+fi
+
+# Check we have a seat via logind
+if ! loginctl show-seat seat0 >/dev/null 2>&1; then
+  echo "warning: logind seat0 not found, cage may fail (need seatd or logind)" >&2
+fi
+
+# Ensure cage/ghostty exist
+if ! command -v cage >/dev/null 2>&1; then
+  echo "cage not installed: sudo pacman -S cage" >&2
+  exit 1
+fi
+if ! command -v ghostty >/dev/null 2>&1; then
+  echo "ghostty not installed, falling back to foot" >&2
+  exec cage -s -- foot "$@"
+fi
+
+# -s = allow VT switching (Ctrl+Alt+Fx)
+# -- single fullscreen ghostty, no desktop, GPU-accelerated, TrueColor
+exec cage -s -- ghostty --gtk-single-instance=false "$@"

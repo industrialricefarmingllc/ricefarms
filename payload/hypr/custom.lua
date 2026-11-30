@@ -668,7 +668,7 @@ end)
 
 -- >>> quick-translate >>>
 -- SUPER+T opens Lucid's launcher on the Translate tab.
-hl.bind("SUPER + T", hl.dsp.exec_cmd("qs ipc call launcher translate"), { description = "Translate (SUPER+T)" })
+hl.bind("SUPER + T", hl.dsp.global("quickshell:launcherTranslate"), { description = "Translate (SUPER+T)" })
 -- <<< quick-translate <<<
 
 -- SUPER+R opens Lucid's launcher on the Emoji tab, the same way SUPER+T opens
@@ -680,6 +680,13 @@ hl.bind("SUPER + R", function()
   if _G.lucid_super_tap_disarm then _G.lucid_super_tap_disarm() end
 end, { transparent = true, non_consuming = true, description = "disarm launcher tap (SUPER+R)" })
 hl.bind("SUPER + R", hl.dsp.global("quickshell:launcherEmoji"), { description = "Emoji (SUPER+R)" })
+
+-- SUPER+G opens the same launcher on the favourite GIFs tab. Same tap-disarm
+-- dance as SUPER+R so the Super release cannot close and reopen the panel.
+hl.bind("SUPER + G", function()
+  if _G.lucid_super_tap_disarm then _G.lucid_super_tap_disarm() end
+end, { transparent = true, non_consuming = true, description = "disarm launcher tap (SUPER+G)" })
+hl.bind("SUPER + G", hl.dsp.global("quickshell:launcherGifs"), { description = "Favourite GIFs (SUPER+G)" })
 
 -- >>> long-press alternate spellings >>>
 -- Observes the compositor's own key events (including state=2 repeats), so

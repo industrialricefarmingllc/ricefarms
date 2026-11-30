@@ -1,0 +1,26 @@
+{
+  "id": "halloween-3",
+  "title": "Halloween Pattern - 3",
+  "tags": [
+    "halloween",
+    "pumpkin"
+  ],
+  "mode": "fill",
+  "colors": 5,
+  "tile": {
+    "width": 100.0,
+    "height": 100.0
+  },
+  "geometry": {
+    "ink": 0.281,
+    "seam_ratio": 0.62,
+    "seam_step": 0.0078
+  },
+  "defaults": {
+    "scale": 512,
+    "opacity": 0.25
+  },
+  "source": "https://pattern.monster/halloween-3",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

@@ -214,6 +214,12 @@ def daily_count(state: dict, now: float | None = None) -> int:
     return len(sync_daily(state, now).get("log") or [])
 
 
+def quiet_hours(now: float | None = None) -> bool:
+    """Weekends, and 20:00–04:00 every night: the gate steps aside."""
+    moment = datetime.fromtimestamp(time.time() if now is None else now)
+    return moment.weekday() >= 5 or moment.hour >= 20 or moment.hour < 4
+
+
 def free_after(cfg: dict) -> int:
     return max(0, int(cfg.get("free_after", 10)))
 
@@ -301,6 +307,12 @@ def request_gate(state: dict, cfg: dict, place: str, label: str, cost: int | Non
         "ref": ref,
         "free": unlocks_free(state, cfg),
     }
+    # after eight there is no lock screen to show: the request is already open
+    if quiet_hours():
+        gate["state"] = "granted"
+        gate["resolved"] = time.time()
+        gate["by"] = "hours"
+        gate["free"] = True
     state["gates"][gate["id"]] = gate
     return gate
 
@@ -376,6 +388,15 @@ def complete_session(state: dict, cfg: dict, task_id: str, gate_id: str | None =
     state["balance"] = int(state["balance"]) + reward
     state["stats"]["earned"] = int(state["stats"].get("earned", 0)) + reward
     return {"session": session, "gate": None, "balance": state["balance"], "awarded": reward}
+
+
+def grant_gate(state: dict, gate_id: str) -> dict:
+    gate = find_gate(state, gate_id, pending=True)
+    gate["state"] = "granted"
+    gate["resolved"] = time.time()
+    gate["by"] = "hours"
+    gate["free"] = True
+    return {"gate": gate, "balance": state["balance"]}
 
 
 def unlock_gate(state: dict, cfg: dict, gate_id: str) -> dict:
@@ -478,6 +499,11 @@ class Daemon:
 
             if cmd == "cancel":
                 result = cancel_gate(self.state, str(req.get("gate") or ""))
+                save_state(self.state, self.cfg)
+                return {"ok": True, **result}
+
+            if cmd == "grant":
+                result = grant_gate(self.state, str(req.get("gate") or ""))
                 save_state(self.state, self.cfg)
                 return {"ok": True, **result}
 
@@ -826,6 +852,12 @@ def cmd_credit(args) -> int:
     return 0
 
 
+def cmd_grant(args) -> int:
+    resp = call({"cmd": "grant", "gate": args.gate})
+    print(f"granted {resp['gate']['id']}")
+    return 0
+
+
 def cmd_abandon(args) -> int:
     resp = call({"cmd": "abandon", "session": args.session})
     print(f"abandoned {resp['session']['task']}")
@@ -900,6 +932,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--ref", default="")
     p.add_argument("--label", default="award")
     p.set_defaults(func=cmd_credit)
+
+    p = sub.add_parser("grant", help="open a gate without spending (quiet hours)")
+    p.add_argument("gate")
+    p.set_defaults(func=cmd_grant)
 
     p = sub.add_parser("abandon", help="stop a running task without credit")
     p.add_argument("session")

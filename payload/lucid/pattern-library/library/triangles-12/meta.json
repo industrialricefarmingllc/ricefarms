@@ -1,0 +1,25 @@
+{
+  "id": "triangles-12",
+  "title": "Triangles - 12",
+  "tags": [
+    "triangles"
+  ],
+  "mode": "fill",
+  "colors": 4,
+  "tile": {
+    "width": 200.0,
+    "height": 100.0
+  },
+  "geometry": {
+    "ink": 0.372,
+    "seam_ratio": 1.468,
+    "seam_step": 0.0938
+  },
+  "defaults": {
+    "scale": 512,
+    "opacity": 0.23
+  },
+  "source": "https://pattern.monster/triangles-12",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

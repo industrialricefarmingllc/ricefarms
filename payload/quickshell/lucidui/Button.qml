@@ -139,6 +139,14 @@ Item {
         border.width: btn.variant === "outlined" && !btn.selected ? 1 : 0
         border.color: btn.disabled ? Theme.alpha(Theme.text, Theme.disabledContainer) : Theme.outline
 
+        PrimaryGlow {
+            anchors.fill: parent
+            baseColor: btn.container
+            radius: parent.radius
+            smoothing: 0
+            active: !btn.disabled
+        }
+
         Behavior on radius {
             NumberAnimation {
                 duration: Theme.durFastSpatial

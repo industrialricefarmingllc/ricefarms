@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lucid.local/schema/emojis.schema.json",
+  "title": "lucid.social/emojis",
+  "description": "Every custom emoji the configured accounts can see, shaped for the launcher picker.",
+  "type": "object",
+  "required": ["schema", "schema_version", "generated_at", "generated_at_unix", "emojis"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "lucid.social/emojis" },
+    "schema_version": { "const": 2 },
+    "generated_at": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z$"
+    },
+    "generated_at_unix": { "type": "integer" },
+    "config_fingerprint": { "type": "string" },
+    "stale": { "type": "boolean" },
+    "emojis": { "type": "array", "items": { "$ref": "#/$defs/emoji" } },
+    "errors": { "type": "array", "items": { "type": "object" } },
+    "stats": {
+      "type": "object",
+      "properties": {
+        "accounts": { "type": "integer" },
+        "guilds": { "type": "integer" },
+        "emojis": { "type": "integer" }
+      }
+    }
+  },
+  "$defs": {
+    "emoji": {
+      "type": "object",
+      "required": ["id", "name", "guild_id", "guild", "animated", "image", "copy", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "guild_id": { "type": "string" },
+        "guild": { "type": "string" },
+        "animated": { "type": "boolean" },
+        "image": { "type": "string" },
+        "copy": { "type": "string" },
+        "source": { "type": "string" }
+      }
+    }
+  }
+}

@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import qs
+import qs.lucidui
 
 // the dock's right-click menu. it draws inside a layer window of its own, not a
 // popup, because hyprland only frosts layer surfaces
@@ -135,6 +136,15 @@ Item {
             target: contentRoot
             anchorY: 1
             frequency: 4.4
+        }
+
+        PatternOverlay {
+            anchors.fill: parent
+            radius: parent.radius
+            smoothing: 0
+            intensity: 0.6
+            surfaceFill: parent.color
+            allowed: menu.menuVisible
         }
 
         Column {

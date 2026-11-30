@@ -1,0 +1,25 @@
+{
+  "id": "circles-7",
+  "title": "Circles - 7",
+  "tags": [
+    "circles"
+  ],
+  "mode": "stroke",
+  "colors": 2,
+  "tile": {
+    "width": 60.0,
+    "height": 60.0
+  },
+  "geometry": {
+    "ink": 0.085,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 320,
+    "opacity": 0.3
+  },
+  "source": "https://pattern.monster/circles-7",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

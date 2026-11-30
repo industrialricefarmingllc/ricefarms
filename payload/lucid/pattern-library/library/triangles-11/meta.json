@@ -1,0 +1,25 @@
+{
+  "id": "triangles-11",
+  "title": "Triangles - 11",
+  "tags": [
+    "triangles"
+  ],
+  "mode": "fill",
+  "colors": 4,
+  "tile": {
+    "width": 100.0,
+    "height": 82.0
+  },
+  "geometry": {
+    "ink": 0.495,
+    "seam_ratio": 1.0,
+    "seam_step": 0.0156
+  },
+  "defaults": {
+    "scale": 437,
+    "opacity": 0.2
+  },
+  "source": "https://pattern.monster/triangles-11",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

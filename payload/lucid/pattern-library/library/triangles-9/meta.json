@@ -1,0 +1,25 @@
+{
+  "id": "triangles-9",
+  "title": "Triangles - 9",
+  "tags": [
+    "triangles"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 40.0,
+    "height": 80.0
+  },
+  "geometry": {
+    "ink": 0.514,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 213,
+    "opacity": 0.2
+  },
+  "source": "https://pattern.monster/triangles-9",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

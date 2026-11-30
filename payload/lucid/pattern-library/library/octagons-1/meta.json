@@ -1,0 +1,25 @@
+{
+  "id": "octagons-1",
+  "title": "Octagons - 1",
+  "tags": [
+    "octagons"
+  ],
+  "mode": "stroke-join",
+  "colors": 3,
+  "tile": {
+    "width": 40.0,
+    "height": 40.0
+  },
+  "geometry": {
+    "ink": 0.1,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 213,
+    "opacity": 0.3
+  },
+  "source": "https://pattern.monster/octagons-1",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

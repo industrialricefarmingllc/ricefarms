@@ -1,0 +1,27 @@
+{
+  "id": "terrazzo-1",
+  "title": "Terrazzo - 1",
+  "tags": [
+    "terrazzo",
+    "mosaic",
+    "tiles"
+  ],
+  "mode": "fill",
+  "colors": 5,
+  "tile": {
+    "width": 200.0,
+    "height": 200.0
+  },
+  "geometry": {
+    "ink": 0.355,
+    "seam_ratio": 1.426,
+    "seam_step": 0.0898
+  },
+  "defaults": {
+    "scale": 512,
+    "opacity": 0.23
+  },
+  "source": "https://pattern.monster/terrazzo-1",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

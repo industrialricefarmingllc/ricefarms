@@ -10,6 +10,7 @@ layout(std140, binding = 0) uniform buf {
     vec2 itemSize;
     vec2 center;
     float radius;
+    vec4 paperColor;
 };
 layout(binding = 1) uniform sampler2D wallpaperTex;
 
@@ -19,6 +20,6 @@ void main() {
     float a = 1.0 - smoothstep(max(0.0, radius - 1.0), radius + 1.0, d);
     if (a <= 0.001)
         discard;
-    vec4 c = texture(wallpaperTex, qt_TexCoord0);
-    fragColor = vec4(c.rgb * a, a * c.a) * qt_Opacity;
+    // The entry is a blank page: the drawing will put the wallpaper on it.
+    fragColor = vec4(paperColor.rgb * a, a) * qt_Opacity;
 }

@@ -1,0 +1,14 @@
+#!/usr/bin/python3
+"""Run lucid-social from a source checkout without installing it."""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from lucid_social.cli import main  # noqa: E402
+
+if __name__ == "__main__":
+    raise SystemExit(main())

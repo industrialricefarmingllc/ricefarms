@@ -1,0 +1,31 @@
+#!/bin/sh
+# Toggle Lucid's Reading Mode / e-ink shader from the shell.
+#
+# shader.lua owns the state machine and is reachable through Hyprland's Lua
+# evaluator. The evaled call writes ~/.cache/quickshell/reading_mode and syncs
+# the ambient e-ink helper, exactly like SUPER+K.
+#
+# Fallback: if the config has not been reloaded yet (no global LucidShader),
+# write the state and reload the Lua config once; shader.lua's config.reloaded
+# handler applies the same mode.
+set -u
+
+HOME_DIR="${HOME:-/home/nicerice}"
+STATE="$HOME_DIR/.cache/quickshell/reading_mode"
+
+if command -v hyprctl >/dev/null 2>&1; then
+    if hyprctl eval 'LucidShader.toggle("Reading Mode")' >/dev/null 2>&1; then
+        exit 0
+    fi
+fi
+
+if [ -f "$STATE" ] && [ "$(cat "$STATE" 2>/dev/null)" = "on" ]; then
+    printf '%s' off >"$STATE"
+else
+    printf '%s' on >"$STATE"
+fi
+
+if command -v hyprctl >/dev/null 2>&1; then
+    hyprctl reload >/dev/null 2>&1 || true
+fi
+exit 0

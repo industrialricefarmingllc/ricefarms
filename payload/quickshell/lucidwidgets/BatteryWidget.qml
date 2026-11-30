@@ -253,9 +253,9 @@ WidgetBody {
             RotationAnimation on rotation {
                 from: 0
                 to: 360
-                duration: 16000
+                duration: Theme.ms(16000)
                 loops: Animation.Infinite
-                running: w.charging && w.visible && !w.preview
+                running: w.charging && w.visible && !w.preview && Theme.animationsEnabled
             }
 
         }

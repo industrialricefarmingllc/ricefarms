@@ -1,0 +1,26 @@
+{
+  "id": "flower-7",
+  "title": "Flower - 7",
+  "tags": [
+    "flower",
+    "floral"
+  ],
+  "mode": "fill",
+  "colors": 4,
+  "tile": {
+    "width": 50.0,
+    "height": 50.0
+  },
+  "geometry": {
+    "ink": 0.272,
+    "seam_ratio": 0.114,
+    "seam_step": 0.0039
+  },
+  "defaults": {
+    "scale": 267,
+    "opacity": 0.25
+  },
+  "source": "https://pattern.monster/flower-7",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

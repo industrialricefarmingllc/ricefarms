@@ -106,10 +106,10 @@ WidgetBody {
     readonly property real manageHeaderH: w.manageCompact ? Theme.dp(28) : Theme.dp(32)
     readonly property real manageRowH: w.height < Theme.dp(150) ? Theme.dp(24) : (w.manageCompact ? Theme.dp(30) : Theme.dp(38))
     readonly property real manageFieldH: w.manageCompact ? Theme.dp(34) : Theme.dp(42)
-    // drives the little equaliser and the record; a clock for every face
-    // Kept as a constant: the timer that advanced it was removed so the card
-    // never repaints on its own. Bindings that read it stay at phase 0.
-    readonly property real pulse: 0
+    // drives the little equaliser, the record and the preview wave; a clock
+    // for every face. The 140 ms tick returns with the visual animations, but
+    // only while motion is on and the launcher is not covering the card.
+    property real pulse: 0
 
     onVariantChanged: {
         w.closeManage();
@@ -320,11 +320,16 @@ WidgetBody {
         }
     }
 
-    // The 140 ms pulse was the last thing still repainting this card: it
-    // advanced w.pulse at 7 Hz so the decorative bars and the preview wave
-    // moved. It is gone, so those bindings now sit at their t=0 phase. This
-    // timer dirties the fullscreen widget layer on every output the card is
-    // placed on, which is the cost we are removing.
+    // The decorative pulse: the little equaliser and the preview wave move at
+    // 7 Hz while the wallpaper has a voice. It is skipped entirely when the
+    // global motion switch is off (gt / Reduce motion) or the launcher hides
+    // the card, so the fast path costs nothing.
+    Timer {
+        interval: 140
+        repeat: true
+        running: w.playing && w.animationsAllowed && Theme.motionScale > 0 && !SpatialWall.launcherOpen
+        onTriggered: w.pulse += 0.24
+    }
 
     // ---- shared pieces -----------------------------------------------------
 
@@ -454,9 +459,10 @@ WidgetBody {
         height: d.diameter
 
         function wantBands() {
-            // The spectrum silhouette is gone, so this card no longer needs a
-            // cava process. Keep the function so existing callers stay valid.
-            return ;
+            if (Theme.motionScale <= 0 || !w.animationsAllowed || w.preview || !d.active || d.demandKey === "")
+                return ;
+
+            Cava.want(d.demandKey, d.bands);
         }
 
         function dropBands() {
@@ -496,10 +502,56 @@ WidgetBody {
         }
         Component.onCompleted: d.wantBands()
         Component.onDestruction: d.dropBands()
+        Connections {
+            target: Theme
+            function onMotionScaleChanged() {
+                if (Theme.motionScale > 0 && w.animationsAllowed)
+                    d.wantBands();
+                else
+                    d.dropBands();
+            }
+        }
+        Connections {
+            target: w
+            function onAnimationsAllowedChanged() {
+                if (w.animationsAllowed)
+                    d.wantBands();
+                else
+                    d.dropBands();
+            }
+        }
 
-        // The 40 ms tick that fed the spectrum silhouette is gone with it.
-        // This was the last per-frame path in the card: while cava had levels
-        // it rebuilt audioRadii -> audioPath -> the Shape 25 times a second.
+        // cava is fast; the silhouette only needs a calm 25 fps. Off with the
+        // global motion switch or while the launcher covers the card.
+        Timer {
+            interval: 40
+            repeat: true
+            running: (d.active || w.preview) && w.animationsAllowed && Theme.motionScale > 0 && !SpatialWall.launcherOpen
+            onTriggered: {
+                if (w.preview) {
+                    d.tick += 1;
+                    return ;
+                }
+                if (!d.active)
+                    return ;
+
+                var levels = Cava.levels;
+                if (levels.length === 0) {
+                    if (d.levelsCache.length > 0) {
+                        d.levelsCache = [];
+                        d.tick += 1;
+                    }
+                    return ;
+                }
+                if (Cava.active) {
+                    d.levelsCache = levels;
+                    d.tick += 1;
+                } else if (d.levelsCache.length > 0) {
+                    d.levelsCache = [];
+                    d.tick += 1;
+                }
+            }
+        }
 
         Rectangle {
             anchors.fill: parent
@@ -507,6 +559,14 @@ WidgetBody {
             color: Theme.surfaceHigh
             border.width: 1
             border.color: Theme.outline
+
+            PatternOverlay {
+                anchors.fill: parent
+                radius: parent.radius
+                smoothing: 0
+                intensity: 0.7
+                surfaceFill: parent.color
+            }
         }
 
         Repeater {
@@ -543,18 +603,51 @@ WidgetBody {
 
             }
 
-            // No idle rotation. A 28 s turn moves ~0.2° per frame, so it
-            // re-rendered this card (and therefore the whole lucid-widgets
-            // surface) on every frame while audio played. Measured: a small
-            // surface and a fullscreen one cost the same, so the damage rate,
-            // not the surface size, is what has to go. The disc stays still.
+            RotationAnimator {
+                target: dots
+                from: 0
+                to: 360
+                duration: Theme.ms(28000)
+                loops: Animation.Infinite
+                running: d.spinning && w.animationsAllowed && Theme.motionScale > 0 && !SpatialWall.launcherOpen
+            }
 
         }
 
-        // The spectrum silhouette lived here. It was a Shape with a 4x MSAA
-        // layer whose PathSvg was rebuilt from cava's levels; both it and the
-        // 40 ms tick that drove it are removed so the card never repaints
-        // itself. Track title, state and controls are untouched.
+        // the second circle: a loading-indicator-like silhouette whose edge is
+        // the live output spectrum, sitting behind the middle shape
+        Shape {
+            id: audioShape
+
+            anchors.centerIn: parent
+            width: d.audioSize
+            height: width
+            rotation: 0
+            visible: (d.active || w.preview) && w.animationsAllowed && Theme.motionScale > 0
+            preferredRendererType: Shape.CurveRenderer
+            layer.enabled: visible
+            layer.samples: 4
+
+            RotationAnimator on rotation {
+                from: 0
+                to: 360
+                duration: Theme.ms(32000)
+                loops: Animation.Infinite
+                running: d.spinning && w.animationsAllowed && Theme.motionScale > 0 && !SpatialWall.launcherOpen
+            }
+
+            ShapePath {
+                fillColor: Theme.tertiary
+                strokeColor: "transparent"
+                strokeWidth: 0
+
+                PathSvg {
+                    path: d.audioPath
+                }
+
+            }
+
+        }
 
         MaterialShape {
             id: label
@@ -616,7 +709,7 @@ WidgetBody {
 
                         Behavior on height {
                             NumberAnimation {
-                                duration: 120
+                                duration: Theme.ms(120)
                                 easing.type: Easing.OutCubic
                             }
 
@@ -857,6 +950,14 @@ WidgetBody {
             fillColor: w.panelFill
             smoothing: Prefs.squircleF
 
+            PatternOverlay {
+                anchors.fill: parent
+                radius: parent.radius
+                smoothing: Prefs.squircleF
+                intensity: 0.7
+                surfaceFill: parent.fillColor
+            }
+
             Column {
                 anchors.fill: parent
                 anchors.margins: Theme.dp(14)
@@ -1065,6 +1166,14 @@ WidgetBody {
             radius: Theme.dp(18)
             fillColor: w.panelFill
             smoothing: Prefs.squircleF
+
+            PatternOverlay {
+                anchors.fill: parent
+                radius: parent.radius
+                smoothing: Prefs.squircleF
+                intensity: 0.7
+                surfaceFill: parent.fillColor
+            }
 
             Disc {
                 active: w.live && w.panel && !w.manageOpen

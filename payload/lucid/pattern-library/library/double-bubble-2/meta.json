@@ -1,0 +1,25 @@
+{
+  "id": "double-bubble-2",
+  "title": "Double Bubble - 2",
+  "tags": [
+    "double bubbles"
+  ],
+  "mode": "stroke",
+  "colors": 3,
+  "tile": {
+    "width": 60.0,
+    "height": 60.0
+  },
+  "geometry": {
+    "ink": 0.145,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 320,
+    "opacity": 0.29
+  },
+  "source": "https://pattern.monster/double-bubble-2",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

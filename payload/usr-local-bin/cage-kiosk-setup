@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+import subprocess, json, time, sys
+def run(cmd):
+    try: return subprocess.check_output(cmd, shell=True, stderr=subprocess.STDOUT, timeout=5).decode()
+    except: return None
+# Wait for wayland
+for _ in range(20):
+    if run("wlr-randr 2>&1 | head -n 1 | grep -q Output") is not None or run("swaymsg -t get_outputs 2>&1 | grep -q name") is not None:
+        break
+    time.sleep(0.3)
+# Try wlr-randr and swaymsg both for cage/sway
+# Use wlr-randr if available (cage), else swaymsg
+outputs_raw = run("wlr-randr --json 2>&1")
+if outputs_raw and "DP-" in outputs_raw:
+    try:
+        import json
+        outs=json.loads(outputs_raw)
+        for o in outs:
+            name=o['name']; w=o['modes'][0]['width'] if 'modes' in o else 1920
+            # Detect 4K vs 1440p by width
+            if w==3840:
+                run(f"wlr-randr --output {name} --scale 1.65 2>&1 | head")
+            elif w==2560:
+                run(f"wlr-randr --output {name} --scale 1.375 2>&1 | head")
+    except: pass
+else:
+    # Fallback to swaymsg if wlr-randr not json
+    raw=run("swaymsg -t get_outputs 2>&1")
+    try:
+        import json
+        outs=json.loads(raw) if raw else []
+        for o in outs:
+            name=o['name']; w=o['current_mode']['width']
+            scale=1.65 if w==3840 else 1.375 if w==2560 else 1.1
+            run(f"swaymsg 'output {name} scale {scale}' 2>&1 | head")
+    except: pass

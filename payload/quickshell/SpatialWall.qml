@@ -24,6 +24,8 @@ Singleton {
     readonly property string assetsScript: home + "/.config/quickshell/luciddocks/spatial-assets.py"
     readonly property string depthScript: home + "/.config/quickshell/luciddocks/depth-engine.py"
     readonly property string prepScript: home + "/.config/quickshell/luciddocks/spatial-prep.py"
+    // CUDA 12 ONNX Runtime when the venv is ready, else the system Python.
+    readonly property string ortPython: home + "/.config/quickshell/luciddocks/ort-python.sh"
     readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
     readonly property string progressPath: runtimeDir + "/lucid-spatial-depth.json"
     readonly property string pauseMarker: runtimeDir + "/lucid-spatial-paused"
@@ -34,6 +36,12 @@ Singleton {
     readonly property bool isScene: root.sourcePath.indexOf("skwd:we:") === 0
         || root.sourcePath.indexOf("/431960/") !== -1
         || (root.entry && String(root.entry.kind || "") === "we")
+        // sourcePath can still be a stale requested still while SkwdWall has
+        // already moved to a scene/video. That left the old spatial layer on
+        // the main output, covering the new wallpaper on only that monitor.
+        || SkwdWall.currentKind === "we"
+        || SkwdWall.currentPath.indexOf("skwd:we:") === 0
+        || SkwdWall.currentPath.indexOf("/431960/") !== -1
     readonly property bool enabled: Prefs.spatialWallpapers && !root.isScene
 
     readonly property string currentPath: {
@@ -75,6 +83,10 @@ Singleton {
     property string mattePath: ""
     property string influencePath: ""
     property string segmentation: ""
+    // "none" means the picture has no separable foreground (landscape,
+    // abstract art). The depth mesh still draws the whole image, but the
+    // widget subject cutout has nothing to paint, so it stays unmapped.
+    readonly property bool hasSubject: root.segmentation !== "none"
     property int sourceWidth: 0
     property int sourceHeight: 0
     // Assets being prepared for the next wallpaper. The renderer keeps using
@@ -227,6 +239,35 @@ Singleton {
         return special && String(workspace.name || "") === String(special.name || "");
     }
 
+    // True when any mapped client window lives on the screen's active
+    // workspace. This is deliberately broader than screenHasFocusedWindow():
+    // a windowed app still means the user is working on that workspace, so the
+    // wallpaper should hold its last 3D frame instead of animating behind it.
+    function screenHasWindow(screen) {
+        root.focusRevision;
+        if (!screen || !Hyprland.toplevels)
+            return false;
+        const monitor = Hyprland.monitorFor(screen);
+        if (!monitor || !monitor.activeWorkspace)
+            return false;
+        const wsId = monitor.activeWorkspace.id;
+        const list = Hyprland.toplevels.values;
+        for (let i = 0; i < list.length; i++) {
+            const t = list[i];
+            const info = t ? t.lastIpcObject : null;
+            if (!info || info.hidden || info.mapped === false)
+                continue;
+            if (!info.size || info.size[0] <= 0 || info.size[1] <= 0)
+                continue;
+            const cls = String(info.class || info.initialClass || "");
+            if (cls === "org.quickshell" || cls === "quickshell")
+                continue;
+            if (info.workspace && info.workspace.id === wsId)
+                return true;
+        }
+        return false;
+    }
+
     readonly property bool allScreensFocused: {
         root.focusRevision;
         const screens = Quickshell.screens;
@@ -250,6 +291,7 @@ Singleton {
         for (const key in root.surfaceReady)
             next[key] = root.surfaceReady[key];
         next[name] = ready === true;
+        if (ready === true)
         root.surfaceReady = next;
         root.surfaceRevision++;
     }
@@ -495,7 +537,10 @@ Singleton {
     function syncBackend() {
         if (!SkwdWall.enabled)
             return ;
-        const want = root.playbackActive;
+        // A reveal is a fullscreen opaque animation: skwd's Vulkan wallpaper
+        // cannot be seen underneath and its renderer competes for the GPU.
+        // Hold it for the duration, then hand the screen back.
+        const want = root.playbackActive || Theme.revealActive;
         if (want === root.backendPaused)
             return ;
         root.backendPaused = want;
@@ -534,6 +579,13 @@ Singleton {
             root.reload();
     }
     onPlaybackActiveChanged: root.syncBackend()
+    Connections {
+        target: Theme
+
+        function onRevealActiveChanged() {
+            root.syncBackend();
+        }
+    }
 
     Component.onCompleted: {
         if (!root.enabled)
@@ -781,7 +833,9 @@ Singleton {
         property string image: ""
         property int gen: 0
 
-        command: ["/usr/bin/nice", "-n", "19", "/usr/bin/python3", root.depthScript,
+        // On-demand spatial work gates the reveal, so it runs at normal
+        // priority. Only the background warm sweep stays at nice 19.
+        command: [root.ortPython, root.depthScript,
             "--image", depthProc.image, "--model", Prefs.spatialDepthModel,
             "--progress", root.progressPath]
         environment: ({
@@ -806,7 +860,7 @@ Singleton {
         property string depth: ""
         property int gen: 0
 
-        command: ["/usr/bin/nice", "-n", "19", "/usr/bin/python3", root.prepScript,
+        command: [root.ortPython, root.prepScript,
             "--image", prepProc.image, "--depth", prepProc.depth]
         running: false
         stdout: StdioCollector {

@@ -1,0 +1,26 @@
+{
+  "id": "flower-2",
+  "title": "Flower - 2",
+  "tags": [
+    "flower",
+    "floral"
+  ],
+  "mode": "stroke",
+  "colors": 3,
+  "tile": {
+    "width": 20.0,
+    "height": 20.0
+  },
+  "geometry": {
+    "ink": 0.289,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 128,
+    "opacity": 0.25
+  },
+  "source": "https://pattern.monster/flower-2",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

@@ -142,10 +142,19 @@ WidgetBody {
         path: Quickshell.env("HOME") + "/.cache/current_wallpaper"
         blockLoading: true
         printErrors: false
-        watchChanges: true
+        watchChanges: !Theme.revealActive
         onFileChanged: wallFile.reload()
         onLoaded: w.wallpaper = wallFile.text().trim()
         onLoadFailed: w.wallpaper = ""
+    }
+
+    Connections {
+        target: Theme
+
+        function onRevealActiveChanged() {
+            if (!Theme.revealActive)
+                wallFile.reload();
+        }
     }
 
     Timer {

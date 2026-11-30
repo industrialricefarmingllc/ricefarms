@@ -1,0 +1,27 @@
+{
+  "id": "christmas-tree-1",
+  "title": "Christmas Tree - 1",
+  "tags": [
+    "christmas",
+    "tree",
+    "holidays"
+  ],
+  "mode": "fill",
+  "colors": 5,
+  "tile": {
+    "width": 80.0,
+    "height": 70.0
+  },
+  "geometry": {
+    "ink": 0.272,
+    "seam_ratio": 1.232,
+    "seam_step": 0.0156
+  },
+  "defaults": {
+    "scale": 373,
+    "opacity": 0.25
+  },
+  "source": "https://pattern.monster/christmas-tree-1",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

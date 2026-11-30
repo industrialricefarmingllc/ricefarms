@@ -275,7 +275,7 @@ Singleton {
     Timer {
         interval: 1000
         repeat: true
-        running: true
+        running: !Theme.revealActive
         onTriggered: root.check()
     }
 

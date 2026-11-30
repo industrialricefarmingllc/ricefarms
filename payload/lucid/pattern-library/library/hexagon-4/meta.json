@@ -1,0 +1,25 @@
+{
+  "id": "hexagon-4",
+  "title": "Hexagon - 4",
+  "tags": [
+    "hexagon"
+  ],
+  "mode": "fill",
+  "colors": 2,
+  "tile": {
+    "width": 58.0,
+    "height": 66.981
+  },
+  "geometry": {
+    "ink": 0.76,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 309,
+    "opacity": 0.14
+  },
+  "source": "https://pattern.monster/hexagon-4",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

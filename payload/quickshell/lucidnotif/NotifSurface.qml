@@ -1,5 +1,6 @@
 import QtQuick
 import qs
+import qs.lucidui
 
 // a card in the shade: its own surface, swipes sideways to dismiss
 Item {
@@ -34,6 +35,14 @@ Item {
         color: item.arrivalGlow > 0 ? Theme._mix(Theme.bgHover, body.tint, item.arrivalGlow * 0.3) : Theme.bgHover
         opacity: 1 - Math.min(0.85, Math.abs(x) / (item.width * 0.8))
         clip: true
+
+        PatternOverlay {
+            anchors.fill: parent
+            radius: parent.radius
+            smoothing: 0
+            intensity: 0.7
+            surfaceFill: parent.color
+        }
 
         NotifCard {
             id: body

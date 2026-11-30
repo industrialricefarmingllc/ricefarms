@@ -27,6 +27,9 @@ Singleton {
     property var region: null
     property bool mic: false
     property bool system: true
+    // paint the pointer into the recording; takes effect on the next take, or
+    // immediately from the pill by restarting the current part
+    property bool cursor: Prefs.recordCursor
     // the finished file, once there is one
     property string file: ""
     property string lastError: ""
@@ -57,6 +60,7 @@ Singleton {
     signal showRequested()
     signal saved(string file, int seconds)
     signal failed(string why)
+    signal cursorToggled()
 
     function clock(sec) {
         const s = Math.max(0, Math.floor(sec));
@@ -220,6 +224,17 @@ Singleton {
             root.persist();
         });
 
+    }
+
+    // The pointer is a capture-session option, so the shell restarts the
+    // current part when this changes mid-take (see SnapOverlay).
+    function setCursor(on) {
+        if (root.cursor === on)
+            return ;
+
+        root.cursor = on;
+        Prefs.recordCursor = on;
+        root.cursorToggled();
     }
 
     function partPath(n) {

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import qs
@@ -33,6 +34,12 @@ WidgetBody {
     }
 
     readonly property string home: Quickshell.env("HOME")
+    // Diagnostics target for `qs ipc`, unique per output.
+    readonly property string ipcTarget: {
+        var board = w.host ? w.host.board : null;
+        var screen = board ? String(board.screenName || "") : "";
+        return screen !== "" ? "social-" + screen.toLowerCase() : "social";
+    }
     readonly property string service: {
         var configured = Quickshell.env("LUCID_SOCIAL_BIN");
         if (configured !== undefined && configured !== null && String(configured) !== "")
@@ -42,7 +49,7 @@ WidgetBody {
     }
     readonly property string schemaFeed: "lucid.social/feed"
     readonly property int schemaVersion: 2
-    readonly property int feedLimit: 20
+    readonly property int feedLimit: 4
     // Search pages stay small so a deep X page only has to collect what the
     // card will show instead of the whole profile tail.
     readonly property int searchPageLimit: 60
@@ -68,6 +75,7 @@ WidgetBody {
     property bool feedDirty: false
     property bool feedDirtyRefresh: false
     property bool feedAppend: false
+    property bool feedAutoFilled: false
     property bool feedLoadingMore: false
     property bool feedAtEnd: false
     property bool feedMorePending: false
@@ -76,15 +84,64 @@ WidgetBody {
     // While the feed is being scrolled, the response is parked here and
     // applied once the list has been still for a moment.
     property bool feedScrolling: false
+    // The open thread is a plain Flickable over a Repeater, so its decorative
+    // layers are never recycled. Pause them for the same window the feed uses,
+    // otherwise every comment shader repaints on each scroll frame.
+    property bool threadScrolling: false
     property string pendingFeedText: ""
     // The main feed keeps refreshing while a thread is open. Remember what
     // the reader was looking at so closing the thread returns there instead
     // of to a position that the background model updates have moved.
     property var feedReturnAnchor: null
+    property double lastFeedLoadCheck: 0
     // Bumped when the feed model is replaced underneath an anchor restore
     // (opening/closing a profile), so a stale callLater cannot move the list.
     property int feedScrollEpoch: 0
     property bool pickerOpen: false
+    // Companion card support. The Social card is the only thing that can see
+    // the feed, so it publishes people and the selected person's status to the
+    // global SocialCompanion singleton.
+    readonly property string companionScreen: {
+        var board = w.host ? w.host.board : null;
+        return board ? String(board.screenName || "") : "";
+    }
+    readonly property bool companionPickerHost: w.live && !w.preview
+        && SocialCompanion.pickerOpen
+        && SocialCompanion.pickerScreen === w.companionScreen
+        && SocialCompanion.pickerHostUid === w.uid
+    property real companionPickerReveal: w.companionPickerHost ? 1 : 0
+    property var companionPresence: ({})
+    property bool companionPresenceLive: false
+    property double companionPresenceAt: 0
+    // Stable people roster: the current feed page plus people seen earlier in
+    // this session, pruned when their source or every stream is switched off.
+    property var companionRoster: ({})
+    // Friends and DM recipients fetched from the service; merged into the
+    // roster even when they have no recent post in the loaded feed.
+    property var companionContacts: ({})
+    property var companionContactsNext: ({})
+    property double companionContactsAt: 0
+    property bool companionContactsLoading: false
+    property string companionPickerQuery: ""
+    property bool companionPickerWasHost: false
+    // Presence also drives the feed/picker rings, not just the companion
+    // cards. Poll it whenever this Social card is live; gating it on a person
+    // widget left the status stale (or forever absent) after a restart.
+    readonly property bool companionPollActive: w.live && !w.preview
+    // Contacts are a heavier source fetch; keep the periodic refresh tied to
+    // an actual companion card. The first load still happens with the feed.
+    readonly property bool companionActive: w.live && !w.preview
+        && w.companionScreen !== ""
+        && SocialCompanion.companionOn(w.companionScreen)
+
+    Behavior on companionPickerReveal {
+        NumberAnimation {
+            duration: w.companionPickerHost ? Theme.durEnter : Theme.durExit
+            easing.type: Easing.Bezier
+            easing.bezierCurve: Theme.curveDefaultSpatial
+        }
+    }
+
     property bool newPostOpen: false
     property var sendTargets: []
     // Channel rows are checkboxes. The first one is also the primary target:
@@ -104,8 +161,13 @@ WidgetBody {
     property string newPostLocalId: ""
     property string newPostBody: ""
     property var newPostImages: []
+    property bool profileDmLoading: false
+    property bool pendingProfileDm: false
     property string detailId: ""
     property var detailPost: null
+    // The source of the open thread, kept as a separate scalar so replacing
+    // detailPost from a feed/thread refresh does not invalidate commentView.
+    property string detailSource: ""
     property var comments: []
     property bool commentsLoading: false
     property string commentsError: ""
@@ -117,11 +179,6 @@ WidgetBody {
     property bool contextGrouped: false
     property int contextSeq: 0
     property int pendingContextSeq: 0
-    property real contextHeightBefore: 0
-    property real contextYBefore: 0
-    property real contextAnchorY: 0
-    property real contextAnchorHeight: 0
-    property bool contextAnchorPending: false
     property bool threadOpening: false
     property bool threadLoaded: false
     property bool contextLoaded: false
@@ -132,18 +189,19 @@ WidgetBody {
     property bool threadUserScrolled: false
     property int threadLimit: 20
     property bool nestedFilled: false
-    property bool threadHoldPosition: false
-    property var threadAnchor: null
-    property real threadReloadOffset: -1
-    property real threadReloadUntil: 0
-    // The comment a send should reveal. The row can be a group whose height
-    // grows after the first layout, so a second alignment runs once it settles.
-    property var threadScrollTarget: null
+    // The row under the viewport. Every content-height change restores this
+    // instead of guessing from bottom offsets, so loading, media growth and
+    // regrouped comments cannot move unrelated content.
+    property var threadViewAnchor: null
+    property bool threadAnchorRestoring: false
+    // Last time the reader moved the thread by hand. A content-height restore
+    // inside this window would undo that gesture.
+    property double lastThreadScrollAt: 0
     // Replies to a reply stay hidden until their parent is explicitly expanded.
     property int branchPreviewLimit: 0
     property var expandedBranches: ({})
     readonly property var groupedComments: {
-        if (w.detailPost === null || w.detailPost.source !== "discord")
+        if (w.detailSource !== "discord")
             return w.comments;
         return w.groupComments(w.comments);
     }
@@ -195,8 +253,12 @@ WidgetBody {
     // The exact texture the card already decoded, painted under the full-res
     // image while that one loads.
     property string mediaViewerPreviewSource: ""
+    property bool mediaViewerSpatialAvatar: false
+    property var mediaViewerAuthor: null
+    property string mediaViewerSource: ""
     property real mediaViewerPreviewWidth: 0
     property real mediaViewerPreviewHeight: 0
+    property real mediaViewerMaxSize: 0
     property rect mediaViewerClip: Qt.rect(0, 0, 0, 0)
     property string discordEventChannel: ""
     property string discordEventSlug: ""
@@ -235,12 +297,24 @@ WidgetBody {
     property string profileChannel: ""
     property string profileGuild: ""
     property string profileUserId: ""
+    property bool profileIsServer: false
     property bool profileBusy: false
     property real profileHeaderHeight: 0
     property bool profileFollowing: false
     property bool profileFollowBusy: false
     property string profileError: ""
     property bool pendingProfileTarget: false
+    // A companion profile request carries the avatar's starting rectangle; the
+    // profile header supplies the target once it has been laid out.
+    property var pendingProfileFlight: null
+    property var pendingProfileFlightAuthor: null
+    property bool profileAvatarFlight: false
+    property int profileFlightTries: 0
+    property int profileFlightGeneration: 0
+    // The profile header lives in its own Component, so it publishes its
+    // avatar item here for the shared-element flight.
+    property Item profileAvatarItem: null
+    property Item profileAvatarMeshItem: null
     readonly property bool profileOpen: w.profileAuthor !== null
     readonly property color profileTint: {
         var value = String((w.profileMeta || {}).accent_color || "");
@@ -318,13 +392,7 @@ WidgetBody {
         }
         // The service already merges by time; doing it again here keeps the
         // card correct if a source ever returns streams in a different order.
-        out.sort((a, b) => {
-            var when = w.feedTime(b) - w.feedTime(a);
-            if (when !== 0)
-                return when;
-            var aid = String(a.id), bid = String(b.id);
-            return bid < aid ? -1 : (bid > aid ? 1 : 0);
-        });
+        w.sortFeedPosts(out);
         var query = w.searchQuery.trim();
         if (query === "")
             return w.filterProfile(out);
@@ -382,13 +450,7 @@ WidgetBody {
                 combinedItem = Object.assign({}, combinedItem, w.optimisticLikes[id]);
             combined.push(combinedItem);
         }
-        combined.sort((a, b) => {
-            var when = w.feedTime(b) - w.feedTime(a);
-            if (when !== 0)
-                return when;
-            var aid = String(a.id), bid = String(b.id);
-            return bid < aid ? -1 : (bid > aid ? 1 : 0);
-        });
+        w.sortFeedPosts(combined);
         return combined;
     }
     readonly property var feedValues: {
@@ -516,6 +578,8 @@ WidgetBody {
         return out;
     }
     readonly property bool detailOpen: w.detailId !== ""
+    readonly property bool detailSynthetic: w.detailPost !== null
+        && w.detailPost.ref !== undefined && w.detailPost.ref.synthetic === true
     readonly property real pickerReveal: w.pickerOpen ? 1 : 0
     readonly property real detailReveal: w.detailOpen ? 1 : 0
     readonly property int activeStreams: w.countActiveStreams()
@@ -674,27 +738,43 @@ WidgetBody {
         "rule": Theme.toHex(Theme.outline)
     })
 
-    function emojiRich(value, size) {
-        return SocialEmoji.rich(value, size, w.emojiBase, w.markdownColors, Math.max(1, size - 2));
+    function emojiRich(value, size, colors) {
+        return SocialEmoji.rich(value, size, w.emojiBase, w.markdownStyle(colors), Math.max(1, size - 2));
+    }
+
+    // Cards with a cover image carry their own ink. Merge those overrides into
+    // the shared palette so a quote bar and its text stay readable on the
+    // picture instead of keeping the theme colours.
+    function markdownStyle(overrides) {
+        var style = {};
+        for (var key in w.markdownColors)
+            style[key] = w.markdownColors[key];
+        if (overrides) {
+            for (var name in overrides) {
+                if (overrides[name] !== undefined && overrides[name] !== "")
+                    style[name] = overrides[name];
+            }
+        }
+        return style;
     }
 
     // Discord bodies: Twemoji for Unicode, the CDN image for <:name:id> tags,
     // and the CDN image for Vencord/Equicord FakeNitro links. `linkify` also
     // keeps ordinary URLs clickable in the post cards.
-    function discordRich(value, size, linkify, linkColor) {
-        return SocialEmoji.discord(value, size, w.emojiBase, w.emojiTransparent, linkify, linkColor, true, w.markdownColors, Math.max(1, size - 2));
+    function discordRich(value, size, linkify, linkColor, colors) {
+        return SocialEmoji.discord(value, size, w.emojiBase, w.emojiTransparent, linkify, linkColor, true, w.markdownStyle(colors), Math.max(1, size - 2));
     }
 
     // Compact snippet text (comment previews): emoji images, but no jumbo.
     // Animated emoji use their first frame because there is no overlay here.
-    function previewRich(value, size) {
-        return SocialEmoji.discord(value, size, w.emojiBase, "", false, "#000000", false, w.markdownColors, Math.max(1, size - 2));
+    function previewRich(value, size, colors) {
+        return SocialEmoji.discord(value, size, w.emojiBase, "", false, "#000000", false, w.markdownStyle(colors), Math.max(1, size - 2));
     }
 
     // Like discordRich, but also reports every emitted image in document
     // order so SocialBody can overlay live GIFs on animated custom emoji.
-    function discordParts(value, size, linkify, linkColor) {
-        return SocialEmoji.discordParts(value, size, w.emojiBase, w.emojiTransparent, linkify, linkColor, true, w.markdownColors, Math.max(1, size - 2));
+    function discordParts(value, size, linkify, linkColor, colors) {
+        return SocialEmoji.discordParts(value, size, w.emojiBase, w.emojiTransparent, linkify, linkColor, true, w.markdownStyle(colors), Math.max(1, size - 2));
     }
 
     // A FakeNitro emoji link is the emoji itself. Media parsers must leave it
@@ -835,6 +915,19 @@ WidgetBody {
         if (JSON.stringify(a.media || []) !== JSON.stringify(b.media || []))
             return false;
         if (Number(a.comment_count || 0) !== Number(b.comment_count || 0))
+            return false;
+        // A preview row is not authoritative. If the fetched thread knows
+        // this comment is the reader's own (or has a different author), keep
+        // the server row instead of substituting the stale preview copy.
+        var aMine = (a.ref || {}).mine === true;
+        var bMine = (b.ref || {}).mine === true;
+        if (aMine !== bMine)
+            return false;
+        var aAuthor = a.author || ({});
+        var bAuthor = b.author || ({});
+        var aKey = String(aAuthor.id || aAuthor.handle || aAuthor.display_name || "");
+        var bKey = String(bAuthor.id || bAuthor.handle || bAuthor.display_name || "");
+        if (aKey !== bKey)
             return false;
         return true;
     }
@@ -1163,6 +1256,108 @@ WidgetBody {
         return isFinite(value) ? value : 0;
     }
 
+    // Cheap identity for "did this post actually change?". The refresh path
+    // used to JSON.stringify every loaded post on every gateway event, which
+    // turns a 1 s live refresh into a main-thread stall. Compare only the
+    // fields a card renders or sorts by instead.
+    function feedItemStamp(item) {
+        if (!item)
+            return "";
+        var extra = item.extra || ({});
+        var latest = extra.latest || ({});
+        var stats = item.stats || ({});
+        var ref = item.ref || ({});
+        return [
+            String(item.id || ""),
+            String(item.created_at || ""),
+            String(item.title || ""),
+            String(item.body || ""),
+            String(item.comment_count === undefined ? "" : item.comment_count),
+            String(stats.comments === undefined ? "" : stats.comments),
+            String(stats.likes === undefined ? "" : stats.likes),
+            String(stats.reposts === undefined ? "" : stats.reposts),
+            String(latest.created_at || ""),
+            String(extra.presence || ""),
+            String(ref.message_id || ""),
+            String((ref.message_ids || []).length),
+            String((item.stream_ids || []).join(",")),
+            String((item.media || []).length),
+            String((item.body_segments || []).length),
+            String((item.comments_preview || []).length),
+            String((item.reactions || []).length)
+        ].join("\u0001");
+    }
+
+    // A coalesced Discord group paints its later messages in its own body and
+    // previews. The locally posted copy of one of those messages must not stay
+    // in the list as a second card once the group catches up.
+    function feedMessageIds(item) {
+        var ref = (item || {}).ref || {};
+        var ids = {};
+        var list = (ref.message_ids || []).slice();
+        if (ref.message_id)
+            list.push(String(ref.message_id));
+        for (var s = 0; s < (ref.segment_ids || []).length; s++)
+            list.push(String(ref.segment_ids[s]));
+        for (var p = 0; p < (item.comments_preview || []).length; p++) {
+            var comment = item.comments_preview[p] || {};
+            var cref = comment.ref || {};
+            if (cref.message_id)
+                list.push(String(cref.message_id));
+            for (var m = 0; m < (cref.message_ids || []).length; m++)
+                list.push(String(cref.message_ids[m]));
+        }
+        for (var i = 0; i < list.length; i++)
+            ids[String(list[i])] = true;
+        return ids;
+    }
+
+    function dropCoveredGroups(list) {
+        var groups = {};
+        var holders = {};
+        for (var i = 0; i < list.length; i++) {
+            var item = list[i];
+            if (!item || !item.id)
+                continue;
+            var source = String(item.source || String(item.id).split("/", 1)[0]);
+            if (source !== "discord")
+                continue;
+            var ids = w.feedMessageIds(item);
+            groups[item.id] = ids;
+            for (var id in ids) {
+                if (!holders[id])
+                    holders[id] = {};
+                holders[id][item.id] = true;
+            }
+        }
+        var out = [];
+        for (var j = 0; j < list.length; j++) {
+            var value = list[j];
+            var keys = value && value.id ? groups[value.id] : null;
+            if (keys && Object.keys(keys).length > 0) {
+                var covered = true;
+                for (var key in keys) {
+                    var owners = holders[key] || {};
+                    var other = false;
+                    for (var owner in owners) {
+                        if (owner !== String(value.id)) {
+                            other = true;
+                            break;
+                        }
+                    }
+                    if (!other) {
+                        covered = false;
+                        break;
+                    }
+                }
+                if (covered)
+                    continue;
+            }
+            out.push(value);
+        }
+        return out;
+    }
+
     function count(value) {
         var number = Number(value);
         if (!isFinite(number) || number < 0)
@@ -1317,15 +1512,23 @@ WidgetBody {
     }
 
     Component.onCompleted: w.boot()
+    Component.onDestruction: SocialCompanion.releaseHost(w.uid)
     onLiveChanged: {
-        if (w.live)
+        if (w.live) {
             w.boot();
-
+            w.publishCompanion();
+            SocialCompanion.claimHost(w.uid, w.companionScreen);
+        } else {
+            SocialCompanion.releaseHost(w.uid);
+        }
     }
     // Looking at the card is a request for what is current: refresh on entry
     // and keep a three-second cache-read loop while the pointer is here.
     onHoveredChanged: {
-        if (w.hovered && w.live && !w.preview && w.booted && !feedProc.running && !w.feedBusy())
+        if (!w.hovered || !w.live)
+            return ;
+        SocialCompanion.claimHost(w.uid, w.companionScreen);
+        if (!w.preview && w.booted && !feedProc.running && !w.feedBusy())
             w.loadFeed(true, false, true);
     }
     onSearchQueryChanged: {
@@ -1422,11 +1625,12 @@ WidgetBody {
     }
 
     Timer {
-        interval: 3000
+        interval: 10000
         repeat: true
-        // Keep what is on screen current. --refresh only touches the network
-        // when a source is past its own TTL, so this is a cache read most of
-        // the time; the UI still catches every change within three seconds.
+        // A hover cache poll used to run every 3 s. New Discord messages already
+        // arrive through the gateway debounce and every source has a 60 s
+        // refresh, so 10 s keeps the UI current without re-parsing and
+        // diffing the feed 20 times a minute.
         running: w.live && !w.preview && w.booted && w.hovered && w.service !== ""
         onTriggered: {
             if (!feedProc.running && !w.feedBusy())
@@ -1477,6 +1681,25 @@ WidgetBody {
     }
 
     Timer {
+        id: threadScrollQuiet
+
+        interval: 700
+        onTriggered: {
+            if (detailScroll.moving || detailScroll.flicking || detailWheel.running) {
+                restart();
+                return ;
+            }
+            w.threadScrolling = false;
+            if (w.pendingThreadText !== "") {
+                var text = w.pendingThreadText;
+                var seq = w.pendingThreadSeq;
+                w.pendingThreadText = "";
+                w.applyThread(text, seq);
+            }
+        }
+    }
+
+    Timer {
         id: hiddenRefresh
 
         interval: 400
@@ -1494,6 +1717,26 @@ WidgetBody {
             var now = Date.now();
             if (!w.discordEventRelevant(w.discordEventSlug, w.discordEventChannel))
                 return ;
+            // The open thread has its own live source: a gateway message in
+            // its channel should appear now, not after the 9 s poll.
+            if (w.detailOpen && w.detailPost !== null
+                    && w.detailPost.source === "discord") {
+                var threadRef = w.detailPost.ref || ({});
+                if (String(threadRef.channel_id || "") === String(w.discordEventChannel || "")
+                        && String(threadRef.account || "") === String(w.discordEventSlug || "")) {
+                    // A burst of gateway messages must not spawn one full
+                    // thread rebuild per message. Coalesce them; the trailing
+                    // timer makes sure the last message still lands.
+                    var wait = 700 - (now - w.lastThreadRefresh);
+                    if (wait > 0) {
+                        threadRefreshDelay.interval = Math.max(80, wait);
+                        threadRefreshDelay.restart();
+                    } else {
+                        w.lastThreadRefresh = now;
+                        w.loadThread(w.detailId, w.threadLimit, true);
+                    }
+                }
+            }
             if (now - w.lastFeedRefresh < w.discordFeedInterval) {
                 // The event is real; do not drop it just because a refresh
                 // finished a moment ago. Retry when the interval is over.
@@ -1504,6 +1747,25 @@ WidgetBody {
             discordDebounce.interval = 220;
             // The main feed is kept current even while a thread is open.
             w.loadFeed(true);
+        }
+    }
+
+    // Trailing half of the thread refresh throttle: the last message in a
+    // burst still refreshes once the window has passed.
+    Timer {
+        id: threadRefreshDelay
+
+        interval: 700
+        onTriggered: {
+            if (!w.detailOpen || w.detailPost === null
+                    || w.detailPost.source !== "discord")
+                return ;
+            var ref = w.detailPost.ref || ({});
+            if (String(ref.channel_id || "") !== String(w.discordEventChannel || "")
+                    || String(ref.account || "") !== String(w.discordEventSlug || ""))
+                return ;
+            w.lastThreadRefresh = Date.now();
+            w.loadThread(w.detailId, w.threadLimit, true);
         }
     }
 
@@ -1548,6 +1810,15 @@ WidgetBody {
             // Pick the newest event that is both new and relevant to this
             // card. The feed refresh covers every new item in one pass.
             var chosen = null;
+            // A batch can contain events from many channels. If the open
+            // thread's channel is anywhere in it, that event must win;
+            // otherwise the newest event from another channel refreshed the
+            // feed while the visible conversation kept missing its messages.
+            var threadEvent = null;
+            var threadRef = (w.detailOpen && w.detailPost !== null
+                && w.detailPost.source === "discord") ? (w.detailPost.ref || ({})) : null;
+            var threadChannel = threadRef ? String(threadRef.channel_id || "") : "";
+            var threadAccount = threadRef ? String(threadRef.account || "") : "";
             for (var j = 0; j < list.length; j++) {
                 var event = list[j] || ({});
                 var when = Number(event.at || 0);
@@ -1557,7 +1828,15 @@ WidgetBody {
                     continue;
                 if (chosen === null || when >= Number(chosen.at || 0))
                     chosen = event;
+                if (threadChannel !== ""
+                        && String(event.channel_id || "") === threadChannel
+                        && String(event.slug || "") === threadAccount
+                        && (threadEvent === null
+                            || when >= Number(threadEvent.at || 0)))
+                    threadEvent = event;
             }
+            if (threadEvent !== null)
+                chosen = threadEvent;
             if (chosen !== null)
                 w.noteDiscordEvent(chosen.slug || "", chosen.channel_id || "");
         }
@@ -1760,7 +2039,9 @@ WidgetBody {
 
         // Hidden posts still count against the service page. Ask for enough
         // extra to fill the card after they are filtered out again.
-        var want = Math.min(500, w.feedLimit + w.hiddenItems.length);
+        var want = Math.min(500, w.feedLimit + Math.min(w.hiddenItems.length, 8));
+        if (w.items.length === 0)
+            w.feedAutoFilled = false;
         w.feedAppend = false;
         w.feedAtEnd = false;
         w.feedLoadingMore = false;
@@ -1799,7 +2080,7 @@ WidgetBody {
         if (oldest === "")
             return ;
 
-        var want = Math.min(500, w.feedLimit + Math.min(w.hiddenItems.length, 20));
+        var want = Math.min(500, w.feedLimit + Math.min(w.hiddenItems.length, 8));
         w.feedAppend = true;
         w.feedLoadingMore = true;
         w.feedRequestLimit = want;
@@ -1820,6 +2101,681 @@ WidgetBody {
                 out.push(list[i]);
         }
         return out;
+    }
+
+    function companionSources() {
+        var out = [];
+        for (var i = 0; i < w.sources.length; i++) {
+            var source = w.sources[i] || ({});
+            var id = String(source.id || "");
+            if (id === "" || source.configured === false)
+                continue;
+            out.push({
+                "id": id,
+                "title": String(source.title || id),
+                "glyph": String(source.glyph || w.sourceGlyph(id)),
+                "color": String(w.profileColor(id))
+            });
+            if (id === "discord") {
+                out.push({
+                    "id": "discord:servers",
+                    "title": "Discord servers",
+                    "glyph": "group",
+                    "color": String(w.profileColor("discord"))
+                });
+                var streams = source.streams || [];
+                for (var j = 0; j < streams.length; j++) {
+                    var stream = streams[j] || ({});
+                    var extra = stream.extra || ({});
+                    var guild = String(extra.guild_id || "");
+                    if (guild === "")
+                        continue;
+                    out.push({
+                        "id": "discord:" + guild,
+                        "title": String(stream.title || "Discord server"),
+                        "glyph": "group",
+                        "color": String(w.profileColor("discord"))
+                    });
+                }
+            }
+        }
+        return out;
+    }
+
+    function companionGuildTitle(guild) {
+        var wanted = String(guild || "");
+        for (var i = 0; i < w.sources.length; i++) {
+            var source = w.sources[i] || ({});
+            if (String(source.id || "") !== "discord")
+                continue;
+            var streams = source.streams || [];
+            for (var j = 0; j < streams.length; j++) {
+                var extra = (streams[j] || ({})).extra || ({});
+                if (String(extra.guild_id || "") === wanted)
+                    return String((streams[j] || ({})).title || "Discord server");
+            }
+        }
+        return "Discord";
+    }
+
+    function companionGuildOn(guild) {
+        var wanted = String(guild || "");
+        if (wanted === "")
+            return true;
+        for (var i = 0; i < w.sources.length; i++) {
+            var source = w.sources[i] || ({});
+            if (String(source.id || "") !== "discord")
+                continue;
+            var streams = source.streams || [];
+            for (var j = 0; j < streams.length; j++) {
+                var stream = streams[j] || ({});
+                var extra = stream.extra || ({});
+                if (String(extra.guild_id || "") === wanted)
+                    return w.streamOn(String(stream.id || ""));
+            }
+        }
+        return false;
+    }
+
+    function companionServerPeople() {
+        var out = [];
+        for (var i = 0; i < w.sources.length; i++) {
+            var source = w.sources[i] || ({});
+            if (String(source.id || "") !== "discord"
+                    || source.configured === false)
+                continue;
+            var streams = source.streams || [];
+            for (var j = 0; j < streams.length; j++) {
+                var stream = streams[j] || ({});
+                var extra = stream.extra || ({});
+                var guild = String(extra.guild_id || "");
+                if (guild === "")
+                    continue;
+                var title = String(stream.title || "Discord server");
+                var icon = String(extra.icon || "");
+                var avatar = icon !== ""
+                    ? "https://cdn.discordapp.com/icons/" + guild + "/"
+                        + icon + ".png?size=512"
+                    : "";
+                out.push({
+                    "key": "discord:server:" + guild,
+                    "source": "discord",
+                    "id": "server",
+                    "handle": "",
+                    "display_name": title,
+                    "avatar_url": avatar,
+                    "profile_url": "",
+                    "account": String(extra.account || ""),
+                    "channel_id": "",
+                    "guild_id": guild,
+                    "group": "discord:servers",
+                    "group_title": "Discord servers",
+                    "hostUid": w.uid,
+                    "latest_at": "",
+                    "unread": 0,
+                    "server": true,
+                    "author": {
+                        "id": "server",
+                        "handle": "",
+                        "display_name": title,
+                        "avatar_url": avatar,
+                        "profile_url": ""
+                    },
+                    "ref": {
+                        "guild_id": guild,
+                        "account": String(extra.account || ""),
+                        "server": true
+                    },
+                    "stream_ids": []
+                });
+            }
+        }
+        return out;
+    }
+
+    function companionOnline(source, id, latestAt) {
+        if (String(source || "") === "discord") {
+            var users = (w.companionPresence || ({})).users || (w.companionPresence || ({}));
+            var status = String(users[String(id || "")] || "");
+            if (status !== "")
+                return status === "online" || status === "idle" || status === "dnd";
+            // With a READY presence snapshot, absence means offline. The old
+            // 24 h activity fallback made every recent poster look online even
+            // though Discord knew they were offline.
+            if (w.companionPresenceLive)
+                return false;
+        }
+        var when = Date.parse(String(latestAt || ""));
+        return isFinite(when) && when > 0 && Date.now() - when <= 86400000;
+    }
+
+    // The people this card can offer the companion. The current feed page is
+    // merged into a session roster, so a person does not vanish just because a
+    // later refresh no longer contains their post. Entries are pruned as soon
+    // as their source or every one of their streams is switched off.
+    function companionPeople() {
+        var roster = Object.assign({}, w.companionRoster);
+        var seen = SocialCompanion.seen || ({});
+
+        for (var oldKey in roster) {
+            var old = roster[oldKey];
+            var oldSource = String(old.source || "");
+            if (oldSource === "" || !w.sourceOn(oldSource)) {
+                delete roster[oldKey];
+                continue;
+            }
+            // Hacker News is a public firehose; only people the reader has
+            // actually opened or chosen belong in the person list.
+            if (oldSource === "hackernews" && !SocialCompanion.known[oldKey]) {
+                delete roster[oldKey];
+                continue;
+            }
+            var oldStreams = old.stream_ids || [];
+            if (oldStreams.length > 0) {
+                var anyOn = false;
+                for (var os = 0; os < oldStreams.length; os++) {
+                    if (w.streamOn(String(oldStreams[os]))) {
+                        anyOn = true;
+                        break;
+                    }
+                }
+                if (!anyOn) {
+                    delete roster[oldKey];
+                    continue;
+                }
+            }
+        }
+
+        var current = ({});
+        for (var i = 0; i < w.items.length; i++) {
+            var item = w.items[i];
+            if (!item || !item.id || w.hiddenItems.indexOf(item.id) >= 0)
+                continue;
+            var source = String(item.source || "");
+            if (source === "" || !w.sourceOn(source))
+                continue;
+            var streams = item.stream_ids || [];
+            if (streams.length > 0) {
+                var streamVisible = false;
+                for (var s = 0; s < streams.length; s++) {
+                    if (w.streamOn(String(streams[s]))) {
+                        streamVisible = true;
+                        break;
+                    }
+                }
+                if (!streamVisible)
+                    continue;
+            }
+            var author = item.author || ({});
+            var id = String(author.id || "");
+            var handle = String(author.handle || "").replace(/^@/, "");
+            if (id === "" && handle === "")
+                continue;
+            if (id === "me" || String(author.display_name || "").toLowerCase() === "you")
+                continue;
+            var ref = item.ref || ({});
+            var guild = String(ref.guild_id || "");
+            if (source === "discord") {
+                var friendKey = "discord:" + (id !== "" ? id : handle).toLowerCase();
+                if (!w.companionContacts[friendKey]
+                        || w.companionContacts[friendKey].friend !== true)
+                    continue;
+                // A friend is one entry, not one per server they posted in.
+                guild = "";
+                ref = Object.assign({}, ref);
+                ref.guild_id = "";
+            } else if (source === "twitter") {
+                var followed = w.companionContacts[
+                    "twitter:" + (id !== "" ? id : handle).toLowerCase()] !== undefined;
+                if (!followed) {
+                    for (var fs = 0; fs < streams.length; fs++) {
+                        if (String(streams[fs]).endsWith("/home")) {
+                            followed = true;
+                            break;
+                        }
+                    }
+                }
+                if (!followed)
+                    continue;
+            } else {
+                continue;
+            }
+            var key = source + ":" + (id !== "" ? id : handle).toLowerCase()
+                + (guild !== "" ? ":" + guild.toLowerCase() : "");
+            var when = Date.parse(String(item.created_at || ""));
+            if (!isFinite(when))
+                when = 0;
+            var seenAt = Date.parse(String(seen[key] || ""));
+            var unread = isFinite(seenAt) && when > seenAt ? 1 : 0;
+            var entry = current[key];
+            if (!entry) {
+                entry = {
+                    "key": key,
+                    "source": source,
+                    "id": id,
+                    "handle": handle,
+                    "display_name": String(author.display_name || handle || id),
+                    "avatar_url": String(author.avatar_url || ""),
+                    "profile_url": String(author.profile_url || ""),
+                    "account": String(ref.account || ""),
+                    "channel_id": String(ref.channel_id || ""),
+                    "guild_id": guild,
+                    "group": guild !== "" ? "discord:" + guild : source,
+                    "group_title": guild !== "" ? w.companionGuildTitle(guild) : w.sourceTitle(source),
+                    "hostUid": w.uid,
+                    "latest_at": "",
+                    "unread": 0,
+                    "author": author,
+                    "ref": ref,
+                    "latest_item": item,
+                    "stream_ids": []
+                };
+                current[key] = entry;
+            }
+            entry.unread += unread;
+            for (var si = 0; si < streams.length; si++) {
+                var sid = String(streams[si]);
+                if (entry.stream_ids.indexOf(sid) < 0)
+                    entry.stream_ids.push(sid);
+            }
+            var priorWhen = Date.parse(String(entry.latest_at || ""));
+            if (!isFinite(priorWhen))
+                priorWhen = -1;
+            if (when >= priorWhen) {
+                entry.latest_at = when > 0 ? String(item.created_at || "") : entry.latest_at;
+                entry.display_name = String(author.display_name || handle || id);
+                entry.avatar_url = String(author.avatar_url || "");
+                entry.profile_url = String(author.profile_url || "");
+                entry.account = String(ref.account || "");
+                entry.channel_id = String(ref.channel_id || "");
+                entry.guild_id = String(ref.guild_id || "");
+                entry.author = author;
+                entry.ref = ref;
+                entry.latest_item = item;
+            }
+        }
+
+        for (var key2 in current) {
+            var row = current[key2];
+            var previous = roster[key2];
+            if (previous) {
+                var union = (previous.stream_ids || []).slice();
+                for (var u = 0; u < row.stream_ids.length; u++) {
+                    if (union.indexOf(row.stream_ids[u]) < 0)
+                        union.push(row.stream_ids[u]);
+                }
+                row.stream_ids = union;
+                var priorLatest = Date.parse(String(previous.latest_at || ""));
+                var rowLatest = Date.parse(String(row.latest_at || ""));
+                if (isFinite(priorLatest) && (!isFinite(rowLatest) || priorLatest > rowLatest)) {
+                    row.latest_at = String(previous.latest_at || "");
+                    if (!row.author || String(row.author.avatar_url || "") === "")
+                        row.author = previous.author || row.author;
+                }
+            }
+            roster[key2] = row;
+        }
+        for (var ckey in w.companionContacts) {
+            var contact = w.companionContacts[ckey];
+            if (!contact || (contact.friend !== true && contact.followed !== true)
+                    || String(contact.source || "") === ""
+                    || !w.sourceOn(String(contact.source || "")))
+                continue;
+            // Cached server contacts only belong in the list while that server
+            // is actually one of the selected streams.
+            if (String(contact.guild_id || "") !== ""
+                    && !w.companionGuildOn(String(contact.guild_id || "")))
+                continue;
+            var existingContact = roster[ckey];
+            if (existingContact) {
+                if (String(existingContact.avatar_url || "") === "")
+                    existingContact.avatar_url = String(contact.avatar_url || "");
+                if (String(existingContact.display_name || "") === "")
+                    existingContact.display_name = String(contact.display_name || "");
+                if (!existingContact.author)
+                    existingContact.author = contact.author || contact;
+            } else {
+                roster[ckey] = {
+                    "key": ckey,
+                    "source": String(contact.source || "discord"),
+                    "id": String(contact.id || contact.handle || ""),
+                    "handle": String(contact.handle || ""),
+                    "display_name": String(contact.display_name || contact.handle || ""),
+                    "avatar_url": String(contact.avatar_url || ""),
+                    "profile_url": String(contact.profile_url || ""),
+                    "account": String(contact.account || ""),
+                    "channel_id": "",
+                    "guild_id": String(contact.guild_id || ""),
+                    "group": String(contact.group || "discord"),
+                    "group_title": String(contact.group_title || "Discord"),
+                    "hostUid": w.uid,
+                    "latest_at": "",
+                    "unread": 0,
+                    "author": contact.author || contact,
+                    "ref": {},
+                    "stream_ids": [],
+                    "contact": true
+                };
+            }
+        }
+        var servers = w.companionServerPeople();
+        for (var sp = 0; sp < servers.length; sp++) {
+            if (!roster[servers[sp].key])
+                roster[servers[sp].key] = servers[sp];
+        }
+        for (var key3 in roster) {
+            if (!current[key3])
+                roster[key3].unread = 0;
+        }
+
+        var out = [];
+        for (var key4 in roster) {
+            var person = roster[key4];
+            person.online = w.companionOnline(person.source, person.id, person.latest_at);
+            out.push(person);
+        }
+        w.companionRoster = roster;
+        return out;
+    }
+
+    function publishCompanion() {
+        if (!w.live || w.preview || w.companionScreen === "")
+            return ;
+        SocialCompanion.publishPeople(w.uid, w.companionScreen,
+            w.companionPeople(), w.companionSources());
+    }
+
+    function pollCompanionPresence() {
+        if (!w.companionPollActive || companionPresenceProc.running || w.service === "")
+            return ;
+        companionPresenceProc.command = [w.service, "presence", "--json", "--source", "discord"];
+        companionPresenceProc.running = true;
+    }
+
+    function seedCompanionContacts() {
+        if (Object.keys(w.companionContacts || ({})).length > 0)
+            return false;
+        var cached = SocialCompanion.contacts || ({});
+        if (Object.keys(cached).length === 0)
+            return false;
+        w.companionContacts = Object.assign({}, cached);
+        w.companionContactsAt = SocialCompanion.contactsAt;
+        w.publishCompanion();
+        return true;
+    }
+
+    function requestCompanionContacts(source, guilds) {
+        if (w.service === "" || companionContactsProc.running)
+            return ;
+        var args = [w.service, "contacts", "--json", "--source", String(source || "")];
+        for (var i = 0; i < (guilds || []).length; i++) {
+            if (String(guilds[i] || "") !== "")
+                args.push("--guild", String(guilds[i]));
+        }
+        companionContactsProc.command = args;
+        companionContactsProc.running = true;
+    }
+
+    function companionContactGuilds() {
+        var out = [];
+        for (var i = 0; i < w.sources.length; i++) {
+            var source = w.sources[i] || ({});
+            if (String(source.id || "") !== "discord" || source.configured === false)
+                continue;
+            var streams = source.streams || [];
+            for (var j = 0; j < streams.length; j++) {
+                var stream = streams[j] || ({});
+                var extra = stream.extra || ({});
+                var guild = String(extra.guild_id || "");
+                if (guild === "" || !w.streamOn(String(stream.id || "")))
+                    continue;
+                if (out.indexOf(guild) < 0)
+                    out.push(guild);
+            }
+        }
+        return out;
+    }
+
+    function loadCompanionContacts(force) {
+        if (w.service === "" || companionContactsProc.running)
+            return ;
+        var seeded = w.seedCompanionContacts();
+        if (!force && !seeded && Date.now() - w.companionContactsAt < 60000
+                && Object.keys(w.companionContacts || ({})).length > 0)
+            return ;
+        w.companionContactsNext = ({});
+        w.companionContactsLoading = true;
+        w.requestCompanionContacts("discord");
+    }
+
+    function consumeCompanionContacts(text) {
+        try {
+            var value = JSON.parse(text);
+            if (String(value.schema || "") !== "lucid.social/contacts")
+                return ;
+            var source = String(value.source || "");
+            var people = value.people || [];
+            var next = Object.assign({}, w.companionContactsNext || ({}));
+            for (var i = 0; i < people.length; i++) {
+                var person = people[i] || ({});
+                var id = String(person.id || "");
+                var handle = String(person.handle || "").replace(/^@/, "");
+                if (id === "" && handle === "")
+                    continue;
+                if (source === "discord") {
+                    if (person.friend !== true)
+                        continue;
+                    var key = "discord:" + id.toLowerCase();
+                    next[key] = {
+                        "key": key,
+                        "source": "discord",
+                        "id": id,
+                        "handle": String(person.handle || ""),
+                        "display_name": String(person.display_name || person.handle || id),
+                        "avatar_url": String(person.avatar_url || ""),
+                        "profile_url": String(person.profile_url || ""),
+                        "account": String(person.account || ""),
+                        "channel_id": "",
+                        "guild_id": "",
+                        "group": "discord",
+                        "group_title": "Discord",
+                        "friend": true,
+                        "author": person
+                    };
+                } else if (source === "twitter") {
+                    if (person.followed !== true)
+                        continue;
+                    var tkey = "twitter:" + handle.toLowerCase();
+                    next[tkey] = {
+                        "key": tkey,
+                        "source": "twitter",
+                        "id": String(person.id || handle),
+                        "handle": handle,
+                        "display_name": String(person.display_name || handle),
+                        "avatar_url": String(person.avatar_url || ""),
+                        "profile_url": String(person.profile_url || ""),
+                        "account": "",
+                        "channel_id": "",
+                        "guild_id": "",
+                        "group": "twitter",
+                        "group_title": "X",
+                        "followed": true,
+                        "author": person
+                    };
+                }
+            }
+            w.companionContactsNext = next;
+            if (source !== "twitter") {
+                w.requestCompanionContacts("twitter");
+                return ;
+            }
+            w.companionContacts = next;
+            w.companionContactsAt = Date.now();
+            SocialCompanion.saveContacts(next);
+            w.publishCompanion();
+        } catch (error) {
+            // No Discord/X account, or the request failed; the feed authors
+            // remain available.
+        }
+    }
+
+    function consumeCompanionPresence(text) {
+        try {
+            var value = JSON.parse(text);
+            if (String(value.schema || "") !== "lucid.social/presence")
+                return ;
+            w.companionPresence = value.users || ({});
+            w.companionPresenceLive = value.live === true;
+            w.companionPresenceAt = Date.now();
+            w.publishCompanion();
+        } catch (error) {
+            // A missing gateway just means the 24 h rule applies.
+        }
+    }
+
+    function openCompanionProfile(person, fromRect) {
+        if (!person)
+            return ;
+        var author = person.author;
+        if (!author || String(author.id || "") === "") {
+            author = {
+                "id": String(person.id || ""),
+                "handle": String(person.handle || ""),
+                "display_name": String(person.display_name || person.handle || ""),
+                "avatar_url": String(person.avatar_url || ""),
+                "profile_url": String(person.profile_url || "")
+            };
+        }
+        var ref = Object.assign({}, person.ref || ({}));
+        if (String(ref.account || "") === "")
+            ref.account = String(person.account || "");
+        if (String(ref.channel_id || "") === "")
+            ref.channel_id = String(person.channel_id || "");
+        if (String(ref.guild_id || "") === "")
+            ref.guild_id = String(person.guild_id || "");
+        if (person.server === true)
+            ref.server = true;
+        w.pendingProfileFlight = fromRect || null;
+        w.pendingProfileFlightAuthor = author;
+        w.openProfile(author, String(person.source || ""), {"ref": ref});
+    }
+
+    onCompanionScreenChanged: {
+        if (w.live)
+            w.publishCompanion();
+    }
+
+    onCompanionPickerHostChanged: {
+        if (w.companionPickerHost) {
+            w.companionPickerWasHost = true;
+            w.companionPickerQuery = "";
+            userPicker.query = "";
+            userPicker.cursor = -1;
+            w.pickerOpen = false;
+            w.newPostOpen = false;
+            searchInput.text = "";
+            w.publishCompanion();
+            w.pollCompanionPresence();
+            w.loadCompanionContacts();
+            Qt.callLater(function () { searchInput.forceActiveFocus(); });
+        } else if (w.companionPickerWasHost) {
+            w.companionPickerWasHost = false;
+            w.companionPickerQuery = "";
+            userPicker.query = "";
+            userPicker.cursor = -1;
+            if (searchInput.text !== "")
+                searchInput.text = "";
+            w.endEdit();
+        }
+    }
+
+    onCompanionPollActiveChanged: {
+        if (w.companionPollActive) {
+            w.pollCompanionPresence();
+            w.loadCompanionContacts();
+        }
+    }
+
+    onItemsChanged: companionPublishTimer.restart()
+    onSourcesChanged: {
+        companionPublishTimer.restart();
+        companionContactsKick.restart();
+    }
+    onOffSourcesChanged: companionPublishTimer.restart()
+    onOffStreamsChanged: {
+        companionPublishTimer.restart();
+        companionContactsKick.restart();
+    }
+
+    Connections {
+        target: SocialCompanion
+
+        function onSeenUpdated() {
+            companionPublishTimer.restart();
+        }
+
+        function onContactsUpdated() {
+            w.seedCompanionContacts();
+        }
+
+        function onPickerOpened(screen, hostUid) {
+            if (hostUid !== w.uid || screen !== w.companionScreen)
+                return ;
+            w.pickerOpen = false;
+            w.newPostOpen = false;
+            w.publishCompanion();
+        }
+
+        function onProfileRequested(person, screen, hostUid, fromRect) {
+            if (hostUid !== w.uid || screen !== w.companionScreen)
+                return ;
+            w.openCompanionProfile(person, fromRect);
+        }
+    }
+
+    Connections {
+        target: AvatarFlight
+
+        function onFinished(generation) {
+            if (generation !== w.profileFlightGeneration)
+                return ;
+            w.profileAvatarFlight = false;
+            profileFlightFallback.stop();
+            profileFlightLand.stop();
+        }
+    }
+
+    Timer {
+        id: profileFlightFallback
+
+        interval: 900
+        onTriggered: {
+            profileFlightLand.stop();
+            if (AvatarFlight.active)
+                AvatarFlight.finish();
+            w.profileAvatarFlight = false;
+        }
+    }
+
+    // Hold the flying copy at the target until the profile request has settled
+    // and the real picture has decoded, then hand over in one frame.
+    Timer {
+        id: profileFlightLand
+
+        interval: 40
+        repeat: true
+        onTriggered: {
+            if (!w.profileAvatarFlight) {
+                stop();
+                return ;
+            }
+            if (AvatarFlight.active && AvatarFlight.landed && !w.profileBusy
+                    && w.profileAvatarItem && w.profileAvatarItem.ready) {
+                stop();
+                profileFlightFallback.stop();
+                AvatarFlight.finish();
+            }
+        }
     }
 
     function profileColor(source) {
@@ -1845,13 +2801,48 @@ WidgetBody {
             return handle !== "" ? "bsky/" + handle : "";
         if (source === "youtube")
             return (id || handle) !== "" ? "yt/" + (id || handle) : "";
+        if (source === "discord" && id === "server" && account !== "" && guild !== "")
+            return "dserver/" + account + "/" + guild;
         if (source === "discord" && id !== "" && account !== "") {
-            if (channel !== "")
-                return "dchannel/" + account + "/" + id + "/" + channel;
+            // A server-scoped person is about that server, even when the card
+            // they came from also knows the channel of their latest message.
             if (guild !== "")
                 return "dguild/" + account + "/" + id + "/" + guild;
+            if (channel !== "")
+                return "dchannel/" + account + "/" + id + "/" + channel;
         }
         return "";
+    }
+
+    function profileScopeFor(source, id) {
+        if (String(source || "") !== "discord" || String(id || "") === "")
+            return null;
+        var wanted = String(id);
+        // Prefer a stream that already names this user, e.g. the DM stream.
+        for (var i = 0; i < w.sources.length; i++) {
+            var src = w.sources[i] || ({});
+            if (String(src.id || "") !== "discord")
+                continue;
+            var streams = src.streams || [];
+            for (var j = 0; j < streams.length; j++) {
+                var extra = (streams[j] || {}).extra || ({});
+                if (String(extra.user_id || "") !== wanted)
+                    continue;
+                return {
+                    "account": String(extra.account || ""),
+                    "channel_id": String(extra.channel_id || ""),
+                    "guild_id": String(extra.guild_id || "")
+                };
+            }
+        }
+        var contact = (w.companionContacts || ({}))["discord:" + wanted.toLowerCase()];
+        if (contact)
+            return {
+                "account": String(contact.account || ""),
+                "channel_id": String(contact.channel_id || ""),
+                "guild_id": String(contact.guild_id || "")
+            };
+        return null;
     }
 
     function profileCacheKeyFor(source, author, account, channel, guild) {
@@ -1918,7 +2909,39 @@ WidgetBody {
         w.profileAccount = String(ref.account || "");
         w.profileChannel = String(ref.channel_id || "");
         w.profileGuild = String(ref.guild_id || "");
+        // A server scope is wider than one channel; keep the profile on the
+        // server so its feed can group every post the person made there.
+        if (w.profileGuild !== "")
+            w.profileChannel = "";
         w.profileUserId = String(author.id || ref.user_id || "");
+        // A person card from an older selection/contact can carry only the
+        // user id and no account/channel. Resolve the DM/server stream so the
+        // very first profile query is scoped to an account that can read it.
+        if (w.profileSource === "discord" && w.profileUserId !== ""
+                && w.profileUserId !== "server") {
+            var scope = w.profileScopeFor(w.profileSource, w.profileUserId);
+            if (scope !== null) {
+                if (w.profileAccount === "" && scope.account !== "")
+                    w.profileAccount = scope.account;
+                if (w.profileGuild === "" && w.profileChannel === "") {
+                    if (scope.channel_id !== "")
+                        w.profileChannel = scope.channel_id;
+                    else if (scope.guild_id !== "")
+                        w.profileGuild = scope.guild_id;
+                }
+            }
+        }
+        w.profileIsServer = ref.server === true || String(author.id || "") === "server";
+        SocialCompanion.markSeen({"source": w.profileSource,
+            "id": w.profileUserId,
+            "handle": String(author.handle || ""),
+            "display_name": String(author.display_name || ""),
+            "avatar_url": String(author.avatar_url || "")});
+        SocialCompanion.markKnown({"source": w.profileSource,
+            "id": w.profileUserId,
+            "handle": String(author.handle || ""),
+            "display_name": String(author.display_name || ""),
+            "avatar_url": String(author.avatar_url || "")});
         w.profileMeta = {
             "source": w.profileSource,
             "handle": String(author.handle || "").replace(/^@/, ""),
@@ -1929,7 +2952,10 @@ WidgetBody {
             "accent_color": w.profileColor(w.profileSource),
             "counts": {},
             "can_follow": false,
-            "can_message": w.profileSource === "discord" || w.profileSource === "twitter" || w.profileSource === "bluesky",
+            "can_message": !w.profileIsServer
+                && (w.profileSource === "discord" || w.profileSource === "twitter"
+                    || w.profileSource === "bluesky"),
+            "server": w.profileIsServer,
             "tabs": []
         };
         w.profileFollowing = false;
@@ -1978,6 +3004,78 @@ WidgetBody {
         feedWheel.stop();
         feedScroll.contentY = 0;
         Qt.callLater(function () { feedScroll.positionViewAtBeginning(); });
+        if (w.pendingProfileFlight !== null) {
+            var flightFrom = w.pendingProfileFlight;
+            w.pendingProfileFlight = null;
+            w.profileAvatarFlight = true;
+            Qt.callLater(function () { w.beginProfileFlight(flightFrom); });
+        }
+    }
+
+    function openProfileAvatar() {
+        if (!w.profileAvatarItem || !w.host || !w.host.board)
+            return ;
+        var url = String((w.profileMeta || {}).avatar_url
+            || (w.profileAuthor || {}).avatar_url || "");
+        if (url === "")
+            return ;
+        var item = w.profileAvatarItem;
+        var p = item.mapToItem(w.host.board, 0, 0);
+        // Use the decoded avatar's own pixel size; never stretch the lightbox
+        // past the pixels that actually exist.
+        var native = item.pictureWidth > 0
+            ? Math.min(512, Math.max(64, item.pictureWidth)) : 512;
+        var value = {
+            "kind": "image",
+            "url": url,
+            "external_url": url,
+            "thumbnail_url": url,
+            "mime": "image/png",
+            "width": native,
+            "height": native,
+            "alt": String((w.profileAuthor || {}).display_name || "")
+        };
+        w.openMediaViewer(value, Qt.rect(p.x, p.y, item.width, item.height), url,
+            Math.max(1, Math.round(item.width * 2)),
+            Math.max(1, Math.round(item.height * 2)), native);
+        w.mediaViewerSpatialAvatar = true;
+        w.mediaViewerAuthor = w.profileAuthor;
+        w.mediaViewerSource = w.profileSource;
+    }
+
+    function beginProfileFlight(from) {
+        if (!w.profileOpen || !w.host || !w.host.board || !w.profileAvatarItem
+                || w.profileAvatarItem.width < 1
+                || Math.abs(feedScroll.contentY) > 1 || feedScroll.moving) {
+            if (w.profileFlightTries < 6 && w.profileOpen) {
+                w.profileFlightTries++;
+                Qt.callLater(function () { w.beginProfileFlight(from); });
+                return ;
+            }
+            w.profileFlightTries = 0;
+            w.profileAvatarFlight = false;
+            return ;
+        }
+        var local = w.profileAvatarItem.mapToItem(w, 0, 0);
+        var zoom = w.host.zoom > 0 ? w.host.zoom : 1;
+        var to = {
+            "x": w.host.x + local.x * zoom,
+            "y": w.host.y + local.y * zoom,
+            "width": w.profileAvatarItem.width * zoom,
+            "height": w.profileAvatarItem.height * zoom
+        };
+        if (!from || from.width < 1 || to.width < 1) {
+            w.profileFlightTries = 0;
+            w.profileAvatarFlight = false;
+            return ;
+        }
+        w.profileFlightTries = 0;
+        var flightAuthor = w.pendingProfileFlightAuthor || w.profileAuthor;
+        w.pendingProfileFlightAuthor = null;
+        AvatarFlight.start(flightAuthor, w.profileSource, from, to, w.companionScreen);
+        w.profileFlightGeneration = AvatarFlight.generation;
+        profileFlightFallback.restart();
+        profileFlightLand.restart();
     }
 
     function loadProfileMeta() {
@@ -2001,6 +3099,14 @@ WidgetBody {
             var value = JSON.parse(text);
             var profile = value.profile || ({});
             w.profileMeta = profile;
+            w.profileIsServer = profile.server === true
+                || String(profile.id || "") === "server";
+            if (profile.account)
+                w.profileAccount = String(profile.account);
+            if (profile.guild_id)
+                w.profileGuild = String(profile.guild_id);
+            if (profile.channel_id)
+                w.profileChannel = String(profile.channel_id);
             w.profileFollowing = profile.following === true;
             w.profileTabs = (profile.tabs || []).slice();
             w.profileError = (value.errors || []).length > 0 ? Tr.t(value.errors[0].message || "") : "";
@@ -2027,6 +3133,12 @@ WidgetBody {
                     "handle": String(profile.handle || (w.profileAuthor || {}).handle || ""),
                     "avatar_url": String(profile.avatar_url || (w.profileAuthor || {}).avatar_url || "")
                 });
+            // The service may have resolved the missing account/channel (for
+            // example a friend DM). Cache the header under the resolved key so
+            // the next open starts scoped correctly instead of replaying the
+            // empty-account entry.
+            w.profileCacheKey = w.profileCacheKeyFor(w.profileSource, w.profileAuthor,
+                w.profileAccount, w.profileChannel, w.profileGuild);
             w.writeProfileCache(w.profileCacheKey, profile, w.profileTabs);
         } catch (error) {
             w.profileError = Tr.t("Could not load this profile.");
@@ -2086,14 +3198,120 @@ WidgetBody {
         }
     }
 
+    function profileDmTarget() {
+        var uid = String(w.profileUserId || (w.profileAuthor || {}).id || "");
+        for (var i = 0; i < w.sendTargets.length; i++) {
+            var target = w.sendTargets[i] || ({});
+            if (uid !== "" && String(target.user_id || "") === uid)
+                return target;
+            if (w.profileChannel !== ""
+                    && String(target.channel_id || "") === w.profileChannel)
+                return target;
+        }
+        return null;
+    }
+
+    function openDmThread(target) {
+        if (!target)
+            return ;
+        var ref = {
+            "channel_id": String(target.channel_id || ""),
+            "account": String(target.account || ""),
+            "guild_id": String(target.guild_id || ""),
+            "dm": true,
+            "synthetic": true
+        };
+        var post = {
+            "id": "dm-new/" + ref.account + "/" + ref.channel_id,
+            "source": "discord",
+            "kind": "post",
+            "author": w.profileAuthor || ({
+                "id": "",
+                "handle": "",
+                "display_name": String(target.title || ""),
+                "avatar_url": "",
+                "profile_url": ""
+            }),
+            "title": "",
+            "body": "",
+            "body_format": "plain",
+            "body_segments": [],
+            "created_at": new Date().toISOString(),
+            "url": "",
+            "media": [],
+            "stats": {"likes": null, "comments": 0, "reposts": null, "score": null},
+            "liked": null,
+            "capabilities": {"like": false, "comment": true, "share": false, "media": false, "grouping": false},
+            "comments_preview": [],
+            "comment_count": 0,
+            "ref": ref,
+            "extra": {},
+            "stream_ids": []
+        };
+        w.openPost(post);
+    }
+
+    function openComposerForTarget(target) {
+        if (!target)
+            return ;
+        w.openDmThread(target);
+    }
+
+    function requestProfileDm() {
+        if (w.profileDmLoading || w.service === "" || w.profileUserId === "")
+            return ;
+        w.profileDmLoading = true;
+        w.pendingProfileDm = true;
+        profileDmProc.command = [w.service, "dm", "--json",
+            "--account", w.profileAccount, "--user", w.profileUserId];
+        profileDmProc.running = true;
+    }
+
+    function consumeProfileDm(text) {
+        w.profileDmLoading = false;
+        if (!w.pendingProfileDm)
+            return ;
+        try {
+            var value = JSON.parse(text);
+            if (value.ok !== true || String(value.channel_id || "") === "")
+                throw new Error(value.error || "no DM channel");
+            var target = {
+                "title": String(value.title || ""),
+                "account": String(value.account || w.profileAccount),
+                "channel_id": String(value.channel_id || ""),
+                "guild_id": "",
+                "user_id": String(value.user_id || w.profileUserId),
+                "dm": true
+            };
+            var next = (w.sendTargets || []).slice();
+            var found = false;
+            for (var i = 0; i < next.length; i++) {
+                if (String(next[i].channel_id || "") === target.channel_id
+                        && String(next[i].account || "") === target.account) {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found)
+                next.push(target);
+            w.sendTargets = next;
+            w.openComposerForTarget(target);
+        } catch (error) {
+            w.pendingProfileDm = false;
+            w.newPostError = Tr.t("Could not open a direct message.");
+        }
+    }
+
     function startProfileMessage() {
         if (!w.profileOpen)
             return ;
-        if (w.profileSource === "discord" && (w.profileChannel !== "" || w.profileGuild !== "")) {
-            w.pendingProfileTarget = true;
-            if (!w.newPostOpen)
-                w.toggleNewPost();
-            w.selectProfileSendTarget();
+        if (w.profileSource === "discord") {
+            var target = w.profileDmTarget();
+            if (target) {
+                w.openComposerForTarget(target);
+                return ;
+            }
+            w.requestProfileDm();
             return ;
         }
         if (w.profileSource === "twitter") {
@@ -2154,6 +3372,7 @@ WidgetBody {
         w.profileChannel = "";
         w.profileGuild = "";
         w.profileUserId = "";
+        w.profileIsServer = false;
         w.profileError = "";
         w.profileFollowing = false;
         w.profileHeaderHeight = 0;
@@ -2353,7 +3572,21 @@ WidgetBody {
 
     function markFeedScrolling() {
         w.feedScrolling = true;
+        if (w.profileAvatarFlight) {
+            w.profileAvatarFlight = false;
+            if (AvatarFlight.active)
+                AvatarFlight.finish();
+        }
         feedScrollQuiet.restart();
+    }
+
+    function markThreadScrolling() {
+        // A programmatic bottom follow is not the reader scrolling; it should
+        // not flash the decorative layers off while a thread opens.
+        if (w.threadBottomFollow || w.threadAutoScrolling)
+            return ;
+        w.threadScrolling = true;
+        threadScrollQuiet.restart();
     }
 
     function maybeLoadMoreFeed() {
@@ -2376,6 +3609,9 @@ WidgetBody {
         if (!w.live || w.preview || w.detailOpen || w.feedAtEnd || w.feedLoadingMore || feedProc.running)
             return ;
         if (feedScroll.contentHeight <= feedScroll.height + Theme.dp(4)) {
+            if (w.feedAutoFilled)
+                return ;
+            w.feedAutoFilled = true;
             w.loadMoreFeed();
             return ;
         }
@@ -2423,6 +3659,8 @@ WidgetBody {
     function restoreFeedAnchor(anchor) {
         if (!anchor || !anchor.id || w.detailOpen || w.profileOpen || w.feedBusy())
             return;
+        if (feedScroll.moving || feedScroll.flicking || feedWheel.running)
+            return;
         var epoch = w.feedScrollEpoch;
         var index = -1;
         // Index into the exact model the list is showing. Using shownItems
@@ -2439,7 +3677,8 @@ WidgetBody {
         var offset = anchor.offset;
         var attempt = 0;
         function apply() {
-            if (w.feedBusy() || w.feedScrollEpoch !== epoch || w.profileOpen)
+            if (w.feedBusy() || w.feedScrollEpoch !== epoch || w.profileOpen
+                    || feedScroll.moving || feedScroll.flicking || feedWheel.running)
                 return;
             var item = feedScroll.itemAtIndex(index);
             if (item === null) {
@@ -2519,35 +3758,40 @@ WidgetBody {
                 if (!fresh || !fresh.id)
                     continue;
                 var old = byId[fresh.id];
-                byId[fresh.id] = old && JSON.stringify(old) === JSON.stringify(fresh) ? old : fresh;
+                var freshStamp = w.feedItemStamp(fresh);
+                var oldStamp = old ? (old._feedStamp || w.feedItemStamp(old)) : "";
+                if (old && oldStamp === freshStamp) {
+                    byId[fresh.id] = old;
+                } else {
+                    // Keep the stamp on the object so the next refresh is a
+                    // string compare instead of rebuilding every signature.
+                    fresh._feedStamp = freshStamp;
+                    byId[fresh.id] = fresh;
+                }
             }
             var next = [];
             for (var key in byId)
                 next.push(byId[key]);
-            next.sort((a, b) => {
-                var when = w.feedTime(b) - w.feedTime(a);
-                if (when !== 0)
-                    return when;
-                var aid = String(a.id), bid = String(b.id);
-                return bid < aid ? -1 : (bid > aid ? 1 : 0);
-            });
+            next = w.dropCoveredGroups(next);
+            w.sortFeedPosts(next);
             if (next.length > 3000)
                 next = next.slice(0, 3000);
-            var samePosts = next.length === w.items.length;
-            if (samePosts) {
+            // A cache refresh usually updates counts on the same posts. The
+            // delegates are keyed by id, so replacing the objects does not
+            // move the viewport; only a changed id order needs an anchor
+            // restore. Object identity was too strict here and made every
+            // silent refresh fight the reader's scroll position.
+            var sameOrder = next.length === w.items.length;
+            if (sameOrder) {
                 for (var sp = 0; sp < next.length; sp++) {
-                    if (next[sp] !== w.items[sp]) {
-                        samePosts = false;
+                    if (String(next[sp].id) !== String(w.items[sp].id)) {
+                        sameOrder = false;
                         break;
                     }
                 }
             }
-            if (!samePosts)
-                w.items = next;
-            else
-                // Nothing moved, so there is no anchor to restore. Touching
-                // contentY on an unchanged model is what made a silent
-                // refresh fight the reader.
+            w.items = next;
+            if (sameOrder)
                 anchor = null;
             w.currentUserAuthor();
             if (append) {
@@ -2560,8 +3804,9 @@ WidgetBody {
             w.fatal = "";
             w.actionError = "";
             w.phase = w.items.length > 0 ? "ready" : "empty";
-            if (w.detailOpen)
-                w.syncDetail();
+            // Do not replace the open thread's root from a feed refresh. The
+            // three-second hover refresh would rebuild the thread root and
+            // move the viewport; consumeThread owns detailPost while open.
             if (anchor !== null)
                 Qt.callLater(function () { w.restoreFeedAnchor(anchor); });
             if (!append)
@@ -2572,20 +3817,6 @@ WidgetBody {
             w.phase = w.items.length > 0 ? "ready" : "failed";
             w.fatal = Tr.t("lucid-social returned an unexpected payload.");
         }
-    }
-
-    function syncDetail() {
-        for (var i = 0; i < w.items.length; i++) {
-            if (w.items[i].id === w.detailId) {
-                w.detailPost = w.items[i];
-                return ;
-            }
-        }
-        // A background feed page may no longer contain an old thread's root.
-        // Keep the thread's own copy rather than blanking the open view.
-        if (w.detailOpen)
-            return ;
-        w.detailPost = null;
     }
 
     // Older feed/thread caches can contain one row per Discord message.
@@ -2685,7 +3916,7 @@ WidgetBody {
     // and the emoji button belong to individual messages. Expand a grouped
     // comment into one row per message for the thread view.
     function expandDiscordMessages(values) {
-        if (!w.detailPost || w.detailPost.source !== "discord")
+        if (w.detailSource !== "discord")
             return values;
         var out = [];
         for (var i = 0; i < values.length; i++) {
@@ -2780,7 +4011,7 @@ WidgetBody {
     // messages and then a text "Show N more replies" affordance.
     function buildCommentView(source) {
         source = w.expandDiscordMessages(source);
-        if (w.detailPost !== null && w.detailPost.source === "discord") {
+        if (w.detailSource === "discord") {
             // The expansion carries an explicit index, but preview rows and
             // older caches may not. Derive the same author-run grouping here
             // so a rebuild never shows every burst message as standalone.
@@ -2816,7 +4047,7 @@ WidgetBody {
         // another comment is still shown in the same timeline, not hidden in
         // a nested "Show N replies" branch. Reply trees remain for sources
         // that actually model them (Bluesky, HN, ...).
-        var flat = w.detailPost !== null && w.detailPost.source === "discord";
+        var flat = w.detailSource === "discord";
         for (i = 0; i < source.length; i++) {
             var value = source[i];
             var parent = !flat && value.parent_id && byId[value.parent_id] ? value.parent_id : "";
@@ -2855,7 +4086,8 @@ WidgetBody {
                 if (visited[comment.id])
                     continue;
                 visited[comment.id] = true;
-                out.push({"kind": "comment", "comment": comment, "depth": Math.min(4, depth), "level": depth});
+                out.push({"kind": "comment", "comment": comment,
+                          "depth": Math.min(4, depth), "level": depth});
                 walk(comment.id, depth + 1);
             }
             if (parent !== "" && !expanded && list.length > shown.length) {
@@ -2892,122 +4124,223 @@ WidgetBody {
         return out;
     }
 
-    function captureThreadAnchor() {
-        if (!w.detailOpen || w.comments.length === 0 || w.threadBottomFollow || w.threadAutoScrolling)
-            return null;
+    // Every row that can carry the viewport: loaded context above the root,
+    // the root itself, and the comments. y is compared in detailColumn space,
+    // which is the Flickable's content space.
+    function threadAnchorSource() {
+        var out = [];
+        if (contextRepeater) {
+            for (var i = 0; i < contextRepeater.count; i++) {
+                var contextSlot = contextRepeater.itemAt(i);
+                if (contextSlot === null || contextSlot.height <= 0 || !contextSlot.comment
+                        || !contextSlot.comment.id)
+                    continue;
+                out.push({"id": "comment:" + String(contextSlot.comment.id),
+                          "item": contextSlot, "comment": contextSlot.comment});
+            }
+        }
+        if (detailRoot && detailRoot.height > 0 && w.detailPost && w.detailPost.id)
+            out.push({"id": "root:" + String(w.detailPost.id), "item": detailRoot, "comment": null});
+        if (commentSummaryRow && commentSummaryRow.height > 0)
+            out.push({"id": "summary", "item": commentSummaryRow, "comment": null});
         var view = w.commentView || [];
-        for (var i = 0; i < view.length; i++) {
-            var entry = view[i];
-            if (!entry || entry.kind !== "comment" || !entry.comment)
+        for (var j = 0; j < view.length; j++) {
+            var entry = view[j];
+            if (!entry || (entry.kind !== "comment" && entry.kind !== "more"))
                 continue;
-            var slot = commentRepeater.itemAt(i);
-            if (slot === null || slot.y + slot.height <= detailScroll.contentY)
+            var slot = commentRepeater.itemAt(j);
+            if (slot === null || slot.height <= 0)
                 continue;
-            return {"id": String(entry.comment.id), "y": slot.y, "offset": detailScroll.contentY - slot.y};
+            if (entry.kind === "more") {
+                out.push({"id": "more:" + String(entry.parentId || j),
+                          "item": slot, "comment": null});
+                continue;
+            }
+            if (!entry.comment || !entry.comment.id)
+                continue;
+            out.push({"id": "comment:" + String(entry.comment.id),
+                      "item": slot, "comment": entry.comment});
+        }
+        out.sort(function (a, b) {
+            return a.item.mapToItem(detailColumn, 0, 0).y
+                - b.item.mapToItem(detailColumn, 0, 0).y;
+        });
+        return out;
+    }
+
+    function commentHasMessage(comment, messageId) {
+        var wanted = String(messageId || "");
+        if (wanted === "")
+            return false;
+        var ref = (comment || {}).ref || ({});
+        var ids = ref.message_ids || [];
+        for (var i = 0; i < ids.length; i++) {
+            if (String(ids[i]) === wanted)
+                return true;
+        }
+        return String(ref.message_id || "") === wanted
+            || String((comment || {}).id || "").split("/").pop() === wanted;
+    }
+
+    function findThreadAnchor(anchor) {
+        if (!anchor)
+            return null;
+        var list = w.threadAnchorSource();
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].id === anchor.id)
+                return list[i];
+        }
+        // A regroup changes the row id but keeps the local send sequence.
+        if (Number(anchor.seq || 0) > 0) {
+            for (var j = 0; j < list.length; j++) {
+                if (Number((list[j].comment || {})._localSeq || 0) === Number(anchor.seq))
+                    return list[j];
+            }
+        }
+        if (anchor.messageId) {
+            for (var k = 0; k < list.length; k++) {
+                if (w.commentHasMessage(list[k].comment, anchor.messageId))
+                    return list[k];
+            }
         }
         return null;
     }
 
-    function restoreThreadAnchor(anchor, attempt) {
-        if (!anchor || !w.detailOpen || anchor.id === "")
+    function captureThreadViewAnchor() {
+        if (!w.detailOpen)
+            return null;
+        var list = w.threadAnchorSource();
+        for (var i = 0; i < list.length; i++) {
+            var y = list[i].item.mapToItem(detailColumn, 0, 0).y;
+            if (y + list[i].item.height <= detailScroll.contentY + 0.5)
+                continue;
+            return {
+                "id": list[i].id,
+                "mode": "top",
+                "offset": detailScroll.contentY - y,
+                "seq": Number((list[i].comment || {})._localSeq || 0),
+                "messageId": ""
+            };
+        }
+        return null;
+    }
+
+    function restoreThreadViewAnchor(anchor, attempt) {
+        if (!anchor || !w.detailOpen)
+            return ;
+        if (Date.now() - w.lastThreadScrollAt < 250)
             return ;
         attempt = Number(attempt || 0);
-        var view = w.commentView || [];
-        for (var i = 0; i < view.length; i++) {
-            var entry = view[i];
-            if (!entry || entry.kind !== "comment" || !entry.comment)
-                continue;
-            if (String(entry.comment.id) !== anchor.id)
-                continue;
-            var slot = commentRepeater.itemAt(i);
-            if (slot === null) {
-                if (attempt < 8)
-                    Qt.callLater(function () { w.restoreThreadAnchor(anchor, attempt + 1); });
+        // A newer capture (the reader took over) supersedes this restore.
+        if (attempt > 0 && w.threadViewAnchor !== anchor)
+            return ;
+        // A retry must not snap back while a gesture is in progress.
+        if (attempt > 0 && (detailScroll.moving || detailScroll.flicking || detailWheel.running))
+            return ;
+        if (w.threadBottomFollow) {
+            w.threadScrollToBottomNow();
+            return ;
+        }
+        var found = w.findThreadAnchor(anchor);
+        if (found === null) {
+            // A refreshed Repeater can be one layout pass behind. Retry before
+            // deciding the row was truly removed by a regroup.
+            if (attempt < 6) {
+                Qt.callLater(function () { w.restoreThreadViewAnchor(anchor, attempt + 1); });
                 return ;
             }
-            var delta = slot.y - Number(anchor.y || 0);
-            if (Math.abs(delta) >= 0.5) {
-                var limit = Math.max(0, detailScroll.contentHeight - detailScroll.height);
-                detailScroll.contentY = Math.max(0, Math.min(limit, detailScroll.contentY + delta));
-            }
+            // The row was removed by a regroup. Anchor to whatever is actually
+            // on screen now rather than keeping a dead id.
+            w.threadViewAnchor = w.captureThreadViewAnchor();
             return ;
+        }
+        var y = found.item.mapToItem(detailColumn, 0, 0).y;
+        var h = found.item.height;
+        var limit = Math.max(0, detailScroll.contentHeight - detailScroll.height);
+        // capture stores offset = contentY - rowY, so a top anchor restores
+        // to rowY + offset. (Subtracting it mirrored the viewport by twice
+        // the row's hidden height and made every refresh jump upward.)
+        var target = anchor.mode === "bottom"
+            ? y + h - Number(anchor.offset || 0)
+            : y + Number(anchor.offset || 0);
+        target = Math.max(0, Math.min(limit, target));
+        if (Math.abs(target - detailScroll.contentY) >= 0.5) {
+            w.threadAnchorRestoring = true;
+            detailScroll.contentY = target;
+            w.threadAnchorRestoring = false;
         }
     }
 
-    function scrollThreadToComment(id, attempt, fallback, bottom, settle) {
+    function anchorThreadComment(id, bottom) {
         if (!w.detailOpen || id === "")
-            return ;
-        attempt = Number(attempt || 0);
-        // Own the viewport before anything moves. If the bottom-follow or a
-        // pending refresh stays armed, appending the row re-anchors to the
-        // bottom before the retry can find the comment.
-        w.threadBottomFollow = false;
-        w.threadAutoScrolling = false;
-        w.threadUserScrolled = true;
-        w.threadReloadOffset = -1;
-        w.threadReloadUntil = 0;
-        detailWheel.stop();
-        // A locally sent row can be folded into the latest same-author group.
-        // The group keeps the sequence number, so the row is still findable
-        // even though its id is not the pending one.
+            return false;
+        // The root is a valid fallback anchor even though it is not in the
+        // comment Repeater.
+        if (w.detailPost && String(id) === String(w.detailPost.id)) {
+            w.threadViewAnchor = {"id": "root:" + String(w.detailPost.id), "mode": "top",
+                                  "offset": -Theme.dp(18), "seq": 0, "messageId": ""};
+            threadAnchorCapture.stop();
+            w.restoreThreadViewAnchor(w.threadViewAnchor);
+            return true;
+        }
         var localSeq = String(id).indexOf("pending/") === 0 ? String(id).split("/").pop() : "";
-        var view = w.commentView || [];
-        for (var i = 0; i < view.length; i++) {
-            var entry = view[i];
-            if (!entry || entry.kind !== "comment" || !entry.comment)
+        var list = w.threadAnchorSource();
+        for (var i = 0; i < list.length; i++) {
+            var candidate = list[i];
+            var comment = candidate.comment;
+            if (!comment)
                 continue;
-            var comment = entry.comment;
-            var ref = comment.ref || ({});
-            var ids = ref.message_ids || [];
             var match = String(comment.id) === String(id)
-                || ids.indexOf(String(id).split("/").pop()) >= 0
                 || String(id).indexOf(String(comment.id)) === 0
                 || (localSeq !== "" && String(comment._localSeq || "") === localSeq);
             if (!match)
                 continue;
-            var slot = commentRepeater.itemAt(i);
-            if (slot === null || slot.height <= 0) {
-                if (attempt < 20)
-                    Qt.callLater(function () { w.scrollThreadToComment(id, attempt + 1, fallback, bottom, settle); });
-                return ;
-            }
-            var point = slot.mapToItem(detailColumn, 0, 0);
-            var limit = Math.max(0, detailScroll.contentHeight - detailScroll.height);
-            var target = point.y - Theme.dp(18);
-            if (bottom === true) {
-                // The new message is the tail of its group. If the group is
-                // taller than the viewport, align its end; otherwise the top
-                // already shows the whole block.
-                var room = detailScroll.height - Theme.dp(36);
-                if (slot.height > room)
-                    target = point.y + slot.height - detailScroll.height + Theme.dp(18);
-            }
-            target = Math.max(0, Math.min(limit, target));
-            detailScroll.contentY = target;
-            if (settle !== true) {
-                w.threadScrollTarget = {"id": id, "fallback": fallback, "bottom": bottom};
-                threadScrollSettle.restart();
-            }
-            return ;
+            w.threadViewAnchor = {
+                "id": candidate.id,
+                "mode": bottom ? "bottom" : "top",
+                "offset": bottom ? detailScroll.height - Theme.dp(18) : -Theme.dp(18),
+                "seq": Number(comment._localSeq || 0),
+                "messageId": ""
+            };
+            // A pending capture from the pre-send scroll would downgrade this
+            // tail anchor to a top anchor as the group grows.
+            threadAnchorCapture.stop();
+            w.restoreThreadViewAnchor(w.threadViewAnchor);
+            return true;
         }
+        return false;
+    }
+
+    function scrollThreadToComment(id, attempt, fallback, bottom) {
+        if (!w.detailOpen || id === "")
+            return ;
+        attempt = Number(attempt || 0);
+        // Claim the viewport before the row is appended. Bottom-follow would
+        // otherwise re-anchor while the retry waits for the delegate.
+        w.threadBottomFollow = false;
+        w.threadAutoScrolling = false;
+        w.threadUserScrolled = true;
+        detailWheel.stop();
+        if (w.anchorThreadComment(id, bottom === true))
+            return ;
         if (attempt < 20) {
-            Qt.callLater(function () { w.scrollThreadToComment(id, attempt + 1, fallback, bottom, settle); });
-        } else if (fallback && String(fallback) !== String(id) && settle !== true) {
-            // The row itself is not on screen (for example, a source folded it
-            // into an existing group). Land on the comment we replied to.
-            Qt.callLater(function () { w.scrollThreadToComment(fallback, 0, "", false); });
+            Qt.callLater(function () { w.scrollThreadToComment(id, attempt + 1, fallback, bottom); });
+        } else if (fallback && String(fallback) !== String(id)) {
+            // The new row itself is not on screen (for example, a source
+            // folded it into an unloaded group). Land on the comment we
+            // replied to instead.
+            Qt.callLater(function () { w.anchorThreadComment(fallback, false); });
         }
     }
 
     function expandBranch(id) {
-        // Expanding replies inserts content in place. Keep the current paint
-        // position instead of re-anchoring to the bottom while the new rows
-        // are laid out.
-        w.threadHoldPosition = true;
-        threadHoldRelease.restart();
+        // Capture before the replies are inserted; the anchor restore keeps
+        // the same row in the same screen position.
+        w.threadViewAnchor = w.captureThreadViewAnchor();
         var next = Object.assign({}, w.expandedBranches);
         next[id] = true;
         w.expandedBranches = next;
+        Qt.callLater(function () { w.restoreThreadViewAnchor(w.threadViewAnchor); });
     }
 
     function hasNestedComments() {
@@ -3053,11 +4386,12 @@ WidgetBody {
     }
 
     function loadThread(id, limit, refresh) {
-        if (w.detailOpen && w.comments.length > 0 && !w.threadOpening) {
-            w.threadAnchor = null;
-            w.threadReloadOffset = Math.max(0, detailScroll.contentHeight - detailScroll.height - detailScroll.contentY);
-            w.threadReloadUntil = Date.now() + 2000;
-        }
+        if (w.detailSynthetic)
+            return ;
+        // Refresh results are merged into the live list. Remember the row the
+        // reader is looking at before the model can change.
+        if (w.detailOpen && w.comments.length > 0 && !w.threadOpening && !w.threadBottomFollow)
+            w.threadViewAnchor = w.captureThreadViewAnchor();
         w.threadSeq++;
         var seq = w.threadSeq;
         w.threadLimit = limit || w.threadLimit || 20;
@@ -3076,14 +4410,8 @@ WidgetBody {
         w.discordEventChannel = String(channelId || "");
         if (!w.live || w.preview)
             return ;
-        // events.json keeps a short list and the feed throttle can keep restarting
-        // the debounce. Start the open thread's refresh here so a newer event
-        // cannot strand it until the minute timer.
-        if (w.detailOpen && w.detailPost !== null && w.detailPost.source === "discord"
-            && Date.now() - w.lastThreadRefresh >= 5000) {
-            w.lastThreadRefresh = Date.now();
-            w.loadThread(w.detailId, w.threadLimit, true);
-        }
+        // The debounce owns both the feed refresh and the open thread's
+        // refresh. Loading the thread here as well doubled every update.
         discordDebounce.restart();
     }
 
@@ -3096,7 +4424,9 @@ WidgetBody {
         // the content height; a single animation would stop short.
         w.threadAutoScrolling = true;
         w.threadBottomFollow = true;
-        w.contextAnchorPending = false;
+        w.threadUserScrolled = false;
+        w.threadViewAnchor = null;
+        threadAnchorCapture.stop();
         detailWheel.stop();
         // Land on the newest message in the same layout pass instead of
         // animating down after the view is already visible.
@@ -3119,16 +4449,30 @@ WidgetBody {
 
     function stopThreadBottomFollow() {
         w.threadUserScrolled = true;
+        w.lastThreadScrollAt = Date.now();
         w.threadBottomFollow = false;
         w.threadAutoScrolling = false;
-        w.contextAnchorPending = false;
-        // A manual scroll cancels the post-send settle alignment.
-        w.threadScrollTarget = null;
-        threadScrollSettle.stop();
+        // This is the row the reader is taking control of. onContentYChanged
+        // refreshes it as the gesture continues.
+        w.threadViewAnchor = w.captureThreadViewAnchor();
         detailWheel.stop();
     }
 
     function consumeThread(text) {
+        // A live thread refresh rebuilding the Repeater mid-gesture is a
+        // main-thread stall on every new message. Park the payload for the
+        // same quiet window the feed uses and apply it once the flick stops.
+        if (w.threadScrolling || detailScroll.moving || detailScroll.flicking
+                || detailWheel.running) {
+            w.pendingThreadText = text;
+            w.pendingThreadSeq = w.threadSeq;
+            w.commentsLoading = false;
+            return ;
+        }
+        w.applyThread(text, w.threadSeq);
+    }
+
+    function applyThread(text, seq) {
         try {
             var value = JSON.parse(text);
             if (value.schema !== "lucid.social/thread" || value.schema_version !== w.schemaVersion)
@@ -3136,18 +4480,37 @@ WidgetBody {
 
             // A stale response must not clear the loading flag for the newer
             // request; doing so flashed the empty state and moved the scroll.
-            if (value.item_id !== w.detailId || w.pendingThreadSeq !== w.threadSeq)
+            if (value.item_id !== w.detailId || seq !== w.threadSeq)
                 return ;
             w.commentsLoading = false;
 
-            if (value.item)
-                w.detailPost = value.item;
+            // Snapshot the row the reader is on before this response can
+            // reorder the chain.
+            if (!w.threadOpening && !w.threadBottomFollow)
+                w.threadViewAnchor = w.captureThreadViewAnchor();
+            if (value.item) {
+                // Keep the open root object identity. Replacing it made the
+                // detail card rebuild its media delegates on every refresh.
+                w.detailSource = String(value.item.source || w.detailSource);
+                if (w.detailPost === null || String(w.detailPost.id) !== String(value.item.id))
+                    w.detailPost = value.item;
+                // Opening a thread from a notification can target a stream that
+                // is still default-off. Opt it in so its root also exists in the
+                // main feed and can be bumped by the gateway.
+                var itemStreams = value.item.stream_ids || [];
+                for (var ts = 0; ts < itemStreams.length; ts++) {
+                    var sid = String(itemStreams[ts] || "");
+                    if (sid.startsWith("discord/") && !w.streamOn(sid)
+                            && w.streamById(sid) !== null)
+                        w.toggleStream(sid);
+                }
+            }
             if (value.comment_total !== undefined) {
                 w.threadCommentTotal = Number(value.comment_total);
                 if (w.detailPost !== null) {
                     var totalStats = Object.assign({}, w.detailPost.stats || {});
                     totalStats.comments = w.threadCommentTotal;
-                    w.patchPost(w.detailPost.id, {"comment_count": w.threadCommentTotal, "stats": totalStats});
+                    w.patchPost(w.detailPost.id, {"comment_count": w.threadCommentTotal, "stats": totalStats}, false);
                 }
             }
 
@@ -3403,21 +4766,13 @@ WidgetBody {
             if ((value.errors || []).length > 0)
                 w.commentsError = Tr.t(value.errors[0].message || "comments could not refresh");
 
-            var openedAtTop = w.threadOpening && !w.threadOpensAtBottom(w.detailPost);
             w.threadLoaded = true;
             w.settleThreadOpen();
-            if (openedAtTop && !w.threadUserScrolled) {
-                w.threadBottomFollow = false;
-                w.threadAutoScrolling = false;
+            if (!w.threadBottomFollow && w.threadViewAnchor !== null) {
                 Qt.callLater(function () {
-                    if (w.detailOpen && !w.threadUserScrolled)
-                        detailScroll.contentY = 0;
+                    if (w.detailOpen && !detailScroll.moving && !detailScroll.flicking)
+                        w.restoreThreadViewAnchor(w.threadViewAnchor);
                 });
-            }
-            if (w.threadAnchor !== null) {
-                var anchor = w.threadAnchor;
-                w.threadAnchor = null;
-                Qt.callLater(function () { w.restoreThreadAnchor(anchor); });
             }
             // A nested chain is not infinite-scrolled: fill it to the source
             // limit once, then let branch collapse/expand do the controlling.
@@ -3431,13 +4786,14 @@ WidgetBody {
             w.commentsLoading = false;
             w.threadLoaded = true;
             w.settleThreadOpen();
-            if (w.pendingThreadSeq === w.threadSeq)
+            if (seq === w.threadSeq)
                 w.commentsError = Tr.t("Could not read this thread.");
 
         }
     }
 
     property int pendingThreadSeq: 0
+    property string pendingThreadText: ""
 
     function toggleNewPost() {
         if (w.newPostOpen) {
@@ -3693,13 +5049,21 @@ WidgetBody {
     }
 
     function sortFeedPosts(list) {
-        list.sort((a, b) => {
-            var when = w.feedTime(b) - w.feedTime(a);
+        // Decorate once. The old comparator parsed two ISO timestamps on every
+        // comparison, which is ~n log n JSON date parses per live refresh.
+        var decorated = [];
+        for (var i = 0; i < list.length; i++) {
+            var item = list[i];
+            decorated.push([w.feedTime(item), String((item || {}).id || ""), item]);
+        }
+        decorated.sort(function (a, b) {
+            var when = b[0] - a[0];
             if (when !== 0)
                 return when;
-            var aid = String(a.id), bid = String(b.id);
-            return bid < aid ? -1 : (bid > aid ? 1 : 0);
+            return b[1] < a[1] ? -1 : (b[1] > a[1] ? 1 : 0);
         });
+        for (var j = 0; j < decorated.length; j++)
+            list[j] = decorated[j][2];
         return list;
     }
 
@@ -3987,15 +5351,23 @@ WidgetBody {
         } else if (!w.threadUserScrolled) {
             w.threadBottomFollow = false;
             w.threadAutoScrolling = false;
-            w.threadReloadOffset = -1;
+            w.threadViewAnchor = null;
             detailScroll.contentY = 0;
+            Qt.callLater(function () {
+                if (w.detailOpen && !w.threadUserScrolled) {
+                    detailScroll.contentY = 0;
+                    w.threadViewAnchor = w.captureThreadViewAnchor();
+                }
+            });
         }
     }
 
-    function openMediaViewer(value, from, previewSource, previewWidth, previewHeight) {
+    function openMediaViewer(value, from, previewSource, previewWidth, previewHeight, maxSize) {
         if (w.preview || !w.live || !value)
             return ;
 
+        w.mediaViewerSpatialAvatar = false;
+        w.mediaViewerMaxSize = Math.max(0, Number(maxSize || 0));
         var screenName = w.host && w.host.board ? String(w.host.board.screenName || "") : (w.host ? String(w.host.screenName || "") : "");
         var screen = Widgets.screenNamed(screenName);
         if (!screen && Quickshell.screens.length > 0)
@@ -4048,6 +5420,27 @@ WidgetBody {
                 "capabilities": {},
                 "stats": {}
             };
+            // A notification can target a DM/channel stream that is still
+            // default-off. Opt it in, otherwise the conversation has no feed
+            // root even though the gateway keeps receiving messages for it.
+            var channel = String(id.split("/")[1] || "");
+            if (channel !== "" && w.sourceOn("discord")) {
+                for (var si = 0; si < w.sources.length; si++) {
+                    var src = w.sources[si] || ({});
+                    if (String(src.id || "") !== "discord")
+                        continue;
+                    var streams = src.streams || [];
+                    for (var sj = 0; sj < streams.length; sj++) {
+                        var stream = streams[sj] || ({});
+                        var extra = stream.extra || ({});
+                        if (String(extra.channel_id || "") !== channel)
+                            continue;
+                        if (!w.streamOn(String(stream.id || "")))
+                            w.toggleStream(String(stream.id || ""));
+                        break;
+                    }
+                }
+            }
         }
         w.closeNewPost();
         w.openPost(post);
@@ -4073,6 +5466,43 @@ WidgetBody {
         default:
             return Theme.subtextDim;
         }
+    }
+
+    function threadSummaryText() {
+        // Always the numeric count. A "No comments yet" sentence made an
+        // empty thread change its UI between loading and ready.
+        if (w.commentsError !== "" && w.comments.length === 0)
+            return w.commentsError;
+        var count = w.threadCommentTotal >= 0
+            ? w.threadCommentTotal
+            : (w.detailPost && w.detailPost.comment_count !== null
+                && w.detailPost.comment_count !== undefined
+                ? w.detailPost.comment_count : w.comments.length);
+        return count + Tr.n(" comment", " comments", count);
+    }
+
+    function threadTitleAuthor() {
+        var post = w.detailPost;
+        if (!post || String(post.source || "") !== "discord")
+            return null;
+        var channelId = String((post.ref || {}).channel_id || "");
+        if (channelId === "")
+            return null;
+        for (var i = 0; i < w.sendTargets.length; i++) {
+            var target = w.sendTargets[i];
+            if (String(target.channel_id || "") !== channelId)
+                continue;
+            var userId = String(target.user_id || "");
+            if (userId === "")
+                continue;
+            return {
+                "id": userId,
+                "handle": "",
+                "display_name": String(target.title || Tr.t("Direct message")),
+                "avatar_url": String(target.avatar_url || "")
+            };
+        }
+        return null;
     }
 
     function threadTitle() {
@@ -4133,6 +5563,7 @@ WidgetBody {
         if (!post || !post.id)
             return ;
 
+        var synthetic = !!(post.ref && post.ref.synthetic === true);
         // Audio belongs to the open post, not to whatever card was clicked in
         // the feed. Keep it only when the detail view shows the same file.
         var playingAudio = String(SocialAudio.url || "");
@@ -4140,13 +5571,14 @@ WidgetBody {
             SocialAudio.stop();
 
         w.pickerOpen = false;
-        // A settle alignment from the previous thread must not fire here.
-        w.threadScrollTarget = null;
-        threadScrollSettle.stop();
+        w.threadViewAnchor = null;
+        w.threadAnchorRestoring = false;
+        threadAnchorCapture.stop();
         if (w.detailId === "")
             w.feedReturnAnchor = w.captureFeedAnchor();
         w.detailId = post.id;
         w.detailPost = post;
+        w.detailSource = String(post.source || "");
         // Discord previews are author-grouped before the full thread arrives,
         // so the first frame is already in its final shape.
         var previewRows = [];
@@ -4175,16 +5607,15 @@ WidgetBody {
         w.contextCursor = "";
         w.contextLoading = false;
         w.contextHasMore = false;
-        w.contextReady = post.source !== "discord";
+        w.contextReady = synthetic || post.source !== "discord";
         w.contextGrouped = false;
         w.contextSeq++;
-        w.threadOpening = true;
-        w.threadLoaded = false;
-        w.contextLoaded = post.source !== "discord";
+        w.threadOpening = !synthetic;
+        w.threadLoaded = synthetic;
+        w.contextLoaded = synthetic || post.source !== "discord";
         w.threadAutoScrolling = false;
         w.threadBottomFollow = false;
         w.threadUserScrolled = false;
-        w.contextAnchorPending = false;
         detailWheel.stop();
         if (w.threadOpensAtBottom(post)) {
             // Discord opens at the newest message with no scroll animation.
@@ -4192,8 +5623,9 @@ WidgetBody {
         } else {
             detailScroll.contentY = 0;
         }
-        w.loadThread(post.id, 20);
-        if (post.source === "discord") {
+        if (!synthetic)
+            w.loadThread(post.id, 20);
+        if (post.source === "discord" && !synthetic) {
             if (w.sendTargets.length === 0 && !w.sendTargetsLoading)
                 w.loadSendTargets();
             w.loadContext("");
@@ -4212,8 +5644,6 @@ WidgetBody {
             return ;
 
         w.contextLoading = true;
-        w.contextHeightBefore = detailScroll.contentHeight;
-        w.contextYBefore = detailScroll.contentY;
         w.pendingContextSeq = ++w.contextSeq;
         var args = [w.service, "context", "--json", "--item", w.detailId, "--limit", "40"];
         if (String(before || "") !== "")
@@ -4236,10 +5666,11 @@ WidgetBody {
 
             var incoming = value.comments || [];
             var keepBottom = w.threadOpensAtBottom(w.detailPost) && !w.threadUserScrolled;
+            if (!keepBottom)
+                w.threadViewAnchor = w.captureThreadViewAnchor();
             if (!w.contextReady) {
                 if (keepBottom) {
                     w.threadBottomFollow = true;
-                    w.contextAnchorPending = false;
                     w.contextComments = incoming;
                     w.contextCursor = value.cursor || "";
                     w.contextHasMore = value.has_more === true;
@@ -4248,9 +5679,6 @@ WidgetBody {
                     w.settleThreadOpen();
                     Qt.callLater(function () { w.threadScrollToBottomNow(); });
                 } else {
-                    w.contextAnchorY = detailScroll.contentY;
-                    w.contextAnchorHeight = detailScroll.contentHeight;
-                    w.contextAnchorPending = !w.threadAutoScrolling;
                     w.contextComments = incoming;
                     w.contextCursor = value.cursor || "";
                     w.contextHasMore = value.has_more === true;
@@ -4261,15 +5689,11 @@ WidgetBody {
             } else if (incoming.length > 0) {
                 if (keepBottom) {
                     w.threadBottomFollow = true;
-                    w.contextAnchorPending = false;
                     w.contextComments = incoming.concat(w.contextComments);
                     w.contextCursor = value.cursor || w.contextCursor;
                     w.contextHasMore = value.has_more === true;
                     Qt.callLater(function () { w.threadScrollToBottomNow(); });
                 } else {
-                    w.contextAnchorY = detailScroll.contentY;
-                    w.contextAnchorHeight = detailScroll.contentHeight;
-                    w.contextAnchorPending = !w.threadAutoScrolling;
                     w.contextComments = incoming.concat(w.contextComments);
                     w.contextCursor = value.cursor || w.contextCursor;
                     w.contextHasMore = value.has_more === true;
@@ -4277,6 +5701,15 @@ WidgetBody {
             } else {
                 w.contextHasMore = false;
             }
+            // Inserting context above the reader shifts every row down. The
+            // anchor returns the same row to the same screen position. While a
+            // drag is active, let the gesture own the viewport; the new
+            // context is what the reader is scrolling toward.
+            if (!keepBottom)
+                Qt.callLater(function () {
+                    if (!detailScroll.moving && !detailScroll.flicking)
+                        w.restoreThreadViewAnchor(w.threadViewAnchor);
+                });
         } catch (error) {
             if (!w.contextReady) {
                 w.contextReady = true;
@@ -4316,10 +5749,12 @@ WidgetBody {
         w.threadBottomFollow = false;
         w.threadUserScrolled = false;
         w.threadAutoScrolling = false;
-        w.threadScrollTarget = null;
-        threadScrollSettle.stop();
+        w.threadViewAnchor = null;
+        w.threadAnchorRestoring = false;
+        threadAnchorCapture.stop();
         w.detailId = "";
         w.detailPost = null;
+        w.detailSource = "";
         w.comments = [];
         w.commentsLoading = false;
         w.commentsError = "";
@@ -4426,7 +5861,7 @@ WidgetBody {
     }
 
     // ------------------------------------------------------------------- write
-    function patchPost(id, patch) {
+    function patchPost(id, patch, touchDetail) {
         var next = w.items.slice();
         for (var i = 0; i < next.length; i++) {
             if (next[i].id === id)
@@ -4442,7 +5877,7 @@ WidgetBody {
             }
             w.searchResults = hits;
         }
-        if (w.detailPost !== null && w.detailPost.id === id)
+        if (touchDetail !== false && w.detailPost !== null && w.detailPost.id === id)
             w.detailPost = Object.assign({}, w.detailPost, patch);
 
     }
@@ -4935,7 +6370,7 @@ WidgetBody {
                         var count = Math.max(0, Number(w.detailPost.comment_count || 0) - removed);
                         var stats = Object.assign({}, w.detailPost.stats || {});
                         stats.comments = count;
-                        w.patchPost(w.detailPost.id, {"comment_count": count, "stats": stats});
+                        w.patchPost(w.detailPost.id, {"comment_count": count, "stats": stats}, false);
                     }
                 }
             }
@@ -5094,7 +6529,18 @@ WidgetBody {
         var valueAccount = String(ref.account || "");
         if (String(account || "") !== "" && valueAccount !== "" && valueAccount !== String(account))
             return null;
-        var valueSource = String((value || {}).source || source || "");
+        var valueSource = String((value || {}).source || "");
+        if (valueSource === "") {
+            // Older caches/comments do not persist a source field. Derive it
+            // from the id prefix so a Discord preview can never be treated as
+            // the signed-in author of a Twitter thread.
+            var valueId = String((value || {}).id || "");
+            var slash = valueId.indexOf("/");
+            if (slash > 0)
+                valueSource = valueId.slice(0, slash);
+        }
+        if (valueSource === "")
+            valueSource = String(source || "");
         if (String(source || "") !== "" && valueSource !== "" && valueSource !== String(source))
             return null;
         var author = (value || {}).author || {};
@@ -5241,6 +6687,7 @@ WidgetBody {
             "post_id": itemId,
             "parent_id": target !== "" ? target : itemId,
             "depth": target !== "" ? 1 : 0,
+            "source": String(ownContext.source || ""),
             "author": ownAuthor || {"id": "", "handle": "", "display_name": Tr.t("You"), "avatar_url": "", "profile_url": ""},
             "body": body,
             "body_segments": quote !== ""
@@ -5290,11 +6737,16 @@ WidgetBody {
             }
             w.expandedBranches = expanded;
         }
+        // A thread search would hide the row we are about to add.
+        if (w.threadSearchQuery !== "") {
+            w.threadSearchQuery = "";
+            searchInput.text = "";
+        }
         w.comments = w.comments.concat([pending]);
-        // Reveal the row we just sent, including when it is a reply deep in
-        // an already-open chain. bottom=true aligns the tail of the group the
-        // new message may have joined.
-        w.scrollThreadToComment(localId, 0, target !== "" ? target : itemId, true);
+        // A sent message belongs at the tail of the conversation. Anchoring to
+        // the pending row can run before its delegate exists and fall back to
+        // the old root; follow the bottom instead.
+        w.scrollThreadToBottom();
         if (w.threadCommentTotal >= 0)
             w.threadCommentTotal += 1;
         if (w.detailPost && w.detailPost.id === itemId) {
@@ -5308,7 +6760,7 @@ WidgetBody {
                 "body": String(pending.body || "").slice(0, 240),
                 "created_at": pending.created_at
             };
-            w.patchPost(itemId, {"comment_count": count, "stats": stats, "extra": rootExtra});
+            w.patchPost(itemId, {"comment_count": count, "stats": stats, "extra": rootExtra}, false);
         }
 
         // The composer is local state: clear it now so the next message can be
@@ -5319,6 +6771,12 @@ WidgetBody {
         w.replyName = "";
         w.composeError = "";
         var args = [w.service, "comment", "--json", "--item", itemId, "--body", body];
+        if (w.detailPost && w.detailPost.ref && w.detailPost.ref.synthetic === true) {
+            args.push("--channel", String(w.detailPost.ref.channel_id || ""));
+            args.push("--account", String(w.detailPost.ref.account || ""));
+            if (String(w.detailPost.ref.guild_id || "") !== "")
+                args.push("--guild", String(w.detailPost.ref.guild_id));
+        }
         if (target !== "")
             args.push("--reply-to", target);
         for (var j = 0; j < images.length; j++)
@@ -5365,7 +6823,7 @@ WidgetBody {
                 var count = Number(w.detailPost.comment_count || 0) - 1;
                 var stats = Object.assign({}, w.detailPost.stats || {});
                 stats.comments = count;
-                w.patchPost(job.itemId, {"comment_count": count, "stats": stats});
+                w.patchPost(job.itemId, {"comment_count": count, "stats": stats}, false);
             }
         }
         if (w.detailId === job.itemId) {
@@ -5450,8 +6908,8 @@ WidgetBody {
                     }
                     w.comments = next;
                     // The server copy can move into a group or change the row
-                    // id. Keep the viewport on the message that was sent.
-                    w.scrollThreadToComment(merged.id, 0, "", true);
+                    // id. The message is still the newest, so stay at the tail.
+                    w.scrollThreadToBottom();
                 }
             }
             if (value.pending === true)
@@ -5513,7 +6971,9 @@ WidgetBody {
         var pending = anim.running ? Number(anim.to) - from : 0;
         var sameWay = (dy > 0 && pending <= 0) || (dy < 0 && pending >= 0);
         var base = anim.running && sameWay ? Number(anim.to) : from;
-        var to = Math.max(0, Math.min(maxY, base - dy * 2.4));
+        // 1.92 instead of the old 2.4: a wheel notch moves 115 px instead of
+        // 144, slightly slower than the usual three-line step.
+        var to = Math.max(0, Math.min(maxY, base - dy * 1.92));
         if (Math.abs(to - from) < 0.5)
             return true;
 
@@ -5617,9 +7077,86 @@ WidgetBody {
         property: "contentY"
         duration: Theme.durQuick
         easing.type: Easing.OutCubic
+        onFinished: {
+            if (w.detailOpen && !w.threadBottomFollow && !w.threadAnchorRestoring)
+                w.threadViewAnchor = w.captureThreadViewAnchor();
+        }
     }
 
     // -------------------------------------------------------------- processes
+    Timer {
+        id: companionPublishTimer
+
+        interval: 250
+        onTriggered: w.publishCompanion()
+    }
+
+    Timer {
+        id: companionHeartbeat
+
+        interval: 45000
+        repeat: true
+        running: w.live && !w.preview
+        onTriggered: w.publishCompanion()
+    }
+
+    Timer {
+        id: companionPresenceTimer
+
+        interval: 10000
+        repeat: true
+        triggeredOnStart: true
+        running: w.companionPollActive
+        onTriggered: w.pollCompanionPresence()
+    }
+
+    // New friends can appear while the widget is up. The cached list paints
+    // immediately; this quietly refreshes it in the background.
+    Timer {
+        id: companionContactsTimer
+
+        interval: 60000
+        repeat: true
+        running: w.companionActive
+        onTriggered: w.loadCompanionContacts(true)
+    }
+
+    Timer {
+        id: companionContactsKick
+
+        interval: 800
+        onTriggered: w.loadCompanionContacts(true)
+    }
+
+    Process {
+        id: companionPresenceProc
+
+        running: false
+        command: []
+
+        stdout: StdioCollector {
+            onStreamFinished: w.consumeCompanionPresence(this.text)
+        }
+
+    }
+
+    Process {
+        id: companionContactsProc
+
+        running: false
+        command: []
+
+        stdout: StdioCollector {
+            onStreamFinished: w.consumeCompanionContacts(this.text)
+        }
+
+        onExited: (code) => {
+            if (!running)
+                w.companionContactsLoading = false;
+        }
+
+    }
+
     Process {
         id: streamsProc
 
@@ -5738,40 +7275,31 @@ WidgetBody {
     }
 
     Timer {
+        id: threadAnchorCapture
+
+        // Coalesce a wheel/drag/keyboard gesture into one anchor capture. The
+        // anchor is the first row still visible and its offset from the
+        // viewport top.
+        interval: 50
+        onTriggered: {
+            if (!w.detailOpen || w.threadBottomFollow || w.threadAnchorRestoring)
+                return ;
+            w.threadViewAnchor = w.captureThreadViewAnchor();
+        }
+    }
+
+    Timer {
         id: threadRefreshTimer
 
         // Discord threads are live; other sources are polled more gently.
-        interval: w.detailPost === null ? 30000
-            : (w.detailPost.source === "discord" ? 9000
-            : (w.detailPost.source === "twitter" ? 10000 : 30000))
+        interval: w.detailSource === "" ? 30000
+            : (w.detailSource === "discord" ? 9000
+            : (w.detailSource === "twitter" ? 10000 : 30000))
         repeat: true
         running: w.detailOpen && w.live && !w.preview && !w.commentsLoading && !w.threadOpening
         onTriggered: {
             if (w.detailOpen && w.detailId !== "" && !w.commentsLoading && !w.threadOpening)
                 w.loadThread(w.detailId, w.threadLimit, true);
-        }
-    }
-
-    Timer {
-        id: threadHoldRelease
-
-        interval: 120
-        onTriggered: w.threadHoldPosition = false
-    }
-
-    Timer {
-        id: threadScrollSettle
-
-        // The optimistic row (or the group it joins) can grow after the first
-        // layout pass. Re-align once it has settled, unless the reader has
-        // taken the viewport back in the meantime.
-        interval: 80
-        onTriggered: {
-            var target = w.threadScrollTarget;
-            w.threadScrollTarget = null;
-            if (target && w.detailOpen && !detailScroll.moving && !detailScroll.flicking
-                    && !detailWheel.running)
-                w.scrollThreadToComment(target.id, 10, target.fallback, target.bottom, true);
         }
     }
 
@@ -6010,6 +7538,22 @@ WidgetBody {
     }
 
     Process {
+        id: profileDmProc
+
+        running: false
+        command: []
+
+        stdout: StdioCollector {
+            onStreamFinished: w.consumeProfileDm(this.text)
+        }
+
+        onExited: (code) => {
+            if (code !== 0)
+                w.profileDmLoading = false;
+        }
+    }
+
+    Process {
         id: emojisProc
 
         running: false
@@ -6029,37 +7573,68 @@ WidgetBody {
 
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    height: w.profileOpen ? Math.max(Theme.dp(260), profileTabsBar.y + profileTabsBar.height) : 0
+                    height: w.profileOpen ? Math.max(Theme.dp(272), profileTabsBar.y + profileTabsBar.height) : 0
                     visible: w.profileOpen
                     clip: true
                     z: 2
 
-                    Rectangle {
+                    SquircleClip {
                         id: profileBanner
 
                         anchors.top: parent.top
                         anchors.left: parent.left
                         anchors.right: parent.right
-                        height: Theme.dp(136)
-                        color: w.profileTint
-                        clip: true
+                        height: Theme.dp(272)
+                        color: "transparent"
+                        radius: 0
+                        topLeftRadius: w.corner
+                        topRightRadius: w.corner
+                        smoothing: Prefs.squircleF
 
-                        Image {
+                        Item {
+                            id: bannerContent
+
                             anchors.fill: parent
-                            source: String((w.profileMeta || {}).banner_url || "")
-                            fillMode: Image.PreserveAspectCrop
-                            asynchronous: true
-                            cache: true
-                            visible: source !== ""
+                            layer.enabled: true
+                            layer.effect: MultiEffect {
+                                maskEnabled: true
+                                maskSource: bannerMask
+                                maskThresholdMin: 0.5
+                                maskSpreadAtMin: 1.0
+                            }
+
+                            Rectangle {
+                                anchors.fill: parent
+                                color: w.profileTint
+                            }
+
+                            Image {
+                                anchors.fill: parent
+                                source: String((w.profileMeta || {}).banner_url || "")
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                cache: true
+                                visible: source !== ""
+                            }
+
                         }
 
-                        Rectangle {
+                        Item {
+                            id: bannerMask
+
                             anchors.fill: parent
-                            gradient: Gradient {
-                                GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.18) }
-                                GradientStop { position: 0.45; color: Qt.rgba(0, 0, 0, 0.0) }
-                                GradientStop { position: 1.0; color: Theme.bgOpaque }
+                            visible: false
+                            layer.enabled: true
+
+                            Rectangle {
+                                anchors.fill: parent
+                                gradient: Gradient {
+                                    GradientStop { position: 0.0; color: "white" }
+                                    GradientStop { position: 0.55; color: "white" }
+                                    GradientStop { position: 1.0; color: "transparent" }
+                                }
                             }
+
                         }
 
                     }
@@ -6070,20 +7645,95 @@ WidgetBody {
                         id: profileAvatarFrame
 
                         anchors.left: parent.left
-                        anchors.leftMargin: Theme.dp(16)
-                        anchors.top: profileBanner.bottom
-                        anchors.topMargin: -Theme.dp(38)
+                        anchors.leftMargin: Theme.dp(23)
+                        anchors.top: profileBanner.top
+                        anchors.topMargin: Theme.dp(98)
                         author: w.profileAuthor || ({})
                         source: w.profileSource
                         size: Theme.dp(78)
+                        sourceScale: 8
+                        online: w.companionOnline(String(w.profileSource || ""),
+                            w.profileUserId, "")
+                        statusVisible: !w.profileIsServer
+                        opacity: w.profileAvatarFlight ? 0 : 1 - profileAvatarMesh.reveal
                         z: 3
+
+                        Component.onCompleted: {
+                            w.profileAvatarItem = profileAvatarFrame;
+                            w.profileAvatarMeshItem = profileAvatarMesh;
+                        }
+                        Component.onDestruction: {
+                            if (w.profileAvatarItem === profileAvatarFrame)
+                                w.profileAvatarItem = null;
+                            if (w.profileAvatarMeshItem === profileAvatarMesh)
+                                w.profileAvatarMeshItem = null;
+                        }
+
+                        HoverHandler {
+                            onPointChanged: {
+                                var p = point.position;
+                                profileAvatarMesh.pointerX = Math.max(-1, Math.min(1,
+                                    (p.x / Math.max(1, profileAvatarFrame.width)) * 2 - 1));
+                                profileAvatarMesh.pointerY = Math.max(-1, Math.min(1,
+                                    (p.y / Math.max(1, profileAvatarFrame.height)) * 2 - 1));
+                            }
+                            onHoveredChanged: {
+                                if (!hovered) {
+                                    profileAvatarMesh.pointerX = 0;
+                                    profileAvatarMesh.pointerY = 0;
+                                }
+                            }
+                        }
+                    }
+
+                    SpatialFace {
+                        id: profileAvatarMesh
+
+                        anchors.fill: profileAvatarFrame
+                        source: profileAvatarFrame.pictureSource
+                        author: profileAvatarFrame.author
+                        sourceId: profileAvatarFrame.source
+                        size: profileAvatarFrame.width
+                        radius: profileAvatarFrame.radius
+                        smoothing: profileAvatarFrame.smoothing
+                        online: profileAvatarFrame.online
+                        statusVisible: profileAvatarFrame.statusVisible
+                        active: Prefs.spatialWallpapers && Prefs.motionScale > 0
+                            && !w.profileAvatarFlight
+                        z: 3
+                    }
+
+                    SquircleClip {
+                        anchors.fill: profileAvatarFrame
+                        radius: profileAvatarFrame.radius
+                        smoothing: profileAvatarFrame.smoothing
+                        z: 4
+
+                        StateLayer {
+                            anchors.fill: parent
+                            radius: 0
+                            tint: w.ink
+                            onPositionChanged: (mouse) => {
+                                if (!containsMouse)
+                                    return ;
+                                profileAvatarMesh.pointerX = Math.max(-1, Math.min(1,
+                                    (mouse.x / Math.max(1, width)) * 2 - 1));
+                                profileAvatarMesh.pointerY = Math.max(-1, Math.min(1,
+                                    (mouse.y / Math.max(1, height)) * 2 - 1));
+                            }
+                            onExited: {
+                                profileAvatarMesh.pointerX = 0;
+                                profileAvatarMesh.pointerY = 0;
+                            }
+                            onClicked: w.openProfileAvatar()
+                        }
                     }
 
                     Row {
                         anchors.right: parent.right
-                        anchors.rightMargin: Theme.dp(16)
-                        anchors.top: profileBanner.bottom
-                        anchors.topMargin: Theme.dp(12)
+                        anchors.rightMargin: Theme.dp(23)
+                        anchors.top: profileBanner.top
+                        anchors.topMargin: Theme.dp(148)
                         spacing: Theme.dp(8)
                         z: 3
 
@@ -6112,8 +7762,8 @@ WidgetBody {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.top: profileAvatarFrame.bottom
-                        anchors.leftMargin: Theme.dp(16)
-                        anchors.rightMargin: Theme.dp(16)
+                        anchors.leftMargin: Theme.dp(23)
+                        anchors.rightMargin: Theme.dp(23)
                         anchors.topMargin: Theme.dp(7)
                         spacing: Theme.dp(1)
 
@@ -6146,16 +7796,17 @@ WidgetBody {
                             elide: Text.ElideRight
                         }
 
-                        LText {
+                        SocialBody {
                             Layout.fillWidth: true
                             Layout.topMargin: Theme.dp(3)
-                            visible: text !== ""
+                            visible: String((w.profileMeta || {}).bio || "") !== ""
+                            host: w
                             role: "bodyMedium"
-                            text: String((w.profileMeta || {}).bio || "")
-                            color: w.inkDim
-                            wrapMode: Text.Wrap
-                            maximumLineCount: 3
-                            elide: Text.ElideRight
+                            ink: w.inkDim
+                            fallback: String((w.profileMeta || {}).bio || "")
+                            linkify: true
+                            maxChars: 240
+                            onLinkActivated: (link) => w.openUrl(link, null, {})
                         }
 
                         LText {
@@ -6271,9 +7922,10 @@ WidgetBody {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.top: profileInfo.bottom
-                        anchors.topMargin: Theme.dp(6)
+                        anchors.topMargin: 0
                         height: w.profileTabOptions.length > 0 ? Theme.dp(46) : 0
                         visible: w.profileTabOptions.length > 0
+                        hoverTint: false
                         options: w.profileTabOptions
                         current: w.profileTab
                         onPicked: (key) => w.selectProfileTab(key)
@@ -6291,8 +7943,8 @@ WidgetBody {
 
         RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: w.profileOpen ? 0 : Theme.dp(36)
-            visible: !w.profileOpen
+            Layout.preferredHeight: w.profileOpen && !w.companionPickerHost ? 0 : Theme.dp(36)
+            visible: !w.profileOpen || w.companionPickerHost
             spacing: Theme.dp(9)
 
             Rectangle {
@@ -6300,7 +7952,7 @@ WidgetBody {
                 Layout.preferredWidth: Theme.dp(36)
                 Layout.preferredHeight: Theme.dp(36)
                 radius: Theme.dp(18)
-                color: w.pickerOpen ? Theme.primaryContainer : Theme.surfaceHigh
+                color: w.pickerOpen || w.companionPickerHost ? Theme.primaryContainer : Theme.surfaceHigh
 
                 Behavior on color {
                     ColorAnimation {
@@ -6309,12 +7961,20 @@ WidgetBody {
 
                 }
 
+                PatternOverlay {
+                    anchors.fill: parent
+                    radius: parent.radius
+                    smoothing: 0
+                    intensity: 0.65
+                    surfaceFill: parent.color
+                }
+
                 IconButton {
                     anchors.centerIn: parent
                     icon: "hub"
                     size: "xs"
-                    tintOverride: w.pickerOpen ? Theme.fgPrimaryContainer : w.inkDim
-                    onClicked: w.togglePicker()
+                    tintOverride: w.pickerOpen || w.companionPickerHost ? Theme.fgPrimaryContainer : w.inkDim
+                    onClicked: w.companionPickerHost ? SocialCompanion.closePicker() : w.togglePicker()
                 }
 
             }
@@ -6329,6 +7989,14 @@ WidgetBody {
                 color: Theme.surfaceHigh
                 border.width: searchInput.activeFocus ? 1 : 0
                 border.color: Theme.alpha(Theme.primary, 0.55)
+
+                PatternOverlay {
+                    anchors.fill: parent
+                    radius: parent.radius
+                    smoothing: 0
+                    intensity: 0.65
+                    surfaceFill: parent.color
+                }
 
                 MouseArea {
                     anchors.fill: parent
@@ -6365,7 +8033,10 @@ WidgetBody {
                     font.variableAxes: Theme.axes(Theme.typeSize("bodyMedium"), 420, 0)
                     verticalAlignment: TextInput.AlignVCenter
                     onTextEdited: {
-                        if (w.newPostOpen) {
+                        if (w.companionPickerHost) {
+                            w.companionPickerQuery = text;
+                            userPicker.query = text;
+                        } else if (w.newPostOpen) {
                             if (w.channelQuery !== text)
                                 w.channelQuery = text;
                         } else if (w.detailOpen) {
@@ -6377,11 +8048,22 @@ WidgetBody {
                     }
 
                     onAccepted: {
-                        if (w.newPostOpen)
+                        if (w.companionPickerHost) {
+                            if (userPicker.cursor >= 0)
+                                userPicker.pickCursor();
+                            else
+                                userPicker.pickFirst();
+                        } else if (w.newPostOpen) {
                             w.confirmSendTarget();
+                        }
                     }
 
                     Keys.onDownPressed: (event) => {
+                        if (w.companionPickerHost) {
+                            userPicker.stepCursor(1);
+                            event.accepted = true;
+                            return ;
+                        }
                         if (!w.newPostOpen)
                             return ;
                         w.stepSendTarget(1);
@@ -6389,6 +8071,11 @@ WidgetBody {
                     }
 
                     Keys.onUpPressed: (event) => {
+                        if (w.companionPickerHost) {
+                            userPicker.stepCursor(-1);
+                            event.accepted = true;
+                            return ;
+                        }
                         if (!w.newPostOpen)
                             return ;
                         w.stepSendTarget(-1);
@@ -6403,7 +8090,9 @@ WidgetBody {
                     }
 
                     Keys.onEscapePressed: {
-                        if (w.newPostOpen) {
+                        if (w.companionPickerHost) {
+                            SocialCompanion.closePicker();
+                        } else if (w.newPostOpen) {
                             text = "";
                             w.endEdit();
                             focus = false;
@@ -6425,7 +8114,7 @@ WidgetBody {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: searchInput.text === ""
                         role: "bodyMedium"
-                        text: w.newPostOpen ? Tr.t("Search channels…") : (w.detailOpen ? Tr.t("Search this thread…") : Tr.t("Search…"))
+                        text: w.companionPickerHost ? Tr.t("Search people") : (w.newPostOpen ? Tr.t("Search channels…") : (w.detailOpen ? Tr.t("Search this thread…") : Tr.t("Search…")))
                         color: Theme.subtextDim
                         opacity: 0.8
                     }
@@ -6443,7 +8132,10 @@ WidgetBody {
                     size: "xs"
                     tintOverride: w.inkDim
                     onClicked: {
-                        if (w.newPostOpen)
+                        if (w.companionPickerHost) {
+                            w.companionPickerQuery = "";
+                            userPicker.query = "";
+                        } else if (w.newPostOpen)
                             w.channelQuery = "";
                         else if (w.detailOpen)
                             w.threadSearchQuery = "";
@@ -6519,6 +8211,7 @@ WidgetBody {
 
                 anchors.fill: parent
                 visible: w.pickerReveal < 0.01 && w.detailReveal < 0.995
+                    && w.companionPickerReveal < 0.01
                 opacity: 1 - w.detailReveal * 0.35
                 scale: 1 - w.detailReveal * 0.02
                 transformOrigin: Item.Center
@@ -6548,6 +8241,8 @@ WidgetBody {
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     anchors.top: parent.top
+                    anchors.leftMargin: w.profileOpen ? -Theme.dp(7) : 0
+                    anchors.rightMargin: w.profileOpen ? -Theme.dp(7) : 0
                     anchors.topMargin: w.profileOpen ? -Theme.dp(7) : 0
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
@@ -6559,9 +8254,6 @@ WidgetBody {
                     cacheBuffer: Theme.dp(3000)
                     displayMarginBeginning: Theme.dp(600)
                     displayMarginEnd: Theme.dp(600)
-                    anchors.leftMargin: w.profileOpen ? -Theme.dp(7) : 0
-                    anchors.rightMargin: w.profileOpen ? -Theme.dp(7) : 0
-
 
                     model: ScriptModel {
                         id: feedModel
@@ -6659,7 +8351,24 @@ WidgetBody {
                     // load, and clamping during a wheel gesture was what made
                     // the feed stop following the wheel.
                     onFlickStarted: w.markFeedScrolling()
-                    onContentYChanged: w.maybeLoadMoreFeed()
+                    onContentYChanged: {
+                        // Keep the hysteresis flag alive for the whole drag,
+                        // not just its first movementStarted event.
+                        if (moving || flicking || feedWheel.running)
+                            w.markFeedScrolling();
+                        // Only the tail needs a load check. Throttling it keeps
+                        // the per-frame scroll path to the ListView itself.
+                        var slack = w.searchQuery !== ""
+                            ? Theme.dp(2400) : Theme.dp(240);
+                        if (contentY + height >= contentHeight - slack
+                                || contentHeight <= height + Theme.dp(4)) {
+                            var now = Date.now();
+                            if (now - w.lastFeedLoadCheck >= 80) {
+                                w.lastFeedLoadCheck = now;
+                                w.maybeLoadMoreFeed();
+                            }
+                        }
+                    }
                     onContentHeightChanged: Qt.callLater(w.maybeLoadMoreFeed)
                     onMovementEnded: w.maybeLoadMoreFeed()
                     onMovementStarted: w.markFeedScrolling()
@@ -6723,10 +8432,12 @@ WidgetBody {
                 // loading / empty / error
                 ColumnLayout {
                     anchors.centerIn: parent
-                    anchors.verticalCenterOffset: w.profileOpen ? Math.min(w.profileHeaderHeight, parent.height) / 2 : 0
+                    anchors.verticalCenterOffset: w.profileOpen
+                        ? (parent.height / 2 - height / 2 - Theme.dp(16)) : 0
                     width: Math.min(parent.width - Theme.dp(24), Theme.dp(300))
                     spacing: Theme.dp(8)
-                    opacity: w.shownItems.length === 0 ? 1 : 0
+                    opacity: w.shownItems.length === 0
+                        && !(w.profileOpen && w.initialLoading) ? 1 : 0
                     visible: opacity > 0.01
 
                     LoadingIndicator {
@@ -6753,7 +8464,7 @@ WidgetBody {
                         height: Theme.dp(44)
                         radius: width / 2
                         color: Theme.surfaceHigh
-                        visible: !w.initialLoading
+                        visible: !w.profileOpen && !w.initialLoading
 
                         Icon {
                             anchors.centerIn: parent
@@ -6786,7 +8497,7 @@ WidgetBody {
 
                     Button {
                         Layout.alignment: Qt.AlignHCenter
-                        visible: !w.initialLoading || w.fatal !== ""
+                        visible: !w.profileOpen && (!w.initialLoading || w.fatal !== "")
                         variant: "tonal"
                         size: "xs"
                         icon: w.fatal !== "" ? "refresh" : "hub"
@@ -6809,6 +8520,7 @@ WidgetBody {
 
                 anchors.fill: parent
                 visible: w.pickerReveal < 0.01 && w.detailReveal > 0.01
+                    && w.companionPickerReveal < 0.01
                 opacity: w.detailReveal
                 x: (1 - w.detailReveal) * Theme.dp(22)
                 scale: 0.97 + w.detailReveal * 0.03
@@ -6859,12 +8571,35 @@ WidgetBody {
                             Layout.fillWidth: true
                             spacing: Theme.dp(6)
 
-                            LText {
+                            Item {
                                 Layout.maximumWidth: parent.width - (w.threadPresence !== "" ? Theme.dp(22) : 0)
-                                role: "titleMedium"
-                                text: w.threadTitle()
-                                color: w.ink
-                                elide: Text.ElideRight
+                                implicitWidth: threadTitleText.implicitWidth
+                                implicitHeight: threadTitleText.implicitHeight
+
+                                LText {
+                                    id: threadTitleText
+
+                                    width: Math.min(parent.width, implicitWidth)
+                                    role: "titleMedium"
+                                    text: w.threadTitle()
+                                    color: w.ink
+                                    elide: Text.ElideRight
+                                }
+
+                                MouseArea {
+                                    visible: w.threadTitleAuthor() !== null
+                                    anchors.left: parent.left
+                                    anchors.top: parent.top
+                                    width: Math.min(threadTitleText.contentWidth, threadTitleText.width)
+                                    height: threadTitleText.height
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        var author = w.threadTitleAuthor();
+                                        if (author !== null && w.detailPost !== null)
+                                            w.openProfile(author, "discord", w.detailPost);
+                                    }
+                                }
                             }
 
                             Rectangle {
@@ -6894,10 +8629,6 @@ WidgetBody {
                     Flickable {
                         id: detailScroll
 
-                        // Height before the latest content change, so the
-                        // viewport can keep its distance from the bottom.
-                        property real lastContentHeight: 0
-
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         contentWidth: width
@@ -6909,16 +8640,25 @@ WidgetBody {
                         // the bottom. movementStarted also fires for the
                         // programmatic bottom animation in this view.
                         onDragStarted: {
-                            w.threadReloadOffset = -1;
-                            w.threadReloadUntil = 0;
+                            w.lastThreadScrollAt = Date.now();
                             w.stopThreadBottomFollow();
+                            w.markThreadScrolling();
                         }
                         onFlickStarted: {
-                            w.threadReloadOffset = -1;
-                            w.threadReloadUntil = 0;
+                            w.lastThreadScrollAt = Date.now();
                             w.stopThreadBottomFollow();
+                            w.markThreadScrolling();
                         }
+                        onMovementEnded: {
+                            if (!w.threadBottomFollow && !w.threadAnchorRestoring)
+                                w.threadViewAnchor = w.captureThreadViewAnchor();
+                        }
+                        onMovementStarted: w.markThreadScrolling()
                         onContentYChanged: {
+                            if (moving || flicking || detailWheel.running) {
+                                w.lastThreadScrollAt = Date.now();
+                                w.markThreadScrolling();
+                            }
                             if (contentY + height >= contentHeight - Theme.dp(80))
                                 w.maybeAutoLoadComments();
 
@@ -6927,62 +8667,59 @@ WidgetBody {
                                 && w.detailPost.source === "discord")
                                 w.loadContext(w.contextCursor);
 
+                            // Reaching the bottom by hand means follow again.
+                            // Otherwise content that loads below leaves the
+                            // viewport stranded above it (which reads as a
+                            // scroll up on the next refresh).
+                            if (!w.threadAnchorRestoring && !w.threadBottomFollow
+                                    && (moving || flicking || detailWheel.running)
+                                    && contentY + height >= contentHeight - Theme.dp(2)) {
+                                w.threadBottomFollow = true;
+                                w.threadAutoScrolling = false;
+                                w.threadViewAnchor = null;
+                                return ;
+                            }
+                            // Remember what the reader is looking at once the
+                            // gesture/keyboard movement settles. Programmatic
+                            // anchor restores skip this.
+                            if (!w.threadAnchorRestoring && !w.threadBottomFollow)
+                                threadAnchorCapture.restart();
                         }
                         onContentHeightChanged: {
-                            var previous = lastContentHeight;
-                            var nextHeight = contentHeight;
-                            lastContentHeight = nextHeight;
-                            if (w.threadHoldPosition)
-                                return ;
-                            // At the top, never translate with a content-height
-                            // change. Background refreshes and late image loads
-                            // used to nudge an idle reader downward here.
-                            if (!w.threadBottomFollow && contentY <= 1) {
-                                if (contentY !== 0)
-                                    contentY = 0;
-                                w.maybeAutoLoadComments();
-                                return ;
-                            }
-                            if (w.threadReloadOffset >= 0 && Date.now() < w.threadReloadUntil) {
-                                // Only a reader near the bottom gets re-anchored
-                                // to the bottom. Mid-thread refreshes must not
-                                // move the viewport at all.
-                                if (w.threadReloadOffset <= Theme.dp(120)) {
-                                    var reloadTarget = Math.max(0, nextHeight - height - w.threadReloadOffset);
-                                    if (Math.abs(reloadTarget - contentY) >= 1)
-                                        contentY = reloadTarget;
-                                }
-                                w.maybeAutoLoadComments();
-                                return ;
-                            }
-                            w.maybeAutoLoadComments();
-                            if (w.threadBottomFollow && w.detailOpen) {
+                            if (w.threadBottomFollow) {
                                 w.threadScrollToBottomNow();
                                 return ;
                             }
-                            if (previous > height + 1 && !moving && !flicking && !w.threadAutoScrolling) {
-                                var offset = Math.max(0, previous - height - contentY);
-                                if (w.contextAnchorPending) {
-                                    // Older context inserted above: keep the
-                                    // reading row instead of its bottom gap.
-                                    var delta = nextHeight - w.contextAnchorHeight;
-                                    if (delta > 0)
-                                        contentY = Math.max(0, w.contextAnchorY + delta);
-                                } else if (offset <= Theme.dp(120)) {
-                                    // Near the bottom: keep the same distance
-                                    // from it. A reader in the middle keeps the
-                                    // absolute content position when media or a
-                                    // background refresh changes the height.
-                                    var target = Math.max(0, nextHeight - height - offset);
-                                    if (Math.abs(target - contentY) >= 1)
-                                        contentY = target;
-                                }
+                            // A gesture (or its capture window) owns the
+                            // viewport. Restoring the pre-gesture anchor here
+                            // would undo the scroll the user just made.
+                            if (!moving && !flicking && !detailWheel.running
+                                    && !threadAnchorCapture.running) {
+                                if (w.threadViewAnchor === null)
+                                    w.threadViewAnchor = w.captureThreadViewAnchor();
+                                Qt.callLater(function () {
+                                    if (w.detailOpen && !detailScroll.moving
+                                            && !detailScroll.flicking && !detailWheel.running)
+                                        w.restoreThreadViewAnchor(w.threadViewAnchor);
+                                });
                             }
-                            w.contextAnchorPending = false;
+                            if (contentY + height >= contentHeight - Theme.dp(80))
+                                w.maybeAutoLoadComments();
                         }
                         onHeightChanged: {
-                            if (w.threadBottomFollow && w.detailOpen)
+                            if (w.threadBottomFollow && w.detailOpen) {
                                 w.threadScrollToBottomNow();
+                            } else if (w.detailOpen && w.threadViewAnchor !== null
+                                    && !threadAnchorCapture.running) {
+                                // Keep a tail-anchored sent row above the new
+                                // viewport bottom when the composer changes.
+                                if (w.threadViewAnchor.mode === "bottom")
+                                    w.threadViewAnchor = Object.assign({}, w.threadViewAnchor,
+                                        {"offset": detailScroll.height - Theme.dp(18)});
+                                Qt.callLater(function () {
+                                    w.restoreThreadViewAnchor(w.threadViewAnchor);
+                                });
+                            }
                         }
 
                         WheelHandler {
@@ -6990,9 +8727,7 @@ WidgetBody {
                             onWheel: (event) => {
                                 if (w.threadBottomFollow || w.threadAutoScrolling)
                                     w.stopThreadBottomFollow();
-                                w.threadReloadOffset = -1;
-                                w.threadReloadUntil = 0;
-                                w.contextAnchorPending = false;
+                                w.markThreadScrolling();
                                 w.wheelBy(detailScroll, event, detailWheel);
                                 event.accepted = true;
                             }
@@ -7005,6 +8740,8 @@ WidgetBody {
                             spacing: 0
 
                             Column {
+                                id: threadColumn
+
                                 width: detailColumn.width
                                 spacing: 0
 
@@ -7020,6 +8757,8 @@ WidgetBody {
                                 }
 
                                 Repeater {
+                                    id: contextRepeater
+
                                     model: w.contextView
 
                                     SocialCommentRow {
@@ -7039,6 +8778,7 @@ WidgetBody {
                                 id: detailRoot
 
                                 width: detailColumn.width
+                                visible: !w.detailSynthetic
                                 post: w.detailPost || ({})
                                 host: w
                                 detail: true
@@ -7051,21 +8791,18 @@ WidgetBody {
                             }
 
                             RowLayout {
+                                id: commentSummaryRow
+
                                 width: detailColumn.width
                                 height: Theme.dp(38)
+                                visible: !w.detailSynthetic
                                 spacing: Theme.dp(6)
 
                                 LText {
                                     Layout.leftMargin: Theme.dp(14)
                                     Layout.fillWidth: true
                                     role: "labelLarge"
-                                    text: {
-                                        var empty = w.comments.length === 0 && w.threadLoaded && !w.commentsLoading && !w.threadOpening;
-                                        if (empty)
-                                            return w.commentsError !== "" ? w.commentsError : Tr.t("No comments yet. Start the thread.");
-                                        var count = w.threadCommentTotal >= 0 ? w.threadCommentTotal : (w.detailPost && w.detailPost.comment_count !== null && w.detailPost.comment_count !== undefined ? w.detailPost.comment_count : w.comments.length);
-                                        return count + Tr.n(" comment", " comments", count);
-                                    }
+                                    text: w.threadSummaryText()
                                     color: w.commentsError !== "" && w.comments.length === 0 ? Theme.error : w.ink
                                 }
 
@@ -7165,28 +8902,23 @@ WidgetBody {
 
                             Item {
                                 width: detailColumn.width
-                                height: Theme.dp(8)
+                                height: Theme.dp(24)
                             }
 
                         }
 
                     }
 
+                    // One fixed-height status row: a typing label appearing or
+                    // expiring must not resize detailScroll and move the
+                    // thread under the reader.
                     LText {
                         Layout.fillWidth: true
-                        visible: w.typingLabel !== ""
+                        Layout.preferredHeight: Theme.dp(16)
+                        opacity: (w.composeError !== "" || w.typingLabel !== "") ? 1 : 0
                         role: "labelSmall"
-                        text: w.typingLabel
-                        color: Theme.subtext
-                        elide: Text.ElideRight
-                    }
-
-                    LText {
-                        Layout.fillWidth: true
-                        visible: w.composeError !== ""
-                        role: "labelSmall"
-                        text: w.composeError
-                        color: Theme.error
+                        text: w.composeError !== "" ? w.composeError : w.typingLabel
+                        color: w.composeError !== "" ? Theme.error : Theme.subtext
                         elide: Text.ElideRight
                     }
 
@@ -7214,7 +8946,7 @@ WidgetBody {
                 id: newPostView
 
                 anchors.fill: parent
-                visible: w.newPostOpen
+                visible: w.newPostOpen && w.companionPickerReveal < 0.01
                 z: 15
 
                 SquircleRect {
@@ -7426,6 +9158,24 @@ WidgetBody {
 
             }
 
+            // ------------------------------------------------- companion people
+            SocialUserPicker {
+                id: userPicker
+
+                anchors.fill: parent
+                z: 21
+                visible: w.companionPickerHost || w.companionPickerReveal > 0.01
+                opacity: w.companionPickerReveal
+                scale: 0.985 + w.companionPickerReveal * 0.015
+                people: SocialCompanion.people
+                sources: SocialCompanion.sources
+                loading: w.companionContactsLoading
+                selectedKey: SocialCompanion.pickerSelectedKey
+                host: w
+                onPicked: (person) => SocialCompanion.pick(person)
+                onCloseRequested: SocialCompanion.closePicker()
+            }
+
         }
 
     }
@@ -7464,12 +9214,347 @@ WidgetBody {
         previewSource: w.mediaViewerPreviewSource
         previewWidth: w.mediaViewerPreviewWidth
         previewHeight: w.mediaViewerPreviewHeight
+        maxSize: w.mediaViewerMaxSize
+        spatialAvatar: w.mediaViewerSpatialAvatar
+        avatarAuthor: w.mediaViewerAuthor
+        avatarSource: w.mediaViewerSource
         clipRect: w.mediaViewerClip
         onCloseRequested: w.closeMediaViewer()
         onDismissed: {
             w.mediaViewerOpen = false;
             w.mediaViewerValue = null;
             w.mediaViewerPreviewSource = "";
+            w.mediaViewerSpatialAvatar = false;
+            w.mediaViewerMaxSize = 0;
+        }
+    }
+
+    // Live scroll diagnostics. `qs ipc call -- social-<screen> state` returns
+    // the exact viewport, anchor and model sizes, which is how scroll fixes
+    // are verified against the running shell instead of by inspection.
+    Loader {
+        active: w.live && !w.preview
+        sourceComponent: Component {
+            IpcHandler {
+                target: w.ipcTarget
+
+                function state(): string {
+                    var a = w.threadViewAnchor;
+                    var bottom = detailScroll.contentY + detailScroll.height
+                        >= detailScroll.contentHeight - 1;
+                    return JSON.stringify({
+                        "id": w.detailId,
+                        "source": w.detailSource,
+                        "y": Math.round(detailScroll.contentY),
+                        "height": Math.round(detailScroll.contentHeight),
+                        "viewport": Math.round(detailScroll.height),
+                        "feedY": Math.round(feedScroll.contentY),
+                        "feedHeight": Math.round(feedScroll.contentHeight),
+                        "feedViewport": Math.round(feedScroll.height),
+                        "feedScrolling": w.feedScrolling,
+                        "threadScrolling": w.threadScrolling,
+                        "feedLoading": w.feedLoadingMore,
+                        "feedMore": w.feedMorePending,
+                        "bottom": bottom,
+                        "follow": w.threadBottomFollow,
+                        "opening": w.threadOpening,
+                        "loading": w.commentsLoading,
+                        "moving": detailScroll.moving,
+                        "flicking": detailScroll.flicking,
+                        "wheel": detailWheel.running,
+                        "restoring": w.threadAnchorRestoring,
+                        "comments": w.comments.length,
+                        "view": w.commentView.length,
+                        "context": w.contextComments.length,
+                        "contextView": w.contextView.length,
+                        "contextReady": w.contextReady,
+                        "contextGrouped": w.contextGrouped,
+                        "profileOpen": w.profileOpen,
+                        "profileAvatarFlight": w.profileAvatarFlight,
+                        "avatarFlight": AvatarFlight.active,
+                        "profileTabs": w.profileTabs.length,
+                        "profileTab": w.profileTab,
+                        "profileAccount": w.profileAccount,
+                        "profileChannel": w.profileChannel,
+                        "profileBusy": w.profileBusy,
+                        "profileError": w.profileError,
+                        "presenceLive": w.companionPresenceLive,
+                        "presenceUsers": Object.keys(w.companionPresence || ({})).length,
+                        "presenceAt": w.companionPresenceAt,
+                        "presenceRunning": companionPresenceProc.running,
+                        "companionPollActive": w.companionPollActive,
+                        "searchQuery": w.searchQuery,
+                        "searchResults": w.searchResults.length,
+                        "searchServed": w.searchServed,
+                        "searchLoading": w.searchLoading,
+                        "ownAuthor": (function () {
+                            var author = w.currentUserAuthor();
+                            if (!author)
+                                return null;
+                            return {
+                                "id": String(author.id || ""),
+                                "handle": String(author.handle || ""),
+                                "display_name": String(author.display_name || ""),
+                                "avatar": String(author.avatar_url || "")
+                            };
+                        })(),
+                        "profileAvatarRect": w.profileAvatarItem ? (function () {
+                            var p = w.profileAvatarItem.mapToItem(w.host.board, 0, 0);
+                            return {"x": Math.round(p.x), "y": Math.round(p.y),
+                                "w": Math.round(w.profileAvatarItem.width),
+                                "h": Math.round(w.profileAvatarItem.height)};
+                        })() : null,
+                        "profileMeshReady": w.profileAvatarMeshItem
+                            ? w.profileAvatarMeshItem.ready : false,
+                        "profileMeshError": w.profileAvatarMeshItem
+                            ? String(w.profileAvatarMeshItem.error || "") : "",
+                        "profileUserId": w.profileUserId,
+                        "profileGuild": w.profileGuild,
+                        "profileQuery": w.profileQuery,
+                        "profileItems": w.shownItems.length,
+                        "titleAuthor": w.threadTitleAuthor(),
+                        "contextRepeater": contextRepeater ? contextRepeater.count : -1,
+                        "contextFirstHeight": (contextRepeater && contextRepeater.count > 0
+                            && contextRepeater.itemAt(0)) ? contextRepeater.itemAt(0).height : -1,
+                        "contextFirstY": (contextRepeater && contextRepeater.count > 0
+                            && contextRepeater.itemAt(0)) ? contextRepeater.itemAt(0).y : -1,
+                        "contextFirstVisible": (contextRepeater && contextRepeater.count > 0
+                            && contextRepeater.itemAt(0)) ? contextRepeater.itemAt(0).visible : false,
+                        "contextParent": (contextRepeater && contextRepeater.count > 0
+                            && contextRepeater.itemAt(0))
+                            ? (contextRepeater.itemAt(0).parent === threadColumn ? "threadColumn"
+                                : (contextRepeater.itemAt(0).parent === detailColumn ? "detailColumn" : "other"))
+                            : "none",
+                        "threadColumnHeight": threadColumn.height,
+                        "threadImplicit": threadColumn.implicitHeight,
+                        "threadVisible": threadColumn.visible,
+                        "threadChildren": threadColumn.children.length,
+                        "rootHeight": detailRoot ? detailRoot.height : -1,
+                        "rootY": detailRoot ? detailRoot.y : -1,
+                        "coverLuminance": detailRoot ? detailRoot.coverLuminance : -1,
+                        "coverToneLuminance": detailRoot ? detailRoot.coverToneLuminance : -1,
+                        "coverLight": detailRoot ? detailRoot.coverLight : false,
+                        "coverCardFill": detailRoot ? String(detailRoot.cardFill) : "",
+                        "coverCardInk": detailRoot ? String(detailRoot.cardInk) : "",
+                        "coverChromeInk": detailRoot ? String(detailRoot.chromeInk) : "",
+                        "themeIsLight": Theme.isLight,
+                        "summaryHeight": commentSummaryRow ? commentSummaryRow.height : -1,
+                        "summaryY": commentSummaryRow ? commentSummaryRow.y : -1,
+                        "repeaterHeight": contextRepeater ? contextRepeater.height : -1,
+                        "repeaterImplicit": contextRepeater ? contextRepeater.implicitHeight : -1,
+                        "lastContextY": (contextRepeater && contextRepeater.count > 0
+                            && contextRepeater.itemAt(contextRepeater.count - 1))
+                            ? contextRepeater.itemAt(contextRepeater.count - 1).y : -1,
+                        "commentRepeater": commentRepeater ? commentRepeater.count : -1,
+                        "detailId": w.detailId,
+                        "detailOpen": w.detailOpen,
+                        "detailReveal": w.detailReveal,
+                        "columnHeight": detailColumn.height,
+                        "threadLoaded": w.threadLoaded,
+                        "reveal": w.detailReveal,
+                        "total": w.threadCommentTotal,
+                        "anchor": a,
+                        "anchorFound": a ? w.findThreadAnchor(a) !== null : false,
+                        "firstVisible": w.captureThreadViewAnchor(),
+                        "postMsgs": w.detailPost ? ((w.detailPost.ref || {}).message_ids || []) : [],
+                        "postSegments": w.detailPost ? (w.detailPost.body_segments || []).length : 0,
+                        "postMedia": w.detailPost ? (w.detailPost.media || []).length : 0,
+                        "phase": w.phase,
+                        "items": w.items.length,
+                        "booted": w.booted,
+                        "live": w.live,
+                        "preview": w.preview,
+                        "hovered": w.hovered,
+                        "sources": w.sources.length,
+                        "companionScreen": w.companionScreen,
+                        "companionPeople": w.companionPeople().length,
+                        "companionPicker": w.companionPickerHost,
+                        "companionPickerVisible": userPicker.visible,
+                        "pickerPeople": userPicker.flatCount,
+                        "pickerQuery": userPicker.query,
+                        "feedVisible": feedView.visible,
+                        "detailVisible": detailView.visible,
+                        "newPostVisible": newPostView.visible,
+                        "companionSelected": SocialCompanion.pickerSelectedKey,
+                        "companionHosts": Object.keys(SocialCompanion.hosts || ({})).length,
+                        "service": w.service,
+                        "feedRunning": feedProc.running,
+                        "feedErrors": w.feedErrors.length,
+                        "fatal": w.fatal,
+                        "actionError": w.actionError,
+                        "refreshing": w.refreshing,
+                        "lastRefresh": w.lastFeedRefresh,
+                        "summary": w.threadSummaryText()
+                    });
+                }
+
+                function titleAuthor(): string {
+                    var author = w.threadTitleAuthor();
+                    return author === null ? "" : JSON.stringify(author);
+                }
+
+                function openTitleProfile(): bool {
+                    var author = w.threadTitleAuthor();
+                    if (author === null || w.detailPost === null)
+                        return false;
+                    w.openProfile(author, "discord", w.detailPost);
+                    return true;
+                }
+
+                function peopleSearch(text: string): string {
+                    w.companionPickerQuery = text;
+                    userPicker.query = text;
+                    return String(userPicker.flatCount);
+                }
+
+                function choose(key: string): string {
+                    for (var i = 0; i < SocialCompanion.people.length; i++) {
+                        if (String(SocialCompanion.people[i].key || "") === key) {
+                            userPicker.picked(SocialCompanion.people[i]);
+                            return String(SocialCompanion.people[i].key || "");
+                        }
+                    }
+                    return "";
+                }
+
+                function pickerGroups(): string {
+                    var rows = [];
+                    for (var g = 0; g < userPicker.groups.length; g++) {
+                        var group = userPicker.groups[g] || ({});
+                        rows.push({
+                            "id": String(group.id || ""),
+                            "title": String(group.title || ""),
+                            "people": (group.people || []).length
+                        });
+                    }
+                    return JSON.stringify(rows);
+                }
+
+                function pickerPeople(): string {
+                    var rows = [];
+                    for (var p = 0; p < SocialCompanion.people.length; p++) {
+                        var person = SocialCompanion.people[p] || ({});
+                        rows.push({
+                            "key": String(person.key || ""),
+                            "group": String(person.group || ""),
+                            "name": String(person.display_name || ""),
+                            "account": String(person.account || ""),
+                            "guild": String(person.guild_id || "")
+                        });
+                    }
+                    return JSON.stringify(rows);
+                }
+
+                function refreshCompanion(): void {
+                    w.publishCompanion();
+                }
+
+                function openProfileAvatar(): string {
+                    w.openProfileAvatar();
+                    return String(w.mediaViewerOpen);
+                }
+
+                function messageProfile(): string {
+                    w.startProfileMessage();
+                    return w.messageState();
+                }
+
+                function messageState(): string {
+                    return JSON.stringify({
+                        "open": w.newPostOpen,
+                        "detailOpen": w.detailOpen,
+                        "detail": w.detailId,
+                        "synthetic": w.detailSynthetic,
+                        "rootVisible": detailRoot ? detailRoot.visible : false,
+                        "summaryVisible": commentSummaryRow ? commentSummaryRow.visible : false,
+                        "channel": w.sendTargetId,
+                        "account": w.sendTargetAccount,
+                        "selected": w.selectedSendTargets.length,
+                        "loading": w.profileDmLoading
+                    });
+                }
+
+                function closeViewer(): void {
+                    w.closeMediaViewer();
+                }
+
+                function open(id: string): bool {
+                    for (var i = 0; i < w.items.length; i++) {
+                        if (w.items[i] && String(w.items[i].id) === id) {
+                            w.openPost(w.items[i]);
+                            return true;
+                        }
+                    }
+                    return false;
+                }
+
+                function openNoCommentsDiscord(): string {
+                    for (var i = 0; i < w.items.length; i++) {
+                        var item = w.items[i];
+                        if (!item || String(item.source || "") !== "discord")
+                            continue;
+                        if (Number(item.comment_count || 0) !== 0)
+                            continue;
+                        w.openPost(item);
+                        return String(item.id);
+                    }
+                    return "";
+                }
+
+                function load(): void {
+                    w.boot();
+                    w.loadFeed(true, true);
+                }
+
+                function openFirstDiscord(): string {
+                    for (var i = 0; i < w.items.length; i++) {
+                        var item = w.items[i];
+                        if (item && String(item.source || "") === "discord") {
+                            w.openPost(item);
+                            return String(item.id);
+                        }
+                    }
+                    return "";
+                }
+
+                function list(): string {
+                    var out = [];
+                    for (var i = 0; i < Math.min(20, w.items.length); i++) {
+                        var item = w.items[i];
+                        if (!item)
+                            continue;
+                        out.push(String(item.source || "") + "|" + String(item.id) + "|"
+                            + String(item.comment_count));
+                    }
+                    return out.join("\n");
+                }
+
+                function refresh(): void {
+                    if (w.detailId !== "")
+                        w.loadThread(w.detailId, w.threadLimit, true);
+                }
+
+                function scrollBy(dy: real): void {
+                    w.stopThreadBottomFollow();
+                    w.markThreadScrolling();
+                    var limit = Math.max(0, detailScroll.contentHeight - detailScroll.height);
+                    detailScroll.contentY = Math.max(0, Math.min(limit, detailScroll.contentY + dy));
+                    if (detailScroll.contentY + detailScroll.height >= detailScroll.contentHeight - 2) {
+                        w.threadBottomFollow = true;
+                        w.threadViewAnchor = null;
+                    } else {
+                        w.threadViewAnchor = w.captureThreadViewAnchor();
+                    }
+                }
+
+                function bottom(): void {
+                    w.scrollThreadToBottom();
+                }
+
+                function close(): void {
+                    w.closeDetail();
+                }
+            }
         }
     }
 

@@ -43,7 +43,10 @@ Singleton {
         for (let i = 0; i < mons.length; i++) {
             const ws = mons[i].activeWorkspace;
             const windows = ws ? ws.toplevels.values.length : 0;
-            let still = Lockscreen.locked || (root.gameMode && Prefs.liveGameMode === "pause");
+            // The wallpaper transition is the only visible surface; hold the
+            // video (and its decoder) still until it closes.
+            let still = Lockscreen.locked || Theme.revealActive
+                || (root.gameMode && Prefs.liveGameMode === "pause");
             if (Prefs.livePauseUnder === "any")
                 still = still || windows > 0;
             else if (Prefs.livePauseUnder === "fullscreen")
@@ -126,8 +129,12 @@ Singleton {
     // two lines from set-wallpaper.sh: the video (empty for a picture), then what
     // awww was given
     FileView {
+        id: wallpaperState
+
         path: root.home + "/.cache/current_live_wallpaper"
-        watchChanges: true
+        // Starting/stopping the video player while the reveal is drawing is a
+        // large GUI stall. Hold the new state until the reveal has closed.
+        watchChanges: !Theme.revealActive
         printErrors: false
         onFileChanged: reload()
         onLoaded: {
@@ -147,6 +154,15 @@ Singleton {
         onLoadFailed: {
             root.loaded = true;
             root.video = "";
+        }
+    }
+
+    Connections {
+        target: Theme
+
+        function onRevealActiveChanged() {
+            if (!Theme.revealActive)
+                wallpaperState.reload();
         }
     }
 
@@ -200,6 +216,14 @@ Singleton {
         }
 
         target: Hyprland
+    }
+
+    Connections {
+        target: Theme
+
+        function onRevealActiveChanged() {
+            root.sync();
+        }
     }
 
     Process {

@@ -389,6 +389,8 @@ function stopRecordingBackend() {
             args += " --crop '" + snapWindow.currentCrop + "' --logical " + Math.round(snapWindow.width) + "x" + Math.round(snapWindow.height);
         if (withAudio)
             args += " --audio wfrec_combined.monitor";
+        if (Prefs.recordCursor)
+            args += " --cursor";
         var probe = "ffmpeg -hide_banner -loglevel error ";
         var hardware = Prefs.recordEncoder !== "software" ? "if " + probe +
             "-init_hw_device vulkan=vk -f lavfi -i color=black:s=64x64:d=0.1 " +
@@ -425,8 +427,13 @@ function stopRecordingBackend() {
     // so finishing a recording could remove the sink the music was playing
     // through. Match by name instead, and clear the stale pid files.
     function audioCleanupCmd() {
-        return "for id in $(pactl list short modules 2>/dev/null | awk '$2 == \"module-null-sink\" && /sink_name=wfrec_combined/ {print $1}'); do pactl unload-module \"$id\" 2>/dev/null; done; " +
-            "for id in $(pactl list short modules 2>/dev/null | awk '$2 == \"module-loopback\" && /media.name=lucidshot-(mic|sys)/ {print $1}'); do pactl unload-module \"$id\" 2>/dev/null; done; " +
+        // Unload the loopbacks before the null sink they feed. Removing the
+        // sink while they are still linked makes PipeWire tear the links down
+        // and re-route the graph, and players (Chromium at least) pause the
+        // music when the take stops.
+        return "for id in $(pactl list short modules 2>/dev/null | awk '$2 == \"module-loopback\" && /media.name=lucidshot-(mic|sys)/ {print $1}'); do pactl unload-module \"$id\" 2>/dev/null; done; " +
+            "sleep 0.1; " +
+            "for id in $(pactl list short modules 2>/dev/null | awk '$2 == \"module-null-sink\" && /sink_name=wfrec_combined/ {print $1}'); do pactl unload-module \"$id\" 2>/dev/null; done; " +
             "rm -f /tmp/quickshell-wfrec-nullsink.pid /tmp/quickshell-wfrec-loop-mic.pid /tmp/quickshell-wfrec-loop-sys.pid";
     }
 
@@ -480,6 +487,17 @@ function stopRecordingBackend() {
         var segFile = snapWindow.lastRecordingFile.replace(/\.mp4$/, "") + ".part" + snapWindow.segmentFiles.length + ".mp4";
         snapWindow.segmentFiles.push(segFile);
         Quickshell.execDetached(["sh", "-c", snapWindow.recorderLaunchCmd(segFile, true)]);
+    }
+
+    // The pointer is painted by the capture session, not by the encoder, so a
+    // change mid-take closes this part and opens the next one. Stop joins the
+    // parts, so the take is still one file.
+    function restartCaptureSegment() {
+        if (snapWindow.recordingState !== "recording" || snapWindow.lastRecordingFile === "")
+            return;
+
+        Quickshell.execDetached(["sh", "-c", "[ -f \"" + snapWindow.recordPidFile + "\" ] && kill -INT \"$(cat \"" + snapWindow.recordPidFile + "\")\" 2>/dev/null; true"]);
+        snapWindow.resumeRecordingBackend();
     }
 
     function setCaptureMode(id) {
@@ -1995,7 +2013,11 @@ function stopRecordingBackend() {
         function onShowRequested() {
             if (snapWindow.hiddenRecording)
                 snapWindow.showToolbar();
+        }
 
+        function onCursorToggled() {
+            if (snapWindow.recordingState === "recording")
+                snapWindow.restartCaptureSegment();
         }
 
         target: Capture
@@ -2069,6 +2091,11 @@ function stopRecordingBackend() {
         }
 
         // what the overlay thinks it is doing, for a bug report
+        // paint the pointer into the take (a live toggle opens a new part)
+        function cursor(on: bool): void {
+            Capture.setCursor(on);
+        }
+
         function status(): string {
             return JSON.stringify({
                 "open": snapWindow.open,

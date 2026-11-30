@@ -1,0 +1,26 @@
+{
+  "id": "hexagon-9",
+  "title": "Hexagon - 9",
+  "tags": [
+    "hexagon",
+    "triangles"
+  ],
+  "mode": "fill",
+  "colors": 4,
+  "tile": {
+    "width": 73.612,
+    "height": 85.0
+  },
+  "geometry": {
+    "ink": 0.79,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 393,
+    "opacity": 0.13
+  },
+  "source": "https://pattern.monster/hexagon-9",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

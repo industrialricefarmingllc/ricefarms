@@ -1,0 +1,27 @@
+{
+  "id": "none",
+  "title": "None",
+  "tags": [
+    "none",
+    "empty",
+    "off"
+  ],
+  "mode": "fill",
+  "colors": 1,
+  "tile": {
+    "width": 50.0,
+    "height": 50.0
+  },
+  "geometry": {
+    "ink": 0.0,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 58,
+    "opacity": 0.0
+  },
+  "source": "local",
+  "attribution": "lucid",
+  "license": "MIT"
+}

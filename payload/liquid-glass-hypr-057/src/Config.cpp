@@ -76,15 +76,32 @@ inline constexpr const char* FADETOP = "plugin:liquidglass:border_fade_top";
 inline constexpr const char* FADEMID = "plugin:liquidglass:border_fade_mid";
 inline constexpr const char* FADEBOT = "plugin:liquidglass:border_fade_bottom";
 inline constexpr const char* FADEANG = "plugin:liquidglass:border_fade_angle";
-// Neoclassical picture-frame relief carved into the border band (ring.frag).
-// Procedural heightfield, no assets: courses across the band (egg-and-dart,
-// bead-and-reel, frieze, dentils) + corner rosettes. No prefs twins yet.
-inline constexpr const char* FRAMEENABLE = "plugin:liquidglass:frame_enable";
-inline constexpr const char* FRAMESCALE = "plugin:liquidglass:frame_scale";
-inline constexpr const char* FRAMESEED = "plugin:liquidglass:frame_seed_mode";
-inline constexpr const char* FRAMEFRIEZE = "plugin:liquidglass:frame_frieze";
-inline constexpr const char* FRAMEGILT = "plugin:liquidglass:frame_gilt";
-inline constexpr const char* FRAMERELIEF = "plugin:liquidglass:frame_relief";
+// Meander relief carved into the window glass surface (glass.frag, LG_WINDOW).
+// A heightfield, not a separate object: it perturbs the glass lens, rim
+// normal and surface shading inside a band along the pane edge.
+inline constexpr const char* MESHENABLE = "plugin:liquidglass:mesh_enable";
+inline constexpr const char* MESHSCALE = "plugin:liquidglass:mesh_scale";
+inline constexpr const char* MESHDEPTH = "plugin:liquidglass:mesh_depth";
+inline constexpr const char* MESHWIDTH = "plugin:liquidglass:mesh_width";
+inline constexpr const char* MESHREFRACT = "plugin:liquidglass:mesh_refract";
+inline constexpr const char* MESHBAND = "plugin:liquidglass:mesh_band";
+inline constexpr const char* MESHHOLES = "plugin:liquidglass:mesh_holes";
+inline constexpr const char* MESHVIEW = "plugin:liquidglass:mesh_view";
+inline constexpr const char* MESHANGLE = "plugin:liquidglass:mesh_angle";
+inline constexpr const char* MESHEXTRUDE = "plugin:liquidglass:mesh_extrude";
+inline constexpr const char* MESPATTERN = "plugin:liquidglass:mesh_pattern";
+inline constexpr const char* MESPATTERNSCALE = "plugin:liquidglass:mesh_pattern_scale";
+inline constexpr const char* MESPATTERNTHICK = "plugin:liquidglass:mesh_pattern_thick";
+inline constexpr const char* MESPATTERNSOFT = "plugin:liquidglass:mesh_pattern_soft";
+inline constexpr const char* MESHGAP = "plugin:liquidglass:mesh_gap";
+inline constexpr const char* MESHBEVEL = "plugin:liquidglass:mesh_bevel";
+inline constexpr const char* PATTERNINTENSITY = "plugin:liquidglass:mesh_pattern_intensity";
+inline constexpr const char* SURFACEPATTERN = "plugin:liquidglass:surface_pattern";
+inline constexpr const char* SURFACEPATTERNDEPTH = "plugin:liquidglass:surface_pattern_depth";
+inline constexpr const char* SURFACEPATTERNFROST = "plugin:liquidglass:surface_pattern_frost";
+inline constexpr const char* SURFACEPATTERNOPACITY = "plugin:liquidglass:surface_pattern_opacity";
+inline constexpr const char* SURFACEPATTERNREFRACT = "plugin:liquidglass:surface_pattern_refract";
+inline constexpr const char* SURFACEPATTERNSCATTER = "plugin:liquidglass:surface_pattern_scatter";
 // Apple Liquid Glass rim light for window borders (ring.frag). This is the
 // crisp, backdrop-tinted edge light from the iOS 26 material, not the old
 // 45° gradient: a lit hairline on the light-facing edge, a weaker reflection
@@ -236,18 +253,65 @@ void registerConfig(HANDLE handle) {
     add<Values::Float>(handle, Key::FADEMID, FLOAT{0.2});
     add<Values::Float>(handle, Key::FADEBOT, FLOAT{1.0});
     add<Values::Float>(handle, Key::FADEANG, FLOAT{33.0});
-    // Picture-frame relief: 1 = on (auto-LOD kills it on thin bands such as
-    // 1px layer borders). Scale multiplies all motif periods. Seed mode 1 =
-    // per-window variation from a geometry hash, 0 = one frame everywhere.
-    // Frieze -1 = per-window pick, 0 = egg-and-dart, 1 = greek key,
-    // 2 = guilloche, 3 = fluting. Gilt 0 = carved stone, 1 = full gilt
-    // crests. Relief = emboss + silhouette strength.
-    add<Values::Int>(handle, Key::FRAMEENABLE, INTEGER{1});
-    add<Values::Float>(handle, Key::FRAMESCALE, FLOAT{1.0});
-    add<Values::Int>(handle, Key::FRAMESEED, INTEGER{1});
-    add<Values::Float>(handle, Key::FRAMEFRIEZE, FLOAT{-1.0});
-    add<Values::Float>(handle, Key::FRAMEGILT, FLOAT{1.0});
-    add<Values::Float>(handle, Key::FRAMERELIEF, FLOAT{1.0});
+    // Glass-surface meander relief. band = width of the textured strip inside
+    // the pane edge (logical px); scale = tile period multiplier; width =
+    // stroke width; depth = heightfield/normal strength; refract = how much
+    // the bevel bends the backdrop.
+    add<Values::Int>(handle, Key::MESHENABLE, INTEGER{1});
+    add<Values::Float>(handle, Key::MESHSCALE, FLOAT{1.8});
+    add<Values::Float>(handle, Key::MESHDEPTH, FLOAT{1.4});
+    add<Values::Float>(handle, Key::MESHWIDTH, FLOAT{1.4});
+    add<Values::Float>(handle, Key::MESHREFRACT, FLOAT{1.4});
+    add<Values::Float>(handle, Key::MESHBAND, FLOAT{18.0});
+    // 1 = cut the negative spaces enclosed by the meander out of the glass.
+    // view/shear simulate a 45-degree oblique camera (shear is logical px of
+    // parallax at the relief crest).
+    add<Values::Int>(handle, Key::MESHHOLES, INTEGER{1});
+    add<Values::Float>(handle, Key::MESHVIEW, FLOAT{45.0});
+    // Camera elevation (degrees; 0 = straight-on, no parallax) and physical
+    // relief thickness (logical px). The parallax is extrude * tan(angle);
+    // raising extrude makes the side walls taller even at 0 degrees.
+    add<Values::Float>(handle, Key::MESHANGLE, FLOAT{0.0});
+    add<Values::Float>(handle, Key::MESHEXTRUDE, FLOAT{8.0});
+    // 0 Greek, 1 egg-and-dart, 2 bead-and-reel, 3 whiskey, 4 live Lucid SVG tile.
+    add<Values::Int>(handle, Key::MESPATTERN, INTEGER{4});
+    // Live Lucid tile: multiplier on the pattern's native world scale.
+    add<Values::Float>(handle, Key::MESPATTERNSCALE, FLOAT{1.0});
+    // Dilation radius (logical px) for thin pattern strokes. Deliberately
+    // small: larger values merge adjacent strokes and erase the detail.
+    // 0 disables.
+    add<Values::Float>(handle, Key::MESPATTERNTHICK, FLOAT{0.25});
+    // Bevel radius (logical px). The raster tile is binary coverage; this
+    // blur rounds the stroke cross-section into a soft shoulder so the relief
+    // shades like solid glass instead of a flat, brittle decal. 0 = raw mask.
+    add<Values::Float>(handle, Key::MESPATTERNSOFT, FLOAT{0.8});
+    // Whiskey only: inner gap half-width in cell units (0.05 at the rim,
+    // this value toward the pane centre). Larger = sparser inward.
+    add<Values::Float>(handle, Key::MESHGAP, FLOAT{0.30});
+    // Border molding amplitude: the band is extruded as a rounded bevel that
+    // blends into the pane, with the pattern engraved into it. 0 = flat band,
+    // 1 = default molding, up to 2 for a heavier extrusion.
+    add<Values::Float>(handle, Key::MESHBEVEL, FLOAT{1.0});
+    // Overall pattern relief/opacity: 0 = flat glass, 1 = current strength.
+    // Scales the height, normal, shading, refraction and rim on both bands.
+    add<Values::Float>(handle, Key::PATTERNINTENSITY, FLOAT{1.0});
+    // Live SVG pattern across the whole glass surface at Lucid's solid-surface
+    // scale. Opacity is the ink coverage blend (0.10 = subtle texture).
+    add<Values::Int>(handle, Key::SURFACEPATTERN, INTEGER{1});
+    // Surface mesh relief depth: fraction of the full 8 px height (0 = flat,
+    // 1 = full). Controls the mesh definition, not an alpha overlay.
+    add<Values::Float>(handle, Key::SURFACEPATTERNDEPTH, FLOAT{0.05});
+    // Frosted-ink component of the surface pattern on glass (0..1): the tile
+    // ink is pulled toward the blurred glass colour. Keep this low.
+    add<Values::Float>(handle, Key::SURFACEPATTERNFROST, FLOAT{0.35});
+    // Faint pattern ink blend on glass (the low-opacity pattern).
+    add<Values::Float>(handle, Key::SURFACEPATTERNOPACITY, FLOAT{0.025});
+    // Backdrop displacement on the main-surface pattern (px at max slope),
+    // matching the border mesh's refraction.
+    add<Values::Float>(handle, Key::SURFACEPATTERNREFRACT, FLOAT{1.5});
+    // Frost scatter radius (px): how far the backdrop diffuses through the
+    // etched strokes. This is the frosted-glass diffusion, not an artwork blur.
+    add<Values::Float>(handle, Key::SURFACEPATTERNSCATTER, FLOAT{6.0});
     // Apple-style rim light on window borders. rim_light replaces the legacy
     // bevel/glow trio for the window path only; rim_width is the band width in
     // logical px (the actual Hyprland border can stay 1px), rim_angle is the

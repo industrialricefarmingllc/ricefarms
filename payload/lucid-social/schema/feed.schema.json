@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lucid.local/schema/feed.schema.json",
+  "title": "lucid.social/feed",
+  "description": "The only feed shape the Lucid social widget ever consumes. Version 2.",
+  "type": "object",
+  "required": ["schema", "schema_version", "generated_at", "items", "streams"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "lucid.social/feed" },
+    "schema_version": { "const": 2 },
+    "generated_at": { "$ref": "#/$defs/timestamp" },
+    "widget_id": { "type": "string" },
+    "items": { "type": "array", "items": { "$ref": "#/$defs/item" } },
+    "streams": { "type": "array", "items": { "$ref": "#/$defs/stream" } },
+    "errors": { "type": "array", "items": { "$ref": "#/$defs/error" } },
+    "stats": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "items": { "type": "integer", "minimum": 0 },
+        "streams": { "type": "integer", "minimum": 0 },
+        "cached": { "type": "integer", "minimum": 0 }
+      }
+    }
+  },
+  "$defs": {
+    "timestamp": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z$"
+    },
+    "nullableCount": {
+      "oneOf": [{ "type": "integer", "minimum": 0 }, { "type": "null" }]
+    },
+    "author": {
+      "type": "object",
+      "required": ["id", "handle", "display_name"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "handle": { "type": "string" },
+        "display_name": { "type": "string" },
+        "avatar_url": { "type": "string" },
+        "profile_url": { "type": "string" }
+      }
+    },
+    "media": {
+      "type": "object",
+      "required": ["id", "kind", "url"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "kind": { "enum": ["image", "video", "audio", "file", "link", "embed"] },
+        "url": { "type": "string" },
+        "thumbnail_url": { "type": "string" },
+        "alt": { "type": "string" },
+        "width": { "oneOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }] },
+        "height": { "oneOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }] },
+        "duration_ms": { "oneOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }] },
+        "mime": { "type": "string" },
+        "size_bytes": { "oneOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }] },
+        "filename": { "type": "string" },
+        "title": { "type": "string" },
+        "external_url": { "type": "string" }
+      }
+    },
+    "stats": {
+      "type": "object",
+      "required": ["likes", "comments", "reposts", "score"],
+      "additionalProperties": false,
+      "properties": {
+        "likes": { "$ref": "#/$defs/nullableCount" },
+        "comments": { "$ref": "#/$defs/nullableCount" },
+        "reposts": { "$ref": "#/$defs/nullableCount" },
+        "score": { "$ref": "#/$defs/nullableCount" }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "required": ["like", "comment", "share", "media", "grouping", "react"],
+      "additionalProperties": false,
+      "properties": {
+        "like": { "type": "boolean" },
+        "comment": { "type": "boolean" },
+        "share": { "type": "boolean" },
+        "media": { "type": "boolean" },
+        "grouping": { "type": "boolean" },
+        "react": { "type": "boolean" }
+      }
+    },
+    "reaction": {
+      "type": "object",
+      "required": ["emoji", "name", "id", "image", "animated", "count", "me"],
+      "additionalProperties": false,
+      "properties": {
+        "emoji": { "type": "string" },
+        "name": { "type": "string" },
+        "id": { "type": "string" },
+        "image": { "type": "string" },
+        "animated": { "type": "boolean" },
+        "count": { "type": "integer", "minimum": 0 },
+        "me": { "type": "boolean" }
+      }
+    },
+    "comment": {
+      "type": "object",
+      "required": ["id", "post_id", "parent_id", "depth", "author", "body", "created_at", "media", "stats", "capabilities", "grouped", "pending", "ref", "reactions"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "post_id": { "type": "string" },
+        "parent_id": { "type": "string" },
+        "depth": { "type": "integer", "minimum": 0, "maximum": 8 },
+        "author": { "$ref": "#/$defs/author" },
+        "body": { "type": "string" },
+        "body_format": { "enum": ["plain", "markdown", "html"] },
+        "created_at": { "$ref": "#/$defs/timestamp" },
+        "url": { "type": "string" },
+        "media": { "type": "array", "items": { "$ref": "#/$defs/media" } },
+        "stats": { "$ref": "#/$defs/stats" },
+        "liked": { "oneOf": [{ "type": "boolean" }, { "type": "null" }] },
+        "capabilities": { "$ref": "#/$defs/capabilities" },
+        "grouped": { "type": "boolean" },
+        "pending": { "type": "boolean" },
+        "reactions": { "type": "array", "items": { "$ref": "#/$defs/reaction" } },
+        "ref": { "type": "object", "additionalProperties": true }
+      }
+    },
+    "item": {
+      "type": "object",
+      "required": ["id", "source", "stream_ids", "kind", "author", "title", "body", "body_format", "created_at", "url", "media", "stats", "liked", "capabilities", "comments_preview", "comment_count", "reactions", "ref", "extra"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "source": { "type": "string", "minLength": 1 },
+        "stream_ids": { "type": "array", "items": { "type": "string" } },
+        "kind": { "enum": ["post", "thread"] },
+        "author": { "$ref": "#/$defs/author" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "body_format": { "enum": ["plain", "markdown", "html"] },
+        "created_at": { "$ref": "#/$defs/timestamp" },
+        "url": { "type": "string" },
+        "media": { "type": "array", "items": { "$ref": "#/$defs/media" } },
+        "stats": { "$ref": "#/$defs/stats" },
+        "liked": { "oneOf": [{ "type": "boolean" }, { "type": "null" }] },
+        "capabilities": { "$ref": "#/$defs/capabilities" },
+        "comments_preview": { "type": "array", "items": { "$ref": "#/$defs/comment" }, "maxItems": 8 },
+        "comment_count": { "$ref": "#/$defs/nullableCount" },
+        "reactions": { "type": "array", "items": { "$ref": "#/$defs/reaction" } },
+        "ref": { "type": "object", "additionalProperties": true },
+        "extra": { "type": "object", "additionalProperties": true }
+      }
+    },
+    "stream": {
+      "type": "object",
+      "required": ["id", "source", "source_title", "title", "subtitle", "kind", "glyph", "avatar_url", "configured", "default_selected", "capabilities", "extra"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "source": { "type": "string" },
+        "source_title": { "type": "string" },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "kind": { "type": "string" },
+        "glyph": { "type": "string" },
+        "avatar_url": { "type": "string" },
+        "configured": { "type": "boolean" },
+        "default_selected": { "type": "boolean" },
+        "capabilities": { "$ref": "#/$defs/capabilities" },
+        "extra": { "type": "object", "additionalProperties": true }
+      }
+    },
+    "error": {
+      "type": "object",
+      "required": ["source", "stream_id", "message", "fatal"],
+      "additionalProperties": false,
+      "properties": {
+        "source": { "type": "string" },
+        "stream_id": { "type": "string" },
+        "message": { "type": "string" },
+        "fatal": { "type": "boolean" }
+      }
+    }
+  }
+}

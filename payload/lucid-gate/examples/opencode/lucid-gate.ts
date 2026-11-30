@@ -21,6 +21,9 @@
 // never gated either. With the shell down there is no lock screen to show, so
 // prompts auto-pass (and a gate already waiting is cancelled).
 //
+// Weekends and 20:00–04:00 are open: prompts pass without a lock screen (and
+// a gate still waiting is opened).
+//
 // Set LUCID_GATE_DISABLE=1 to get out of the way for a session.
 
 import { Plugin } from "@opencode/plugin"
@@ -78,6 +81,11 @@ function shellRunning(): boolean {
   } catch {
     return false
   }
+}
+
+function quietHours(): boolean {
+  const now = new Date()
+  return now.getDay() === 0 || now.getDay() === 6 || now.getHours() >= 20 || now.getHours() < 4
 }
 
 function hash(text: string): string {
@@ -179,15 +187,22 @@ function cancelGate(gateID: string): void {
   } catch {}
 }
 
+function grantGate(gateID: string): void {
+  try {
+    Bun.spawnSync({ cmd: [BIN, "grant", gateID], stdout: "pipe", stderr: "pipe" })
+  } catch {}
+}
+
 async function waitForGate(gateID: string): Promise<"granted" | "cancelled" | "timeout"> {
   const deadline = Date.now() + WAIT_MS
   while (Date.now() < deadline) {
     const state = gateState(gateID)
     if (state === "granted") return "granted"
     if (state === "cancelled") return "cancelled"
-    if (!shellRunning()) {
-      // the lock screen went away mid-wait: do not leave the prompt hanging
-      cancelGate(gateID)
+    if (!shellRunning() || quietHours()) {
+      // no lock screen (shell down, or the night): do not leave the prompt
+      // hanging
+      grantGate(gateID)
       return "granted"
     }
     await new Promise((resolve) => setTimeout(resolve, 400))
@@ -208,6 +223,7 @@ export default Plugin.define({
       const text = event.prompt.text ?? ""
       if (!text.trim()) return
       if (!shellRunning()) return
+      if (quietHours()) return
       if (await shouldSkip(ctx, event.sessionID)) return
 
       const gate = await requestGate(event.sessionID, text)

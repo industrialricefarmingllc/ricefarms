@@ -1,0 +1,25 @@
+{
+  "id": "memphis-3",
+  "title": "Memphis Pattern - 3",
+  "tags": [
+    "memphis pattern"
+  ],
+  "mode": "fill",
+  "colors": 4,
+  "tile": {
+    "width": 100.0,
+    "height": 100.0
+  },
+  "geometry": {
+    "ink": 0.137,
+    "seam_ratio": 0.392,
+    "seam_step": 0.0078
+  },
+  "defaults": {
+    "scale": 512,
+    "opacity": 0.29
+  },
+  "source": "https://pattern.monster/memphis-3",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

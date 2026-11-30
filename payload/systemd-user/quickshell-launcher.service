@@ -1,0 +1,28 @@
+[Unit]
+Description=Lucid launcher-only shell (game mode)
+After=graphical-session.target
+PartOf=graphical-session.target
+Conflicts=quickshell.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/quickshell -p /home/nicerice/.config/quickshell/launcher-only.qml
+Environment=QT_QPA_PLATFORM=wayland
+Environment=QSG_RHI_BACKEND=opengl
+Environment=__NV_DISABLE_EXPLICIT_SYNC=1
+Environment=QS_DISABLE_FILE_WATCHER=1
+# the shell owns the launcher; keep it out of the game's way
+Nice=-5
+IOSchedulingClass=best-effort
+IOSchedulingPriority=0
+LimitNOFILE=524288
+# Quickshell's multi-output teardown can crash on SIGTERM
+KillSignal=SIGKILL
+TimeoutStopSec=5
+Restart=on-failure
+RestartSec=2
+LogRateLimitIntervalSec=30
+LogRateLimitBurst=200
+
+[Install]
+WantedBy=graphical-session.target

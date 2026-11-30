@@ -280,17 +280,17 @@ BarPill {
 
                 SequentialAnimation on opacity {
                     loops: Animation.Infinite
-                    running: dot.visible
+                    running: dot.visible && Theme.animationsEnabled
 
                     NumberAnimation {
                         to: 0.45
-                        duration: 1100
+                        duration: Theme.ms(1100)
                         easing.type: Easing.InOutSine
                     }
 
                     NumberAnimation {
                         to: 1
-                        duration: 1100
+                        duration: Theme.ms(1100)
                         easing.type: Easing.InOutSine
                     }
 
@@ -322,17 +322,17 @@ BarPill {
                     // a slow breath, the sign that this is live
                     SequentialAnimation on opacity {
                         loops: Animation.Infinite
-                        running: mark.visible
+                        running: mark.visible && Theme.animationsEnabled
 
                         NumberAnimation {
                             to: 0.55
-                            duration: 1100
+                            duration: Theme.ms(1100)
                             easing.type: Easing.InOutSine
                         }
 
                         NumberAnimation {
                             to: 1
-                            duration: 1100
+                            duration: Theme.ms(1100)
                             easing.type: Easing.InOutSine
                         }
 

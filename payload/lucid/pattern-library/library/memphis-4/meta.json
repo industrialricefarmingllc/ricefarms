@@ -1,0 +1,25 @@
+{
+  "id": "memphis-4",
+  "title": "Memphis Pattern - 4",
+  "tags": [
+    "memphis pattern"
+  ],
+  "mode": "fill",
+  "colors": 5,
+  "tile": {
+    "width": 100.0,
+    "height": 100.0
+  },
+  "geometry": {
+    "ink": 0.227,
+    "seam_ratio": 0.614,
+    "seam_step": 0.0117
+  },
+  "defaults": {
+    "scale": 512,
+    "opacity": 0.27
+  },
+  "source": "https://pattern.monster/memphis-4",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

@@ -1,5 +1,6 @@
 import QtQuick
 import qs
+import qs.lucidui
 import "Stagger.js" as Stagger
 import "../squircle"
 
@@ -73,6 +74,15 @@ Item {
         fillColor: pv.bare ? "transparent" : (card.item && card.item.fill !== undefined ? Theme.alpha(card.item.fill, 1) : Theme.bgOpaque)
         smoothing: Prefs.squircleF
         enabled: false
+
+        PatternOverlay {
+            anchors.fill: parent
+            radius: parent.radius
+            smoothing: Prefs.squircleF
+            intensity: 0.7
+            surfaceFill: parent.fillColor
+            allowed: !pv.bare
+        }
 
         Item {
             anchors.fill: parent

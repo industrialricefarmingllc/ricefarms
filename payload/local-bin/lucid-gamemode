@@ -26,6 +26,7 @@ FAILED="$STATE_DIR/failed-at"
 GAME_PID="$STATE_DIR/game-pid"
 LAST_RELEASE="$STATE_DIR/last-release"
 GT_STATE="$STATE_HOME/lucid/gt.json"
+LAUNCHER_UNIT="quickshell-launcher.service"
 GAMES_FILE="${LUCID_GAMEMODE_GAMES:-$HOME/.config/lucid/gamemode/games}"
 MATCH_NAME=""
 MATCH_PID=""
@@ -145,6 +146,11 @@ engage() {
     else
         log "game started: thrift mode on${MATCH_NAME:+ ($MATCH_NAME)}"
     fi
+    if systemctl --user start "$LAUNCHER_UNIT" >/dev/null 2>&1; then
+        log "launcher-only shell started"
+    else
+        log "launcher-only shell failed to start"
+    fi
     return 0
 }
 
@@ -171,6 +177,7 @@ release() {
     else
         log "game closed: keeping the gt state it had before the game"
     fi
+    systemctl --user stop "$LAUNCHER_UNIT" >/dev/null 2>&1 || true
     rm -f "$ENGAGED" "$PREV" "$FAILED" "$GAME_PID"
     date +%s >"$LAST_RELEASE" 2>/dev/null || true
     return 0

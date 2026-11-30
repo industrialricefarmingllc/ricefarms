@@ -1,0 +1,26 @@
+{
+  "id": "chinese-1",
+  "title": "Chinese Pattern - 1",
+  "tags": [
+    "chinese pattern",
+    "country"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 75.0,
+    "height": 75.0
+  },
+  "geometry": {
+    "ink": 0.482,
+    "seam_ratio": 0.172,
+    "seam_step": 0.0078
+  },
+  "defaults": {
+    "scale": 400,
+    "opacity": 0.2
+  },
+  "source": "https://pattern.monster/chinese-1",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

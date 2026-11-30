@@ -1,0 +1,25 @@
+{
+  "id": "leaves-9",
+  "title": "Leaves - 9",
+  "tags": [
+    "leaves"
+  ],
+  "mode": "fill",
+  "colors": 5,
+  "tile": {
+    "width": 100.0,
+    "height": 100.0
+  },
+  "geometry": {
+    "ink": 0.695,
+    "seam_ratio": 0.623,
+    "seam_step": 0.0234
+  },
+  "defaults": {
+    "scale": 512,
+    "opacity": 0.15
+  },
+  "source": "https://pattern.monster/leaves-9",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

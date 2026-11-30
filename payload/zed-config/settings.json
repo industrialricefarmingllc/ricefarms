@@ -13,7 +13,7 @@
   },
   "cursor_blink": false,
   "diff_view_style": "unified",
-  "format_on_save": "on",
+  "format_on_save": "off",
   "agent_servers": {
     "opencode": {
       "type": "registry",
@@ -246,9 +246,9 @@
   "ui_font_size": 14.0,
   "buffer_font_size": 13.5,
   "theme": {
-    "mode": "system",
+    "mode": "dark",
     "light": "One Light",
-    "dark": "Black & Pink",
+    "dark": "Black & Pink"
   },
   "theme_overrides": {
     "Vesper Blur": {
@@ -258,6 +258,8 @@
   "active_pane_modifiers": {
     "inactive_opacity": 1.0,
     "border_size": 0.0,
+    "magnification": 1.2,
+    "animate_magnification": true,
   },
   "edit_predictions": {
     "provider": "open_ai_compatible_api",

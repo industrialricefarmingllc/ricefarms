@@ -1,0 +1,20 @@
+#!/bin/sh
+tmp=$(mktemp /tmp/foot-kiosk-XXXXX.conf)
+trap 'rm -f "$tmp"' EXIT INT TERM
+cat > "$tmp" <<'SWAYEOF'
+xwayland disable
+output * bg #000000 solid_color
+seat * hide_cursor 100
+seat * hide_cursor when-typing enable
+default_border none
+default_floating_border none
+gaps inner 0
+gaps outer 0
+hide_edge_borders both
+bar { swaybar_command /bin/true }
+input * { xkb_layout us; xkb_model pc105+inet; xkb_options terminate:ctrl_alt_bksp; }
+bindsym Mod4+Shift+e exec swaymsg exit
+exec /usr/local/bin/foot-kiosk-setup
+for_window [app_id="foot"] fullscreen enable
+SWAYEOF
+sway -c "$tmp"

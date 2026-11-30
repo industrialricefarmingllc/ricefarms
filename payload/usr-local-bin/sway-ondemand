@@ -1,0 +1,14 @@
+#!/bin/sh
+# sway-ondemand - Launch full sway desktop on demand, keeping tty1 minimal
+# Usage: Ctrl+Alt+F4 -> login -> sway-ondemand
+set -e
+if [ -n "$WAYLAND_DISPLAY" ]; then
+  echo "Already in Wayland, not starting sway again" >&2
+  exit 1
+fi
+# Use your existing sway config at ~/.config/sway/config
+# Ensure logind seat
+if ! loginctl show-seat seat0 >/dev/null 2>&1; then
+  echo "warning: seat0 not found" >&2
+fi
+exec sway "$@"

@@ -53,12 +53,6 @@ uniform float uGlowE0;
 uniform float uGlowE1;
 uniform float uGlowT;     // bright-cap threshold (0 = old full-lobe look)
 uniform float uGlowBias;  // ...except the bias, which is border-owned
-uniform float uFrameEnable; // picture-frame relief master switch (0/1)
-uniform float uFrameScale;  // motif period scale (1 = default px periods)
-uniform float uSeed;        // per-window hash 0..1 (fixed when seed_mode=0)
-uniform float uFrieze;      // -1 auto, 0 egg-and-dart, 1 key, 2 guilloche, 3 fluting
-uniform float uGilt;        // gilt strength: 0 carved stone .. 1 full gilt
-uniform float uRelief;      // emboss strength (refraction + bevel modulation)
 // Apple Liquid Glass edge light (window path). A crisp rim line just inside
 // the silhouette, lit by two opposite simulated sources (top-left key +
 // bottom-right fill), each fading along the edge away from its corner, plus
@@ -145,14 +139,6 @@ vec3 overlay(vec3 base, vec3 blend) {
     vec3 hi = 1.0 - 2.0 * (1.0 - base) * (1.0 - blend);
     return mix(lo, hi, step(vec3(0.5), base));
 }
-
-// --- neoclassical picture-frame relief -------------------------------------
-// Heightfield h(s,t): s = fb px along the edge, t = 0 outer -> 1 inner.
-// Fully procedural (no assets): stacked courses across the band, corner
-// rosettes at the mitres (classic frame joinery: straight rails + corner
-// blocks, so running frets never stretch around corners). All steps
-// fwidth-AA'd to stay clean at any monitor scale.
-float frHash(float n) { return fract(sin(n) * 43758.5453); }
 
 float sdBox2(vec2 p, vec2 b) {
     vec2 q = abs(p) - b;
@@ -241,131 +227,6 @@ float sdLensRoundAt(vec2 wpx, float k) {
     return sminN(base, sdFlareWinJoinU(wpx, uWinSize, uFlare) * lensScale, k);
 }
 
-// Perimeter coordinate for the running motifs + corner rosette frame.
-// Straight runs use the nearest-edge coordinate (exact on rails); the
-// rosette mask covers the corner arcs/discs and hides the mitre seams.
-void frameST(vec2 p, out float s, out vec2 nOut, out vec2 tanV,
-             out float cornerM, out vec2 fcc, out float frMid) {
-    vec2 o0 = uInner.xy - vec2(uThick);
-    vec2 o1 = uInner.xy + uInner.zw + vec2(uThick);
-    vec2 mid = (o0 + o1) * 0.5;
-    float dL = p.x - o0.x, dR = o1.x - p.x;
-    float dT = p.y - o0.y, dB = o1.y - p.y;
-    bool horiz = (min(dT, dB) < min(dL, dR));
-    if (horiz) {
-        nOut = (dT < dB) ? vec2(0.0, -1.0) : vec2(0.0, 1.0);
-        tanV = vec2(1.0, 0.0);
-        s = p.x;
-    } else {
-        nOut = (dL < dR) ? vec2(-1.0, 0.0) : vec2(1.0, 0.0);
-        tanV = vec2(0.0, 1.0);
-        s = p.y;
-    }
-    float R = max(uRound, 1.0);
-    vec2 cc = vec2((p.x < mid.x) ? o0.x + R : o1.x - R,
-                   (p.y < mid.y) ? o0.y + R : o1.y - R);
-    float rMid = max(R - uThick * 0.5, 1.0);
-    float rRos = uThick * 1.45 + 2.0;
-    float ringM = 1.0 - smoothstep(rRos * 0.65, rRos, abs(length(p - cc) - rMid));
-    // Square corners (R ~ 0): fan rosette at the corner point instead.
-    vec2 cp = vec2((p.x < mid.x) ? o0.x : o1.x, (p.y < mid.y) ? o0.y : o1.y);
-    float discM = 1.0 - smoothstep(rRos * 0.65, rRos, length(p - cp));
-    float sq = step(R, uThick * 0.75);
-    cornerM = clamp(mix(ringM, discM, sq), 0.0, 1.0);
-    fcc = mix(cc, cp, sq);
-    frMid = mix(rMid, 0.0, sq);
-}
-
-float courseW(float t, float t0, float t1) {
-    return clamp((t - t0) / max(t1 - t0, 1e-4), 0.0, 1.0);
-}
-
-// Running relief body: moulding profile + MAIN course (0 egg-and-dart,
-// 1 greek key, 2 guilloche, 3 fluting) + bead-and-reel + dentils. Courses
-// are fractions of t so the stack fits any band thickness; periods derive
-// from uThick so cells keep honest (near-square) proportions at any border
-// width or monitor scale. Deliberately bold: gallery bands carve, not whisper.
-float runBody(float s, float t, float seed, float frieze, float sc, float thick) {
-    float aaS = 1.4;
-    // Base moulding profile: outer ovolo swell, deep scotia, tall sight-edge.
-    float h = 0.28
-        + 0.30 * smoothstep(0.0, 0.10, t) * (1.0 - smoothstep(0.10, 0.18, t))
-        + 0.42 * smoothstep(0.86, 0.97, t);
-    h -= 0.26 * smoothstep(0.60, 0.66, t) * (1.0 - smoothstep(0.66, 0.72, t));
-    // MAIN course, t in [0.10,0.60]: half the band, room to breathe.
-    {
-        float v = courseW(t, 0.10, 0.60);
-        float inBand = smoothstep(0.0, 0.10, v) * (1.0 - smoothstep(0.90, 1.0, v));
-        float mh = 0.0;
-        if (frieze < 0.5) {
-            float P = max(thick * 0.95, 8.0) * sc;
-            float u = fract(s / P + seed * 3.0);
-            float aa = aaS / P;
-            vec2 e = vec2((u - 0.5) / 0.30, (v - 0.52) / 0.34);
-            mh = 0.85 * (1.0 - smoothstep(0.80 - aa * 3.0, 0.80 + aa * 3.0, length(e)));
-            float db = min(u, 1.0 - u) * P;
-            mh += 0.65 * ((1.0 - smoothstep(1.4 - aaS, 1.4 + aaS, db))
-                * smoothstep(0.04, 0.22, v) * (1.0 - smoothstep(0.72, 0.95, v)));
-        } else if (frieze < 1.5) {
-            float P = max(thick * 1.5, 14.0) * sc;
-            vec2 ku = vec2(fract(s / P + seed), v);
-            float aa = aaS / P;
-            float w = 0.12;
-            float dm = sdBox2(ku - vec2(0.5, 0.86), vec2(0.40, w));
-            dm = min(dm, sdBox2(ku - vec2(0.16, 0.48), vec2(w, 0.40)));
-            dm = min(dm, sdBox2(ku - vec2(0.44, 0.12), vec2(0.40, w)));
-            dm = min(dm, sdBox2(ku - vec2(0.70, 0.46), vec2(w, 0.36)));
-            dm = min(dm, sdBox2(ku - vec2(0.52, 0.66), vec2(0.20, w)));
-            mh = 0.80 * (1.0 - smoothstep(-aa * 2.0, aa * 2.0, dm));
-        } else if (frieze < 2.5) {
-            float P = max(thick * 1.6, 14.0) * sc;
-            float ph = s * 6.2831853 / P + seed * 17.0;
-            float g1 = sin(ph + v * 4.6);
-            float g2 = sin(ph - v * 4.6 + 3.1415927);
-            mh = 0.80 * smoothstep(0.45, 0.9, abs(g1 * g2) * 2.0);
-        } else {
-            float P = max(thick * 0.55, 6.0) * sc;
-            mh = 0.80 * (0.5 + 0.5 * sin(s * 6.2831853 / P + seed * 9.0));
-        }
-        h += inBand * mh;
-    }
-    // Bead-and-reel divider, t in [0.61,0.70].
-    {
-        float P = max(thick * 0.60, 6.0) * sc;
-        float cell = floor(s / P + seed * 7.0);
-        float u = fract(s / P + seed * 7.0);
-        float aa = aaS / P;
-        float v = courseW(t, 0.61, 0.70);
-        float inBand = smoothstep(0.0, 0.2, v) * (1.0 - smoothstep(0.8, 1.0, v));
-        float bead = 1.0 - smoothstep(0.30 - aa * 2.0, 0.30 + aa * 2.0,
-            length(vec2((u - 0.5) * 1.6, (v - 0.5) * 1.1)));
-        float reel = 1.0 - smoothstep(0.16 - aa, 0.16 + aa,
-            length(vec2((u - 0.5) * 2.6, (v - 0.5) * 0.9)));
-        h += inBand * mix(0.60 * reel, 0.70 * bead, step(0.5, frHash(cell * 1.7 + seed)));
-    }
-    // Dentils, t in [0.71,0.90]: chunky square rhythm.
-    {
-        float P = max(thick * 0.45, 5.0) * sc;
-        float u = fract(s / P + seed * 5.0);
-        float aa = aaS / P + 1e-4;
-        float v = courseW(t, 0.71, 0.90);
-        float inBand = smoothstep(0.0, 0.15, v) * (1.0 - smoothstep(0.85, 1.0, v));
-        h += inBand * (0.70 * (1.0 - smoothstep(0.52 - aa, 0.52 + aa, u)));
-    }
-    return clamp(h, 0.0, 1.8);
-}
-
-// Corner rosette / palmette fan: radial petals on the mid-band arc.
-float rosette(vec2 p, vec2 cc, float rMid, float wHalf, float seed) {
-    vec2 q = p - cc;
-    float r = length(q);
-    float ang = atan(q.y, q.x);
-    float bandM = 1.0 - smoothstep(wHalf * 0.6, wHalf, abs(r - rMid));
-    float petals = 0.5 + 0.5 * sin(ang * 8.0 + seed * 20.0);
-    float bead = 1.0 - smoothstep(1.0, 2.5, abs(r - rMid));
-    return bandM * (0.35 + 0.45 * petals) + bead * 0.5;
-}
-
 void main() {
     vec2 p = v_texcoord * uQuadSize;
 
@@ -379,31 +240,6 @@ void main() {
     // the difference); layer pills have only backdrop underneath, so any push
     // leaves a visible backdrop hairline between glass and ring (uPush=0).
     float push = uPush;
-    // Frame select + SILHOUETTE: the carving reshapes the band itself like
-    // a real picture-frame moulding — rolling outer edge, dentil-stepped
-    // inner edge. Cheap perimeter waves here; the full relief shades below.
-    float frSel = (uFrieze < -0.5) ? floor(frHash(uSeed * 7.13) * 3.999)
-                                   : clamp(uFrieze, 0.0, 3.0);
-    if (uThick < 14.0) frSel = 3.0; // thin-band LOD: fluting only
-    float fsc = max(uFrameScale, 0.25);
-    float frameOn = (uFrameEnable > 0.5 && uRimLight < 0.5 && uThick >= 6.0) ? 1.0 : 0.0;
-    float fs = 0.0; vec2 fn = vec2(0.0); vec2 ft = vec2(1.0, 0.0);
-    float fcm = 0.0; vec2 fcc = vec2(0.0); float frMid = 0.0;
-    if (frameOn > 0.5) {
-        frameST(p, fs, fn, ft, fcm, fcc, frMid);
-        float pMain = (frSel < 0.5) ? max(uThick * 0.95, 8.0)
-                    : (frSel < 1.5) ? max(uThick * 1.5, 14.0)
-                    : (frSel < 2.5) ? max(uThick * 1.6, 14.0)
-                    : max(uThick * 0.55, 6.0);
-        pMain *= fsc;
-        float ow = 0.5 + 0.5 * sin(fs * 6.2831853 / pMain + uSeed * 18.85);
-        float pDent = max(uThick * 0.45, 5.0) * fsc;
-        float iw = smoothstep(0.40, 0.60, fract(fs / pDent + uSeed * 5.0));
-        float sAmp = 1.1 + 1.2 * clamp(uRelief, 0.0, 2.0);
-        float d0 = clamp((push - sd) / max(uThick, 1e-3), 0.0, 1.0);
-        float silh = mix((ow - 0.5) * 2.0 * sAmp, (iw - 0.5) * 2.4 * sAmp, d0);
-        sd -= silh * (1.0 - clamp(fcm, 0.0, 1.0)); // rosettes own the corners
-    }
     // Notch flare shoulders (bar tabs): concave fillets (see glass.frag for
     // the tangency proof), unioned into the ring SDF so the 1px frame
     // follows the whole notch silhouette uniformly — one shape, one frame,
@@ -565,9 +401,21 @@ void main() {
         // Crisp hairline at the silhouette with a softer veil. d is
         // 0 at the outer edge and 1 at the inner edge of the band, so the
         // physical distance inward is d * uThick.
-        float insidePx = d * uThick;
-        if (uRimAtInner > 0.5)
-            insidePx = (1.0 - d) * uThick - uRimShift;
+        // Distance from the lit edge for the falloff. For a window rim this
+        // must come from the CONTENT SDF: the outer band SDF is a superellipse
+        // pseudo-distance, and its inner level set is not the window's corner
+        // curve (that only holds for a circle), so deriving the inner edge
+        // from it drifts off the real corners.
+        float insidePx;
+        if (uRimAtInner > 0.5) {
+            vec2  ic   = uInner.xy + uInner.zw * 0.5;
+            float sdIn = (uUseRadii > 0.5)
+                             ? sdPillBox4(p - ic, uInner.zw * 0.5, uWinRadii)
+                             : sdPillBox4(p - ic, uInner.zw * 0.5, vec4(uWinR));
+            insidePx = max(sdIn, 0.0) - uRimShift;
+        } else {
+            insidePx = d * uThick;
+        }
         insidePx = abs(insidePx);
         float rimW = max(uRimWidth, 0.5);
         float hair = exp(-insidePx / max(rimW * 0.45, 0.5));
@@ -650,45 +498,6 @@ void main() {
     float hi = bevel * 0.30 + sheen * 0.25;
     // DIAGNOSTIC: same 10% treatment as glass.frag (0.02 vs 0.20).
     float lo = shade * 0.02;
-    // Neoclassical frame relief: the heightfield steers the refraction
-    // throw, deepens the bevel trio and gilts the crests. Band pixels only,
-    // skipped entirely when disabled or on thin bands (e.g. 1px layers).
-    // (Perimeter frame fs/fn/ft + frieze pick frSel come from the silhouette
-    // block above, so edge waves and shading stay in phase.)
-    if (frameOn > 0.5) {
-        float hb = runBody(fs, d, uSeed, frSel, fsc, uThick);
-        float hRos = clamp(rosette(p, fcc, frMid, uThick * 0.30 + 1.0, uSeed), 0.0, 1.8);
-        float h0 = mix(hb, hRos, clamp(fcm, 0.0, 1.0));
-        // Relief gradient steers refraction (re-clamped to the bleed below).
-        // Rosette gradient is intentionally omitted: corners shade via the
-        // bevel/gilt terms, keeping this to two extra height evals.
-        float fe = 1.5;
-        float fhx = runBody(fs + fe, d, uSeed, frSel, fsc, uThick) - hb;
-        float fht = runBody(fs, clamp(d + fe / max(uThick, 1.0), 0.0, 1.0), uSeed, frSel, fsc, uThick) - hb;
-        dispPx += (ft * fhx + fn * fht) * (5.0 * uRelief);
-        float m2 = length(dispPx);
-        if (m2 > uThrow) dispPx *= uThrow / max(m2, 1e-4);
-        vec2 sampleUV2 = clamp((p + dispPx) / uQuadSize, vec2(0.001), vec2(0.999));
-        refr = texture(uBlur, sampleUV2).rgb;
-        col = mix(refr, tint, clamp(uTintMix, 0.0, 1.0));
-        col *= glow; // resample discards the glow above: re-apply, same order
-        col += vec3(1.0) * (g * edgeMask) * 0.33; // additive layer, same
-        // Bevel follows relief; recesses deepen.
-        hi += h0 * 0.45 * uRelief;
-        lo += (1.0 - smoothstep(0.0, 0.9, h0)) * 0.15 * uRelief;
-        // Gilt crests on active (saturated-tint) windows, carved stone when
-        // inactive; palette (gold/bronze/marble) varies per window seed.
-        float satT = length(tint - vec3(dot(tint, vec3(0.3333))));
-        float activeM = clamp(satT * 2.4, 0.0, 1.0);
-        float crest = smoothstep(0.50, 0.95, h0);
-        float pal = floor(frHash(uSeed * 3.71 + 1.3) * 2.999);
-        vec3 gold = (pal < 0.5) ? vec3(0.95, 0.74, 0.42)
-                  : (pal < 1.5) ? vec3(0.80, 0.55, 0.30) : vec3(0.88, 0.86, 0.80);
-        vec3 giltCol = col * (gold * 1.15) + gold * 0.08;
-        vec3 stoneCol = col * vec3(0.92, 0.92, 0.95);
-        vec3 frameCol = mix(stoneCol, giltCol, clamp(uGilt * (0.35 + 0.65 * activeM), 0.0, 1.0));
-        col = mix(col, frameCol, crest * 0.7);
-    }
     col = overlay(col, clamp(vec3(0.5) + vec3(hi - lo) * 0.5, 0.0, 1.0));
 
     // Ring alpha carries the shared rotated fade (vf computed above).

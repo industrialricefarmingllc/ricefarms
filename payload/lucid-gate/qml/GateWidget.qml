@@ -66,6 +66,32 @@ WidgetBody {
 
     }
 
+    // ---- quota -----------------------------------------------------------
+    Row {
+        id: quotaRow
+
+        anchors.right: parent.right
+        anchors.verticalCenter: computeRow.verticalCenter
+        anchors.rightMargin: w.pad
+        spacing: Theme.dp(3)
+
+        Icon {
+            anchors.verticalCenter: parent.verticalCenter
+            name: GateCore.gatesFree ? "lock_open" : "lock"
+            size: Theme.dp(13)
+            color: GateCore.gatesFree ? Theme.primary : Theme.subtext
+        }
+
+        LText {
+            anchors.verticalCenter: parent.verticalCenter
+            text: GateCore.dailyDone + "/" + GateCore.freeAfter
+            role: "labelSmall"
+            color: GateCore.gatesFree ? Theme.primary : Theme.subtext
+            tabular: true
+        }
+
+    }
+
     // ---- the task strip --------------------------------------------------
     Flickable {
         id: carousel

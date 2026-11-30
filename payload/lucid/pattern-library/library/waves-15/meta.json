@@ -1,0 +1,26 @@
+{
+  "id": "waves-15",
+  "title": "Waves - 15",
+  "tags": [
+    "waves",
+    "curves"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 41.696,
+    "height": 30.0
+  },
+  "geometry": {
+    "ink": 0.406,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 160,
+    "opacity": 0.22
+  },
+  "source": "https://pattern.monster/waves-15",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

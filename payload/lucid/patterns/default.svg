@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Placeholder seamless tile. Replace with the real default pattern; keep
+       the artwork inside the 0..128 box and repeat anything crossing an edge. -->
+  <g fill="none" stroke="#ffffff" stroke-width="1.15" stroke-linecap="round">
+    <path d="M0 32 C21 16 43 16 64 32 S107 48 128 32"/>
+    <path d="M0 96 C21 80 43 80 64 96 S107 112 128 96"/>
+    <path d="M0 64 C10 58 22 58 32 64 S54 70 64 64 S86 58 96 64 S118 70 128 64"/>
+  </g>
+  <g fill="#ffffff">
+    <circle cx="0" cy="0" r="2.2"/>
+    <circle cx="64" cy="0" r="2.2"/>
+    <circle cx="128" cy="0" r="2.2"/>
+    <circle cx="0" cy="64" r="2.2"/>
+    <circle cx="64" cy="64" r="2.2"/>
+    <circle cx="128" cy="64" r="2.2"/>
+    <circle cx="0" cy="128" r="2.2"/>
+    <circle cx="64" cy="128" r="2.2"/>
+    <circle cx="128" cy="128" r="2.2"/>
+    <path d="M32 52 L36 56 L32 60 L28 56 Z"/>
+    <path d="M96 52 L100 56 L96 60 L92 56 Z"/>
+    <path d="M64 84 L68 88 L64 92 L60 88 Z"/>
+  </g>
+</svg>

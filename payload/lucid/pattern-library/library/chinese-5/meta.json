@@ -1,0 +1,26 @@
+{
+  "id": "chinese-5",
+  "title": "Chinese Pattern - 5",
+  "tags": [
+    "chinese pattern",
+    "country"
+  ],
+  "mode": "stroke-join",
+  "colors": 5,
+  "tile": {
+    "width": 50.0,
+    "height": 50.0
+  },
+  "geometry": {
+    "ink": 0.207,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 267,
+    "opacity": 0.27
+  },
+  "source": "https://pattern.monster/chinese-5",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

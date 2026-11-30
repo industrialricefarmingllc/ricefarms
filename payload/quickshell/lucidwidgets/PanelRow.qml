@@ -60,6 +60,18 @@ Item {
         fillColor: Theme.withBlur(Theme.surfaceHigh)
         smoothing: Prefs.squircleF
 
+        PatternOverlay {
+            anchors.fill: parent
+            radius: plate.radius
+            topLeftRadius: plate.topLeftRadius
+            topRightRadius: plate.topRightRadius
+            bottomLeftRadius: plate.bottomLeftRadius
+            bottomRightRadius: plate.bottomRightRadius
+            smoothing: Prefs.squircleF
+            intensity: 0.7
+            surfaceFill: Theme.withBlur(Theme.surfaceHigh)
+        }
+
         SquircleRect {
             anchors.fill: parent
             topLeftRadius: plate.topLeftRadius

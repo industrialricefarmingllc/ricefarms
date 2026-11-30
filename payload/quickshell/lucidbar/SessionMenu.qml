@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs
+import qs.lucidui
 import "../lucidnotif"
 
 // lock, suspend, log out, restart or shut down from the bar. the last three
@@ -136,6 +137,13 @@ BarPill {
             radius: height / 2
             color: Theme.accent
             visible: root.accentFace
+
+            PrimaryGlow {
+                anchors.fill: parent
+                baseColor: parent.color
+                radius: parent.radius
+                smoothing: 0
+            }
         },
         NotifIcon {
             anchors.centerIn: parent

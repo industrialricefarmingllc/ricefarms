@@ -3,7 +3,6 @@ import Quickshell
 import Quickshell.Io
 import qs
 import qs.lucidui
-import "../lucidwidgets"
 import "." as Docks
 
 // the launcher's face, on the m3 search anatomy: a head that carries the mark
@@ -12,10 +11,46 @@ import "." as Docks
 Item {
     id: face
 
-    // "apps" | "commands" | "web" | "run" | "emoji" | "theme" | "wallpaper" | "live" | "clipboard"
+    // "apps" | "commands" | "web" | "run" | "emoji" | "gifs" | "theme" | "wallpaper" | "live" | "clipboard"
     property string mode: "apps"
     // the top-centre launcher starts as just the head/tabs row
     property bool headOnly: false
+    // The launcher surface and head draw first; model/picker/grid work starts
+    // only after the reveal has finished and this turns true.
+    property bool contentReady: true
+    // launcher surface on screen (distinct from the face's own visible flag)
+    property bool shellVisible: false
+    // True during the hidden startup pass. The grids may build and decode, but
+    // they must not play an entrance nobody can see.
+    property bool prewarming: false
+    // The wall's layout box, taken from the settled open panel rather than the
+    // live face width. The collapsed head is narrower; laying the wall out
+    // against it made the column count, page size and every icon layer change
+    // on each open. For the dock-embedded face there is no collapsed state, so
+    // the live size is already stable.
+    readonly property real gridLayoutWidth: {
+        if (!face.hostScreen)
+            return face.width;
+
+        const ring = Theme.dp(4);
+        const padH = 6;
+        const scale = 1.35;
+        const maxW = (face.hostScreen.width - Theme.dp(80) - padH * 2 - ring * 2) / scale;
+        const oldW = Math.min(maxW, Math.round((Prefs.launcherPanelWidth || Theme.dp(760)) * 0.75));
+        return Math.max(1, Math.min(maxW, Math.round(oldW * 3)));
+    }
+    readonly property real gridLayoutHeight: {
+        if (!face.hostScreen)
+            return face.height;
+
+        const ring = Theme.dp(4);
+        const padV = 8;
+        const scale = 1.35;
+        const barBottom = Prefs.barEnabled ? Prefs.effectiveBarTopMargin + Prefs.barHeight + Prefs.shellGap : 0;
+        const openContentH = Math.min(Theme.dp(430),
+            (face.hostScreen.height - barBottom - Theme.dp(40) - ring * 2) / scale - padV * 2);
+        return Math.max(1, openContentH - face.chromeHeight);
+    }
 
     function cycleTab(dir) {
         if (face.displayMode === "translate") {
@@ -36,6 +71,7 @@ Item {
     // on a tile grid
     property var appsModel: null
     property var emojiModel: null
+    property var gifModel: null
     property var wallpaperModel: null
     // how many leading cards are local; Home/End stop before web results
     property int wallpaperLocalCount: 0
@@ -53,6 +89,12 @@ Item {
     property int pickerReach: 0
     property string pickerReachPath: ""
     property bool pickerReachLoaded: false
+    // First End goes to the furthest wallpaper reached this boot; a second
+    // consecutive End continues to the very end of the picker list.
+    property bool pickerEndArmed: false
+    // true only while End itself is moving the selection, so the ordinary
+    // currentIndex handler does not immediately clear the armed state.
+    property bool pickerEndSetting: false
     // set while a sync/restore moves the strip: only user movement extends reach
     property bool pickerProgrammatic: false
     readonly property string pickerReachFile: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/lucid-wallpaper-reach"
@@ -85,11 +127,11 @@ Item {
         "web": Tr.t("Search the web"),
         "run": Tr.t("Type a command line"),
         "emoji": Tr.t("Find an emoji"),
+        "gifs": Tr.t("Find a favourite GIF"),
         "commands": Tr.t("Search commands"),
         "theme": Tr.t("Search themes"),
         "wallpaper": Tr.t("Search local, Wallhaven, Workshop"),
-        "live": Tr.t("Search local, Wallhaven, Workshop"),
-        "widgets": Tr.t("Search widgets")
+        "live": Tr.t("Search local, Wallhaven, Workshop")
     })[face.displayMode] || Tr.t("Search apps and settings")
     readonly property string modeIcon: ({
         "commands": "keyboard_command_key",
@@ -101,7 +143,7 @@ Item {
         "web": "travel_explore",
         "run": "terminal_2",
         "emoji": "mood",
-        "widgets": "widgets"
+        "gifs": "gif"
     })[face.displayMode] || "search"
     // the head's trailing readout: what the panel is holding right now
     readonly property string countLabel: {
@@ -130,21 +172,22 @@ Item {
         "label": Tr.t("Apps"),
         "icon": "apps"
     }, {
-        "key": "translate",
-        "label": Tr.t("Translate"),
-        "icon": "translate"
+        "key": "wallpaper",
+        "label": Tr.t("Wallpapers"),
+        "icon": "wallpaper"
     }, {
         "key": "emoji",
         "label": Tr.t("Emoji"),
         "icon": "mood"
     }, {
-        "key": "wallpaper",
-        "label": Tr.t("Wallpapers"),
-        "icon": "wallpaper"
+        "key": "gifs",
+        "label": Tr.t("GIFs"),
+        "icon": "gif",
+        "iconScale": 2
     }, {
-        "key": "widgets",
-        "label": Tr.t("Widgets"),
-        "icon": "widgets"
+        "key": "translate",
+        "label": Tr.t("Translate"),
+        "icon": "translate"
     }, {
         "key": "power",
         "label": Tr.t("Power"),
@@ -167,15 +210,27 @@ Item {
     // the first visit is a switch; the tab itself also marks it used for a
     // session that opens straight onto it.
     property bool pickerEverUsed: false
-    onPickerModeChanged: if (face.pickerMode) face.pickerEverUsed = true
+    // cold open: the picker is requested but not constructed until contentReady
+    property bool pickerWanted: false
+    onPickerModeChanged: {
+        if (face.pickerMode) {
+            face.pickerWanted = true;
+            if (face.contentReady)
+                face.pickerEverUsed = true;
+        }
+    }
+    onContentReadyChanged: {
+        if (face.contentReady && face.pickerWanted)
+            face.pickerEverUsed = true;
+    }
     readonly property bool resultsVisible: !face.pickerMode && face.displayMode !== "translate"
     // the unfiltered app list is pibble's tile wall; anything typed falls
     // through to the list, which carries windows, commands, settings and the
     // calculator as well as apps
     readonly property bool gridVisible: face.resultsVisible && face.displayMode === "apps"
     readonly property bool emojiVisible: face.displayMode === "emoji"
-    readonly property bool widgetVisible: face.displayMode === "widgets"
-    readonly property bool listVisible: face.resultsVisible && !face.gridVisible && !face.emojiVisible && !face.widgetVisible
+    readonly property bool gifVisible: face.displayMode === "gifs"
+    readonly property bool listVisible: face.resultsVisible && !face.gridVisible && !face.emojiVisible && !face.gifVisible
     // what the dock sizes the panel to while the wall is the whole content
     readonly property real appsHeight: appsGrid.naturalHeight
     // clipboard: the first Ctrl+Shift+Del arms clearing everything, a second within 3 s does it
@@ -206,6 +261,7 @@ Item {
     // mixed result stream `activated` carries
     signal appActivated(int index, bool newInstance)
     signal emojiCopied(string emoji, string image, string label, bool animated, string key)
+    signal gifCopied(string url, string image, string label, string key)
     signal widgetAdded(string name)
     signal closeRequested()
     signal translateSubmitted(string text)
@@ -303,10 +359,25 @@ Item {
         if (!wallStrip || face.wallpaperLocalCount <= 0)
             return ;
 
+        // End once takes the last local match (or the furthest reached with no
+        // filter); End again continues to the final row in the whole model,
+        // including remote results.
+        if (which === "end" && face.pickerEndArmed) {
+            face.pickerEndArmed = false;
+            wallStrip.userMoved = true;
+            face.pickerEndSetting = true;
+            face.setWallpaperIndex(wallStrip.count - 1);
+            face.pickerEndSetting = false;
+            return ;
+        }
+
         // a deliberate move: stop the opening placement timer from pulling the
         // selection back to the wallpaper that is currently applied
         wallStrip.userMoved = true;
+        face.pickerEndArmed = which === "end" && face.wallpaperLocalCount - 1 < wallStrip.count - 1;
+        face.pickerEndSetting = true;
         face.setWallpaperIndex(which === "end" ? face.wallpaperLocalCount - 1 : 0);
+        face.pickerEndSetting = false;
     }
 
     // Ctrl+R walks a random sequence; Ctrl+Shift+R returns to the card the
@@ -384,10 +455,25 @@ Item {
     }
 
     function jumpReach() {
-        const at = face.pickerReachIndex();
-        if (at >= 0 && wallStrip) {
+        if (!wallStrip || wallStrip.count <= 0)
+            return ;
+
+        if (face.pickerEndArmed) {
+            face.pickerEndArmed = false;
             wallStrip.userMoved = true;
+            face.pickerEndSetting = true;
+            face.setWallpaperIndex(wallStrip.count - 1);
+            face.pickerEndSetting = false;
+            return ;
+        }
+
+        const at = face.pickerReachIndex();
+        if (at >= 0) {
+            wallStrip.userMoved = true;
+            face.pickerEndSetting = true;
             face.setWallpaperIndex(at);
+            face.pickerEndSetting = false;
+            face.pickerEndArmed = at < wallStrip.count - 1;
         }
     }
 
@@ -449,12 +535,63 @@ Item {
         const item = strip.model.get(at);
         return item && item.path ? String(item.path) : "";
     }
+    // The same card's per-wallpaper key, so the pattern rail can follow the
+    // hover/selection before the wallpaper is applied.
+    readonly property string hoveredWallpaperKey: {
+        const strip = wallStrip;
+        if (!strip || !face.pickerMode)
+            return "";
+        let at = typeof strip.hoveredIndex === "number" ? strip.hoveredIndex : -1;
+        if (at < 0 && typeof strip.currentIndex === "number")
+            at = strip.currentIndex;
+        if (at < 0 || !strip.model || at >= strip.model.count)
+            return "";
+        const item = strip.model.get(at);
+        if (!item)
+            return "";
+        const p = String(item.path || "");
+        const k = String(item.key || "");
+        if (p.indexOf("skwd:we:") === 0)
+            return "we:" + p.substring(8);
+        if (k.indexOf("we:") === 0)
+            return k;
+        if (p.indexOf("/") === 0)
+            return "file:" + p;
+        return "";
+    }
+    readonly property bool patternRailOn: face.pickerMode
+    // One column at the size the old two-column rail gave each tile: the rail
+    // halves with it instead of stretching one column across both.
+    readonly property int patternRailWidth: Theme.dp(86)
+
+    function wallpaperKeyFor(path, key) {
+        const p = String(path || "");
+        const k = String(key || "");
+        if (p.indexOf("skwd:we:") === 0)
+            return "we:" + p.substring(8);
+        if (k.indexOf("we:") === 0)
+            return k;
+        if (p.indexOf("/") === 0)
+            return "file:" + p;
+        return "";
+    }
+
+    readonly property string appliedWallpaperKey: {
+        const explicit = face.wallpaperKeyFor(face.appliedWallpaper, "");
+        return explicit !== "" ? explicit : Patterns.wallpaperKey;
+    }
+    // `last-applied.json` is authoritative; dock.appliedWallpaper can lag a
+    // wallpaper changed outside the picker.
+    readonly property string patternRailKey: Patterns.wallpaperKey !== "" ? Patterns.wallpaperKey : face.appliedWallpaperKey
+
+
 
     function resetSelection() {
+        face.pickerEndArmed = false;
         resultList.resetSelection();
         appsGrid.resetSelection();
         emojiGrid.resetSelection();
-        widgetPage.resetSelection();
+        gifBento.resetSelection();
     }
 
     // Back to the first frame once the launcher has closed (but its surface is
@@ -535,7 +672,7 @@ Item {
         headBand.forceActiveFocus();
     }
 
-    // Tab walks every launcher tab, including the Widgets and Power leaves.
+    // Tab walks every launcher tab, including the Power leaf.
     function cycleMode(delta) {
         if (face.displayMode === "translate" && translatePane.languageEngaged) {
             translatePane.cycleLanguage(delta);
@@ -566,13 +703,13 @@ Item {
             return ;
         }
 
-        if (face.widgetVisible) {
-            widgetPage.activateCurrent();
+        if (face.emojiVisible) {
+            emojiGrid.activateCurrent();
             return ;
         }
 
-        if (face.emojiVisible) {
-            emojiGrid.activateCurrent();
+        if (face.gifVisible) {
+            gifBento.activateCurrent();
             return ;
         }
 
@@ -831,24 +968,17 @@ Item {
         transformOrigin: Item.Center
         clip: true
 
-        WidgetsPage {
-            id: widgetPage
-
-            anchors.fill: parent
-            visible: face.widgetVisible
-            query: face.highlightQuery
-            onAdded: (name) => face.widgetAdded(name)
-        }
-
         Docks.LauncherGrid {
             id: appsGrid
 
             anchors.fill: parent
-            visible: face.gridVisible && !face.headOnly
-            active: face.gridVisible && !face.headOnly && face.mode === "apps"
+            visible: face.gridVisible && !face.headOnly && face.contentReady
+            active: face.gridVisible && !face.headOnly && face.contentReady && face.mode === "apps" && !face.prewarming
+            layoutWidth: face.gridLayoutWidth
+            layoutHeight: face.gridLayoutHeight
             // defer the whole wall (and its icon decodes) until the body is
             // actually requested; the collapsed head needs none of it
-            model: face.headOnly ? null : face.appsModel
+            model: (face.headOnly || !face.contentReady) ? null : face.appsModel
             revision: face.resultsRevision
             onActivated: (index, newInstance) => face.appActivated(index, newInstance)
         }
@@ -857,14 +987,17 @@ Item {
             id: emojiGrid
 
             anchors.fill: parent
-            visible: face.emojiVisible && !face.headOnly
-            active: face.emojiVisible && !face.headOnly
+            visible: face.emojiVisible && !face.headOnly && face.contentReady
+            active: face.emojiVisible && !face.headOnly && face.contentReady && !face.prewarming
+            layoutWidth: face.gridLayoutWidth
+            layoutHeight: face.gridLayoutHeight
             emojiMode: true
             // The dock warms the emoji index for this tab. Let its first page
             // fill (and decode its glyphs) even while the launcher is folded,
             // so opening Emoji does not pay for them as it appears.
-            model: face.emojiModel
+            model: face.contentReady ? face.emojiModel : null
             revision: face.resultsRevision
+            emptyLabel: Tr.t("No emoji match")
             onActivated: (index, newInstance) => {
                 var item = face.emojiModel ? face.emojiModel.get(index) : null;
                 // Server emoji copy their fake-nitro CDN link; Unicode ones
@@ -878,6 +1011,19 @@ Item {
             }
         }
 
+        Docks.GifBento {
+            id: gifBento
+
+            anchors.fill: parent
+            visible: face.gifVisible && !face.headOnly && face.contentReady
+            active: face.gifVisible && !face.headOnly
+            contentReady: face.contentReady
+            shellVisible: face.shellVisible
+            model: face.gifModel
+            stableHeight: face.stableContentHeight
+            onActivated: (url, image, label, key) => face.gifCopied(url, image, label, key)
+        }
+
         LauncherList {
             id: resultList
 
@@ -886,11 +1032,11 @@ Item {
             anchors.bottom: parent.bottom
             // the clipboard shares the width with its preview
             width: face.displayMode === "clipboard" ? Math.round(parent.width * 0.54) : parent.width
-            visible: face.listVisible && !face.headOnly
+            visible: face.listVisible && !face.headOnly && face.contentReady
             // Detach the model while hidden so the 50-row list (icons included)
             // doesn't keep delegates alive in wallpaper/power modes; the ListView
             // only instantiates the visible window on return.
-            model: face.listVisible && !face.headOnly ? face.model : null
+            model: (face.listVisible && !face.headOnly && face.contentReady) ? face.model : null
             query: face.highlightQuery
             revision: face.resultsRevision
             stableHeight: face.stableContentHeight
@@ -903,6 +1049,9 @@ Item {
 
                 if (face.displayMode === "emoji")
                     return Tr.t("No emoji match");
+
+                if (face.displayMode === "gifs")
+                    return Tr.t("No favourite GIFs yet");
 
                 if (face.displayMode === "clipboard")
                     return Clip.available ? Tr.t("Nothing copied yet") : Tr.t("Clipboard history is off");
@@ -939,7 +1088,7 @@ Item {
             id: translatePane
 
             anchors.fill: parent
-            visible: face.displayMode === "translate"
+            visible: face.displayMode === "translate" && face.contentReady
             // one M3 type step below the head's labelLarge, at the same scale
             languageLabelSize: Theme.typeSize("labelMedium") * face.cs
             onFocusInputRequested: face.focusSearch()
@@ -1045,6 +1194,7 @@ Item {
 
             anchors.fill: parent
             anchors.leftMargin: kindRail.visible ? face.kindRailWidth : 0
+            anchors.rightMargin: face.patternRailOn ? face.patternRailWidth + Theme.dp(10) : 0
             visible: face.pickerMode
             active: face.pickerEverUsed
             source: face.pickerFiles[face.pickerStyle] || face.pickerFiles.strip
@@ -1120,11 +1270,38 @@ Item {
                     face.pickerIndex = pickerLoader.item.currentIndex;
                     if (!face.pickerProgrammatic)
                         face.notePickerReach(face.pickerIndex);
+                    if (!face.pickerEndSetting)
+                        face.pickerEndArmed = false;
                 }
             }
 
             target: pickerLoader.item
             ignoreUnknownSignals: true
+        }
+
+        // One column reserved beside the picker for the surface pattern of the
+        // card under the cursor. Picking here stores the choice with that
+        // wallpaper (deferred until it is applied, unless it already is).
+        Item {
+            id: patternRail
+
+            visible: face.patternRailOn
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            width: face.patternRailOn ? face.patternRailWidth : 0
+            clip: true
+
+            readonly property string key: face.patternRailKey
+
+            PatternGrid {
+                anchors.fill: parent
+                anchors.margins: Theme.dp(4)
+                visible: patternRail.key !== ""
+                wallpaperKey: patternRail.key
+                columns: 1
+            }
+
         }
 
     }
@@ -1150,6 +1327,15 @@ Item {
                 duration: Theme.durDefaultEffects
             }
 
+        }
+
+        PatternOverlay {
+            anchors.fill: parent
+            radius: parent.radius
+            smoothing: 0
+            intensity: 0.6
+            surfaceFill: parent.color
+            allowed: !face.headOnly
         }
 
         Item {
@@ -1237,8 +1423,8 @@ Item {
                 } else if (face.emojiVisible) {
                     emojiGrid.stepVertical(-1);
                     event.accepted = true;
-                } else if (face.widgetVisible) {
-                    widgetPage.stepVertical(-1);
+                } else if (face.gifVisible) {
+                    gifBento.stepVertical(-1);
                     event.accepted = true;
                 } else if (face.listVisible) {
                     resultList.step(-1);
@@ -1259,8 +1445,8 @@ Item {
                 } else if (face.emojiVisible) {
                     emojiGrid.stepVertical(1);
                     event.accepted = true;
-                } else if (face.widgetVisible) {
-                    widgetPage.stepVertical(1);
+                } else if (face.gifVisible) {
+                    gifBento.stepVertical(1);
                     event.accepted = true;
                 } else if (face.listVisible) {
                     resultList.step(1);
@@ -1279,8 +1465,8 @@ Item {
                 } else if (face.emojiVisible) {
                     emojiGrid.stepHorizontal(-1);
                     event.accepted = true;
-                } else if (face.widgetVisible) {
-                    widgetPage.stepHorizontal(-1);
+                } else if (face.gifVisible) {
+                    gifBento.stepHorizontal(-1);
                     event.accepted = true;
                 } else if (face.pickerMode && (face.pickerGrid || !face.pickerUpDown)) {
                     if (wallStrip)
@@ -1298,8 +1484,8 @@ Item {
                 } else if (face.emojiVisible) {
                     emojiGrid.stepHorizontal(1);
                     event.accepted = true;
-                } else if (face.widgetVisible) {
-                    widgetPage.stepHorizontal(1);
+                } else if (face.gifVisible) {
+                    gifBento.stepHorizontal(1);
                     event.accepted = true;
                 } else if (face.pickerMode && (face.pickerGrid || !face.pickerUpDown) && face.wallpaperModel) {
                     if (wallStrip)
@@ -1334,6 +1520,17 @@ Item {
             }
             // Ctrl and a digit jumps straight to a mode, in the order the head shows them
             Keys.onPressed: (event) => {
+                if (face.gifVisible && event.key === Qt.Key_R) {
+                    if ((event.modifiers & Qt.ControlModifier) !== 0
+                            && (event.modifiers & (Qt.AltModifier | Qt.MetaModifier)) === 0) {
+                        if ((event.modifiers & Qt.ShiftModifier) !== 0)
+                            gifBento.jumpRandomBack();
+                        else
+                            gifBento.jumpRandom();
+                        event.accepted = true;
+                        return ;
+                    }
+                }
                 if (face.pickerMode && event.key === Qt.Key_R) {
                     if ((event.modifiers & Qt.ControlModifier) !== 0
                             && (event.modifiers & (Qt.AltModifier | Qt.MetaModifier)) === 0) {
@@ -1384,8 +1581,8 @@ Item {
                     event.accepted = true;
                     return ;
                 }
-                if (face.widgetVisible && (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown)) {
-                    widgetPage.pageMove(event.key === Qt.Key_PageDown ? 1 : -1);
+                if (face.gifVisible && (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown)) {
+                    gifBento.pageMove(event.key === Qt.Key_PageDown ? 1 : -1);
                     event.accepted = true;
                     return ;
                 }
@@ -1400,8 +1597,23 @@ Item {
                 event.accepted = true;
             }
             Keys.onEscapePressed: face.closeRequested()
-            Keys.onReturnPressed: (event) => face.submit((event.modifiers & (Qt.ShiftModifier | Qt.ControlModifier)) !== 0)
-            Keys.onEnterPressed: (event) => face.submit((event.modifiers & (Qt.ShiftModifier | Qt.ControlModifier)) !== 0)
+            // Holding Return is a repeat, not a request for another launch.
+            // The dock also debounces a slow second press while the panel is
+            // closing; this stops the keyboard's own auto-repeat at the source.
+            Keys.onReturnPressed: (event) => {
+                if (event.isAutoRepeat) {
+                    event.accepted = true;
+                    return;
+                }
+                face.submit((event.modifiers & (Qt.ShiftModifier | Qt.ControlModifier)) !== 0);
+            }
+            Keys.onEnterPressed: (event) => {
+                if (event.isAutoRepeat) {
+                    event.accepted = true;
+                    return;
+                }
+                face.submit((event.modifiers & (Qt.ShiftModifier | Qt.ControlModifier)) !== 0);
+            }
 
             // the placeholder rolls over when the mode changes, rather than cutting
             LText {

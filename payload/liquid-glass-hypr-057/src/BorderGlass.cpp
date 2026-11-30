@@ -49,7 +49,6 @@ struct SRingU {
     GLint glowW = -1, glowE0 = -1, glowE1 = -1, glowT = -1, glowBias = -1;
     GLint radii = -1, useRadii = -1, winRadii = -1, fadeTop = -1, fadeMid = -1, fadeBottom = -1, fadeAng = -1;
     GLint squircleF = -1;
-    GLint frameEnable = -1, frameScale = -1, seed = -1, frieze = -1, gilt = -1, relief = -1;
     GLint rimLight = -1, rimStrength = -1, rimWidth = -1, rimAngle = -1, rimSplay = -1, rimShade = -1;
     GLint rimAtInner = -1, rimShift = -1;
     GLint rimSampleShift = -1;
@@ -154,12 +153,6 @@ void ensure() {
     s_ru.fadeMid = loc(rp, "uFadeMid");
     s_ru.fadeBottom = loc(rp, "uFadeBottom");
     s_ru.fadeAng = loc(rp, "uFadeAngle");
-    s_ru.frameEnable = loc(rp, "uFrameEnable");
-    s_ru.frameScale = loc(rp, "uFrameScale");
-    s_ru.seed = loc(rp, "uSeed");
-    s_ru.frieze = loc(rp, "uFrieze");
-    s_ru.gilt = loc(rp, "uGilt");
-    s_ru.relief = loc(rp, "uRelief");
     s_ru.rimLight = loc(rp, "uRimLight");
     s_ru.rimStrength = loc(rp, "uRimStrength");
     s_ru.rimWidth = loc(rp, "uRimWidth");
@@ -216,26 +209,6 @@ void ensure() {
 
 bool sameBox(const CBox& a, const CBox& b) {
     return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h;
-}
-
-// Per-window frame seed from border geometry: stable for a given window
-// placement/size, divergent across windows (FNV-style mix over quantized
-// box + gradient lerp, so active/inactive can diverge too). seed_mode=0
-// bypasses this and every window shares one frame.
-float frameSeed(const CBox& box, float lerp) {
-    uint64_t h = 1469598103934665603ULL;
-    auto mix = [&](uint64_t v) {
-        h ^= v + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
-    };
-    mix((uint64_t)(box.x * 13.0 + 100000.0));
-    mix((uint64_t)(box.y * 7.0 + 100000.0));
-    mix((uint64_t)(box.w * 3.0));
-    mix((uint64_t)(box.h * 5.0));
-    mix((uint64_t)(lerp * 1000.0));
-    h ^= h >> 33;
-    h *= 0xff51afd7ed558ccdULL;
-    h ^= h >> 33;
-    return (float)(h % 100000) / 100000.0f;
 }
 
 static void kawaseDown(const SP<Render::IFramebuffer>& src, const SP<Render::IFramebuffer>& dst, float radius) {
@@ -314,9 +287,11 @@ bool drawRing(CHyprOpenGLImpl* gl, Render::CRenderContext& ctx, const CBox& box,
 
     // A glassed window already carries the Apple rim inside its glass pane
     // (glass.frag glass_rim). Don't draw a second rim in the outside border
-    // band. Callers still cancel the flat native border, so the pane's own
-    // edge is the only edge treatment here.
-    if (lg::glassWindowBorderAt(box, monitor))
+    // band. The 3D ornament is independent: it still mounts on the native
+    // border band, so only skip the whole pass when the ornament is off.
+    const bool glassed = lg::glassWindowBorderAt(box, monitor);
+    const bool meshOn  = lg::getInt("plugin:liquidglass:mesh_enable", 1) == 1;
+    if (glassed && !meshOn)
         return false;
 
     CBox newBox = box;
@@ -384,7 +359,14 @@ bool drawRing(CHyprOpenGLImpl* gl, Render::CRenderContext& ctx, const CBox& box,
         }
     }
     const float roundF = (float)round + (round == 0 ? 0 : (float)scaledBorder);
-    const float outerF = outerRound == -1 ? roundF : (float)outerRound;
+    // Hyprland's outerRound is computed for the NATIVE border width. When the
+    // rim light widens the band (rim_width > border_size), the outer box below
+    // grows by bandThick, so the radius must grow by the same extra amount.
+    // Otherwise the inner (rim) contour sits (bandThick - nativeBorder) px
+    // inside the window's real corner radius on non-glass windows.
+    float outerF = outerRound == -1 ? roundF : (float)outerRound;
+    if (outerRound != -1 && scaledBorder > nativeBorder)
+        outerF += (float)(scaledBorder - nativeBorder);
 
     // Shadow tunables first: the gate + capture must cover the halo, same
     // material as the pills (matugen hue via shadow_color, softer alpha).
@@ -394,8 +376,9 @@ bool drawRing(CHyprOpenGLImpl* gl, Render::CRenderContext& ctx, const CBox& box,
     const int shColF = lg::getInt("plugin:liquidglass:shadow_color", 0x1a1a1a11);
     // Rim-only has no shadow: don't grow the capture/gate for a halo that is
     // never drawn (uShadowA is forced to 0 below too).
-    const float shPadF = rimOnly ? 0.0f
-                                 : shBlurF * 2.2f + std::max(std::fabs(shOxF), std::fabs(shOyF)) + 8.0f;
+    const float shPadF = (rimOnly || glassed)
+                             ? 0.0f
+                             : shBlurF * 2.2f + std::max(std::fabs(shOxF), std::fabs(shOyF)) + 8.0f;
 
     // Damage gate, mirroring upstream: band ∩ damage ∩ clipBox. Empty means
     // the original would emit no fragments either. Grown past the frame
@@ -426,7 +409,7 @@ bool drawRing(CHyprOpenGLImpl* gl, Render::CRenderContext& ctx, const CBox& box,
     // lens throw AND the shadow halo (shadow pixels are flat color, but the
     // draw quad == capture region so the quad must span both). Rim-only has
     // no shadow and only needs the small lens throw.
-    const int ringPad = rimOnly ? 16 : std::max(RING_PAD_PX, (int)std::ceil(shPadF) + 8);
+    const int ringPad = (rimOnly || glassed) ? 16 : std::max(RING_PAD_PX, (int)std::ceil(shPadF) + 8);
     const int qx0 = std::max(0, (int)std::floor(newBox.x - ringPad));
     const int qy0 = std::max(0, (int)std::floor(newBox.y - ringPad));
     const int qx1 = std::min(srcW, (int)std::ceil(newBox.x + newBox.w + ringPad));
@@ -439,6 +422,8 @@ bool drawRing(CHyprOpenGLImpl* gl, Render::CRenderContext& ctx, const CBox& box,
     // quarter-res rather than a postage-stamp capture: a 32x32 downsample
     // averages the dark window interior into every edge texel and the rim
     // reads as a flat gray hairline instead of the backdrop-lit Apple rim.
+    // Rim-only still uses quarter-res (it averages the band). Glassed windows
+    // skip the ring but the mesh refracts this capture, so keep half-res.
     const int hw = rimOnly ? std::max(1, rw / 4) : std::max(1, rw / 2);
     const int hh = rimOnly ? std::max(1, rh / 4) : std::max(1, rh / 2);
     const int qw = std::max(1, hw / 2), qh = std::max(1, hh / 2);
@@ -450,7 +435,7 @@ bool drawRing(CHyprOpenGLImpl* gl, Render::CRenderContext& ctx, const CBox& box,
         return false;
     if (s_halfA->m_size.x != hw || s_halfA->m_size.y != hh)
         s_halfA->alloc(hw, hh, source->m_drmFormat);
-    if (!rimOnly) {
+    if (!rimOnly && !glassed) {
         if (!s_halfB)
             s_halfB = g_pHyprRenderer->createFB("liquidglass-border-b");
         if (!s_halfC)
@@ -474,10 +459,10 @@ bool drawRing(CHyprOpenGLImpl* gl, Render::CRenderContext& ctx, const CBox& box,
     const float userRadius = lg::getFloat("plugin:liquidglass:blur_radius", 2.0f);
     const int userPasses = std::max(1, std::min(3, (int)std::round(lg::getFloat("plugin:liquidglass:blur_iters", 2.0f))));
     const float radius = userRadius * lg::getFloat("plugin:liquidglass:border_blur_scale", 0.0f);
-    const int passes = rimOnly ? 0 : (radius < 0.05f ? 0 : userPasses);
+    const int passes = (rimOnly || glassed) ? 0 : (radius < 0.05f ? 0 : userPasses);
     const float effR = radius * std::sqrt((float)userPasses) * 0.5f * (float)monitor->m_scale;
     const float bokeh = lg::getFloat("plugin:liquidglass:bokeh", 0.0f);
-    const bool bokehOn = !rimOnly && bokeh > 0.01f;
+    const bool bokehOn = !rimOnly && !glassed && bokeh > 0.01f;
 
     // PERF: no glGet* save/restore (pipeline stalls). Hyprland re-sets blend.
     glEnable(GL_BLEND);
@@ -601,14 +586,6 @@ bool drawRing(CHyprOpenGLImpl* gl, Render::CRenderContext& ctx, const CBox& box,
     glUniform1f(s_ru.fadeMid, lg::getFloat("plugin:liquidglass:border_fade_mid", 0.2f));
     glUniform1f(s_ru.fadeBottom, lg::getFloat("plugin:liquidglass:border_fade_bottom", 1.0f));
     glUniform1f(s_ru.fadeAng, lg::getFloat("plugin:liquidglass:border_fade_angle", 33.0f));
-    // Picture-frame relief: geometry-hash seed gives per-window variation.
-    glUniform1f(s_ru.frameEnable, rimLight ? 0.0f : (float)lg::getInt("plugin:liquidglass:frame_enable", 1));
-    glUniform1f(s_ru.frameScale, lg::getFloat("plugin:liquidglass:frame_scale", 1.0f));
-    const int seedMode = lg::getInt("plugin:liquidglass:frame_seed_mode", 1);
-    glUniform1f(s_ru.seed, seedMode == 1 ? frameSeed(box, lerp) : 0.37f);
-    glUniform1f(s_ru.frieze, lg::getFloat("plugin:liquidglass:frame_frieze", -1.0f));
-    glUniform1f(s_ru.gilt, lg::getFloat("plugin:liquidglass:frame_gilt", 1.0f));
-    glUniform1f(s_ru.relief, lg::getFloat("plugin:liquidglass:frame_relief", 1.0f));
     // Apple rim light (window path). rim_width is the logical band width;
     // the line itself takes ~55% of it, floored at one physical pixel.
     glUniform1f(s_ru.rimLight, rimLight ? 1.0f : 0.0f);
@@ -636,12 +613,14 @@ bool drawRing(CHyprOpenGLImpl* gl, Render::CRenderContext& ctx, const CBox& box,
     // reads as a half-pixel outward offset once the rim is the only edge
     // treatment left.
     glUniform1f(s_ru.push, rimLight ? 0.0f : 0.5f);
-    glBindVertexArray(s_vao);
-    ringRegion.forEachRect([&](const pixman_box32_t& RECT) {
-        gl->scissor(ctx, &RECT, ctx.m_data.transformDamage);
-        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-    });
-    glBindVertexArray(0);
+    if (!glassed) {
+        glBindVertexArray(s_vao);
+        ringRegion.forEachRect([&](const pixman_box32_t& RECT) {
+            gl->scissor(ctx, &RECT, ctx.m_data.transformDamage);
+            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        });
+        glBindVertexArray(0);
+    }
 
     // Blend state left as set (Hyprland re-sets its own per draw).
     glBindFramebuffer(GL_FRAMEBUFFER, fbId(caller));
@@ -730,9 +709,20 @@ void hkDropShadowDraw(CHyprDropShadowDecoration* self, Render::CRenderContext& c
     // dead monitor has nothing valid to draw on, so drop the draw.
     if (!monitorLive(monitor))
         return;
-    if (lg::getInt("plugin:liquidglass:enabled", 1) == 1
-        && lg::getInt("plugin:liquidglass:hide_window_shadows", 1) == 1)
-        return; // cancel: no shadow pass element is submitted
+    if (lg::getInt("plugin:liquidglass:enabled", 1) == 1) {
+        if (lg::getInt("plugin:liquidglass:hide_window_shadows", 1) == 1)
+            return; // cancel: no shadow pass element is submitted
+        // A window that gets a glass pane this frame must not cast a native
+        // shadow. The pane is queued before this decoration, so the shadow
+        // element would paint OVER the glass; worse, its soft halo lies in
+        // the pane's capture bleed, so the refraction pulls the dark ring
+        // back inside the glass -- and because that bleed is rarely
+        // repainted, the same pixels feed back frame after frame. The glass
+        // shader draws the window's drop shadow itself (outside the pill,
+        // after the capture), so the window keeps one.
+        if (auto win = ctx.m_data.currentWindow.lock(); win && lg::windowGlassQueued(win, monitor))
+            return;
+    }
     g_origDropShadowDraw(self, ctx, monitor, a, presentation);
 }
 

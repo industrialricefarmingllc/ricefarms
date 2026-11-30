@@ -273,6 +273,14 @@ def pid_path(cfg: dict) -> Path:
     return cache_path(cfg, "pid")
 
 
+def dim_disabled_path(cfg: dict) -> Path:
+    return cache_path(cfg, "dim-disabled")
+
+
+def dim_disabled(cfg: dict) -> bool:
+    return dim_disabled_path(cfg).exists()
+
+
 def clamp_percent(value: float) -> int:
     return max(0, min(100, int(round(value))))
 
@@ -378,16 +386,48 @@ def clear_manual_override(cfg: dict) -> None:
     signal_daemon(cfg)
 
 
-def signal_daemon(cfg: dict) -> None:
+def dim_command(cfg: dict, action: str) -> int:
+    disabled = dim_disabled(cfg)
+    if action == "status":
+        print("off" if disabled else "on")
+        return 0
+    if action == "toggle":
+        disabled = not disabled
+    elif action == "on":
+        disabled = False
+    elif action == "off":
+        disabled = True
+
+    if disabled:
+        write_text(dim_disabled_path(cfg), "off\n")
+        signal_daemon(cfg)
+        if daemon_pid(cfg) is None:
+            restore(cfg)
+    else:
+        try:
+            dim_disabled_path(cfg).unlink()
+        except OSError:
+            pass
+        signal_daemon(cfg)
+    print("dimming off" if disabled else "dimming on")
+    return 0
+
+
+def daemon_pid(cfg: dict) -> int | None:
     try:
         pid = int(pid_path(cfg).read_text(encoding="utf-8").strip())
     except (OSError, ValueError):
-        return
+        return None
     try:
         cmdline = Path(f"/proc/{pid}/cmdline").read_bytes()
     except OSError:
-        return
-    if b"lucid-ambient-eink" not in cmdline:
+        return None
+    return pid if b"lucid-ambient-eink" in cmdline else None
+
+
+def signal_daemon(cfg: dict) -> None:
+    pid = daemon_pid(cfg)
+    if pid is None:
         return
     try:
         os.kill(pid, signal.SIGHUP)
@@ -1060,6 +1100,11 @@ def running_game(cfg: dict) -> tuple[int | None, str | None]:
       2. a fullscreen XWayland window whose class is not a known desktop app
       3. a fullscreen window while GameMode says a game is running
 
+    Only windows that are on screen can exempt an output: a client must be on
+    its monitor's active workspace, or on the special workspace that monitor is
+    currently showing. A game (or launcher) left on a hidden workspace must not
+    keep the output shaderless when the user switches back to a normal one.
+
     `game_classes` and `game_exclude_classes` are exact/substring corrections;
     `game_detection: "off"` disables the whole thing.
     """
@@ -1077,6 +1122,23 @@ def running_game(cfg: dict) -> tuple[int | None, str | None]:
     markers = tuple(GAME_CLASS_MARKERS) + tuple(string_list(cfg.get("game_classes")))
     user_excludes = tuple(string_list(cfg.get("game_exclude_classes")))
     generic_excludes = GAME_GENERIC_EXCLUDES
+
+    # What each output is actually showing right now. A client on any other
+    # workspace (a game parked on 32, a launcher behind it) cannot exempt the
+    # output, otherwise Reading Mode silently skips that monitor.
+    shown: dict[int, tuple[int | None, str]] = {}
+    for m in monitor_list(cfg):
+        try:
+            mid = int(m["id"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        active = m.get("activeWorkspace") or {}
+        try:
+            active_id = int(active["id"]) if active else None
+        except (KeyError, TypeError, ValueError):
+            active_id = None
+        special = str((m.get("specialWorkspace") or {}).get("name") or "")
+        shown[mid] = (active_id, special)
 
     candidates: list[tuple[int, dict, str]] = []
     fullscreen_clients: list[dict] = []
@@ -1099,6 +1161,20 @@ def running_game(cfg: dict) -> tuple[int | None, str | None]:
         try:
             monitor = int(client["monitor"])
         except (KeyError, TypeError, ValueError):
+            continue
+
+        workspace = client.get("workspace") or {}
+        ws_id = workspace.get("id") if isinstance(workspace, dict) else None
+        ws_name = str(workspace.get("name") or "") if isinstance(workspace, dict) else ""
+        try:
+            ws_id = int(ws_id) if ws_id is not None else None
+        except (TypeError, ValueError):
+            ws_id = None
+        active_id, special_name = shown.get(monitor, (None, ""))
+        on_screen = (active_id is not None and ws_id == active_id) or bool(
+            special_name and ws_name == special_name
+        )
+        if not on_screen:
             continue
 
         label = cls or title
@@ -1302,7 +1378,6 @@ def animate_to(
         return "failed", target
 
     log.info("Transitioning %.0f%% -> %.0f%% over %.1fs", from_level * 100, to_level * 100, seconds)
-    WAKE.clear()
     started = time.monotonic()
     interrupted = False
     while True:
@@ -1583,9 +1658,13 @@ def cycle(cfg: dict, dry_run: bool = False, runtime: dict | None = None) -> dict
     manual = read_manual_override(cfg) if enabled else None
     reading = reading_mode_on(cfg)
 
+    dim_off = dim_disabled(cfg)
     if not enabled:
         effect = 0.0
         effect_source = "disabled"
+    elif dim_off:
+        effect = 0.0
+        effect_source = "dim-off"
     elif manual is not None:
         effect = max(0.0, min(1.0, 1.0 - manual["brightness"] / 100.0))
         effect_source = "manual"
@@ -1697,6 +1776,8 @@ def cycle(cfg: dict, dry_run: bool = False, runtime: dict | None = None) -> dict
         if enabled:
             if effect_source == "manual":
                 write_virtual_brightness(cfg, int(manual["brightness"]), auto=False)
+            elif effect_source == "dim-off":
+                write_virtual_brightness(cfg, 100, auto=True)
             else:
                 write_virtual_brightness(
                     cfg, clamp_percent((1.0 - auto_effect) * 100.0), auto=True
@@ -1707,6 +1788,7 @@ def cycle(cfg: dict, dry_run: bool = False, runtime: dict | None = None) -> dict
     state = {
         "updated": now.isoformat(timespec="seconds"),
         "enabled": enabled,
+        "dimming": not dim_off,
         "location": loc,
         "display": {
             "focused_output": focus_name,
@@ -1955,6 +2037,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--auto", action="store_true", help="clear the manual brightness override")
     parser.add_argument(
+        "--dim",
+        nargs="?",
+        const="toggle",
+        choices=["toggle", "on", "off", "status"],
+        help="toggle the dimming effect, or force it on/off/status",
+    )
+    parser.add_argument(
         "--reading",
         choices=["on", "off", "sync"],
         help="enter/leave full e-ink Reading Mode through the ambient shader",
@@ -1979,6 +2068,8 @@ def main(argv: list[str] | None = None) -> int:
             parser.error(str(exc))
         print(value)
         return 0
+    if args.dim is not None:
+        return dim_command(cfg, args.dim)
     if args.auto:
         clear_manual_override(cfg)
         print("automatic")

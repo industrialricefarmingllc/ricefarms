@@ -1,0 +1,28 @@
+{
+  "id": "christmas-tree-balls",
+  "title": "Christmas Tree Balls",
+  "tags": [
+    "christmas",
+    "tree",
+    "holidays",
+    "santaclaus"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 90.0,
+    "height": 90.0
+  },
+  "geometry": {
+    "ink": 0.281,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 480,
+    "opacity": 0.25
+  },
+  "source": "https://pattern.monster/christmas-tree-balls",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

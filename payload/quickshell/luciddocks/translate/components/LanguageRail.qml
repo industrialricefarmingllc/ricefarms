@@ -78,7 +78,8 @@ FocusScope {
     Row {
         id: row
 
-        anchors.fill: parent
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.dp(4)
 
         Repeater {

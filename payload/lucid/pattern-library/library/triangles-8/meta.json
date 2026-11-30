@@ -1,0 +1,25 @@
+{
+  "id": "triangles-8",
+  "title": "Triangles - 8",
+  "tags": [
+    "triangles"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 40.0,
+    "height": 20.0
+  },
+  "geometry": {
+    "ink": 0.255,
+    "seam_ratio": 2.515,
+    "seam_step": 0.0195
+  },
+  "defaults": {
+    "scale": 128,
+    "opacity": 0.26
+  },
+  "source": "https://pattern.monster/triangles-8",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

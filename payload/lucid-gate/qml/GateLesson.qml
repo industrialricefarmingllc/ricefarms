@@ -232,6 +232,51 @@ Item {
         onTriggered: root.readProbe()
     }
 
+    // A voluntary lesson keeps its card open. When the summary is dismissed
+    // and another lesson begins in the same page, re-arm the probe so that
+    // completion pays too (through the manual path: the first session ended).
+    readonly property string nextRoundProbe: `
+(function () {
+  var G = window.__lucidGate;
+  if (!G) return JSON.stringify({ exists: false });
+  var slide = document.querySelector(
+    '[data-test="session-complete-slide"], [data-test="session-complete"], [data-test="lesson-complete"]');
+  var shown = false;
+  if (slide) {
+    var r = slide.getBoundingClientRect();
+    shown = r.width > 8 && r.height > 8 && r.bottom > 0;
+  }
+  return JSON.stringify({ exists: true, done: !!G.done, path: location.pathname, summary: shown });
+})()
+`
+
+    function watchNextRound() {
+        view.runJavaScript(root.nextRoundProbe, (result) => {
+            let next = null;
+            try {
+                next = JSON.parse(result);
+            } catch (e) {
+                return ;
+            }
+            if (!next || !next.exists || !next.done || next.summary)
+                return ;
+
+            // the summary is gone: a fresh lesson can be paid again
+            view.runJavaScript("(function () { var G = window.__lucidGate; if (!G) return; G.done = false; G.doneAt = 0; G.started = 0; G.introClicked = false; G.loginClicked = false; G.lastClick = 0; })()");
+            root.completed = false;
+            root.status = "Lesson in progress";
+            probeTimer.start();
+        });
+    }
+
+    Timer {
+        interval: 1000
+        repeat: true
+        running: root.completed && GateCore.lessonKeepOpen && GateCore.lessonOpen && root.currentLesson
+        triggeredOnStart: true
+        onTriggered: root.watchNextRound()
+    }
+
     // Injected into the page. Idempotent. Runs an observer for the end slide
     // and a one-second tick that starts the next lesson from the path.
     readonly property string probeInstall: `

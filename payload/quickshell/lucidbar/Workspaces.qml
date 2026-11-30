@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs
+import qs.lucidui
 import "../squircle"
 
 Item {
@@ -117,6 +118,17 @@ Item {
             borderWidth: root.windowBorderWidth
             borderTop: root.topRadius > 0 ? 1 : 0
             borderGap: Qt.vector2d(root.notchGapLeft, root.notchGapRight)
+
+            PatternOverlay {
+                anchors.fill: parent
+                radius: parent.radius
+                topLeftRadius: parent.topLeftRadius
+                topRightRadius: parent.topRightRadius
+                smoothing: Prefs.squircleF
+                intensity: 0.55
+                surfaceFill: Theme.bg
+                allowed: !root.groupBackground
+            }
         }
 
         LiquidGlassBg {

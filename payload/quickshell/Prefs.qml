@@ -137,7 +137,7 @@ Singleton {
     // named in systemTiles, in that order, and its editor offers the rest
     readonly property var systemTileCatalog: [
         { "key": "dnd", "icon": "do_not_disturb_on", "name": "Silence" },
-        { "key": "awake", "icon": "coffee", "name": "Awake" },
+        { "key": "awake", "icon": "ink_pen", "name": "E-ink" },
         { "key": "dark", "icon": "dark_mode", "name": "Dark" },
         { "key": "airplane", "icon": "flight", "name": "Airplane" },
         { "key": "location", "icon": "location_on", "name": "Location" },
@@ -821,6 +821,7 @@ Singleton {
     property alias recordCountdown: s.recordCountdown
     property alias recordFolder: s.recordFolder
     property alias recordAudio: s.recordAudio
+    property alias recordCursor: s.recordCursor
     property alias osdCapsLock: s.osdCapsLock
     property alias osdNumLock: s.osdNumLock
 
@@ -2102,6 +2103,8 @@ Singleton {
             property int recordCountdown: 3
             property string recordFolder: ""
             property bool recordAudio: true
+            // paint the pointer into takes started from the recording bar
+            property bool recordCursor: true
             // the osd's card as caps lock or num lock goes on or off
             property bool osdCapsLock: true
             property bool osdNumLock: true

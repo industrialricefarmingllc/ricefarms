@@ -100,6 +100,9 @@ PanelWindow {
     // costs nothing: a transparent flash layer needs neither.
     WlrLayershell.namespace: "lucid-flash"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    // A flash layer is only needed while the flash is drawn. The surface used
+    // to stay mapped (and rendering) for the whole session.
+    visible: flashOverlay.opacity > 0.001
 
     anchors {
         top: true

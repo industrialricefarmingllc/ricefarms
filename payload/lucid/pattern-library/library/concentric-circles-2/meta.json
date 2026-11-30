@@ -1,0 +1,25 @@
+{
+  "id": "concentric-circles-2",
+  "title": "Concentric Circles - 2",
+  "tags": [
+    "concentric circles"
+  ],
+  "mode": "stroke-join",
+  "colors": 3,
+  "tile": {
+    "width": 36.0,
+    "height": 36.0
+  },
+  "geometry": {
+    "ink": 0.151,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 192,
+    "opacity": 0.28
+  },
+  "source": "https://pattern.monster/concentric-circles-2",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

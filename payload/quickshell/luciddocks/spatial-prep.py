@@ -165,20 +165,61 @@ def fill_small_holes(mask, max_area_fraction: float = 0.025):
 
 _SESSIONS = {}
 
+# Prefer an accelerator when onnxruntime has one, with CPU as both the fallback
+# provider and the fallback for unsupported nodes. The stock Python runtime is
+# CPU-only, so this selects CPU today and picks up a CUDA build automatically.
+PROVIDER_PRIORITY = (
+    "CUDAExecutionProvider",
+    "ROCMExecutionProvider",
+    "CoreMLExecutionProvider",
+    "DmlExecutionProvider",
+    "CPUExecutionProvider",
+)
+CUDA_OPTIONS = {
+    "cudnn_conv_algo_search": "HEURISTIC",
+    "cudnn_conv_use_max_workspace": "0",
+    "use_tf32": "0",
+}
 
-def segment_session(model: Path, threads: int):
+
+def ort_providers(ort):
+    available = set(ort.get_available_providers())
+    chosen = [name for name in PROVIDER_PRIORITY if name in available]
+    return chosen or ["CPUExecutionProvider"]
+
+
+def open_session(ort, model: str, options, providers=None):
+    """Prefer an accelerator, but never lose the matte to a broken provider."""
+    providers = providers or ort_providers(ort)
+    if providers == ["CPUExecutionProvider"]:
+        return ort.InferenceSession(model, sess_options=options,
+                                    providers=providers)
+    provider_options = [
+        CUDA_OPTIONS if name == "CUDAExecutionProvider" else {}
+        for name in providers
+    ]
+    try:
+        return ort.InferenceSession(model, sess_options=options,
+                                    providers=providers,
+                                    provider_options=provider_options)
+    except Exception:
+        return ort.InferenceSession(model, sess_options=options,
+                                    providers=["CPUExecutionProvider"])
+
+
+def segment_session(model: Path, threads: int, force_cpu: bool = False):
     """One IS-Net session per process, so a warm sweep does not reload it."""
     import onnxruntime as ort
 
-    key = (str(model), threads)
+    providers = ["CPUExecutionProvider"] if force_cpu else ort_providers(ort)
+    key = (str(model), threads, tuple(providers))
     session = _SESSIONS.get(key)
     if session is not None:
         return session
     options = ort.SessionOptions()
     options.intra_op_num_threads = max(1, threads)
     options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-    session = ort.InferenceSession(str(model), sess_options=options,
-                                   providers=["CPUExecutionProvider"])
+    session = open_session(ort, str(model), options, providers)
     _SESSIONS[key] = session
     return session
 
@@ -210,8 +251,14 @@ def segment(photo):
         values = np.asarray(square, dtype=np.float32) / 255.0
         values = (values - 0.5) / 1.0
         tensor = np.transpose(values, (2, 0, 1))[None, ...]
-        raw = np.asarray(session.run([output_info.name], {input_info.name: tensor})[0],
-                         dtype=np.float32)[0, 0]
+        try:
+            run = session.run([output_info.name], {input_info.name: tensor})[0]
+        except Exception:
+            if session.get_providers() == ["CPUExecutionProvider"]:
+                raise
+            session = segment_session(model, threads, force_cpu=True)
+            run = session.run([output_info.name], {input_info.name: tensor})[0]
+        raw = np.asarray(run, dtype=np.float32)[0, 0]
         minimum, maximum = float(raw.min()), float(raw.max())
         if not np.isfinite(minimum) or not np.isfinite(maximum) or maximum - minimum < 1e-5:
             raise RuntimeError("foreground model returned no range")
@@ -373,6 +420,7 @@ def prepare(image_path: Path, depth_path: Path) -> dict:
     photo = np.asarray(source, dtype=np.uint8)
     depth = np.asarray(depth_image, dtype=np.float32) / 65535.0
 
+    no_subject = False
     if shared_metadata is not None:
         # Reuse the cutout and the background; only the depth-dependent
         # influence map may still be missing for this model.
@@ -380,6 +428,7 @@ def prepare(image_path: Path, depth_path: Path) -> dict:
             alpha = np.asarray(opened_matte.convert("L"), dtype=np.float32) / 255.0
         subject = alpha > (32.0 / 255.0)
         used_model = str(shared_metadata.get("segmentation") or "") == MODEL_ID
+        no_subject = shared_metadata.get("subject") is False
     else:
         alpha, used_model = segment(source)
         subject = None
@@ -391,26 +440,34 @@ def prepare(image_path: Path, depth_path: Path) -> dict:
             alpha = None
             used_model = False
         if not subject.any():
-            raise RuntimeError("no separable foreground was found")
-
-        subject = fill_small_holes(subject)
-        if alpha is None:
-            from scipy import ndimage
-            core = ndimage.binary_erosion(subject, iterations=1)
-            alpha = ndimage.gaussian_filter(core.astype(np.float32), sigma=0.9)
+            # No separable foreground (landscape, abstract art). Keep the
+            # spatial depth layer instead of dropping it: the background-only
+            # contract draws the whole picture as one depth mesh with an empty
+            # matte, so the widget cutout paints nothing and the cards stay
+            # above the wallpaper as usual.
+            no_subject = True
+            subject = np.zeros(depth.shape, dtype=bool)
+            alpha = np.zeros(depth.shape, dtype=np.float32)
+            background = photo
         else:
-            from scipy import ndimage
-            alpha = ndimage.gaussian_filter(np.clip(alpha, 0, 1), sigma=0.7)
-            alpha = np.where(subject, alpha, 0.0)
-        # IS-Net keeps a low-confidence alpha across reflective, glassy and
-        # low-contrast surfaces, which the 3D pass shows as see-through
-        # patches on the subject. Make the interior solid.
-        from scipy import ndimage as _nd
-        core = _nd.binary_erosion(subject, iterations=max(2, int(round(min(width, height) * 0.004))))
-        if core.any():
-            alpha = np.where(core, 1.0, alpha)
+            subject = fill_small_holes(subject)
+            if alpha is None:
+                from scipy import ndimage
+                core = ndimage.binary_erosion(subject, iterations=1)
+                alpha = ndimage.gaussian_filter(core.astype(np.float32), sigma=0.9)
+            else:
+                from scipy import ndimage
+                alpha = ndimage.gaussian_filter(np.clip(alpha, 0, 1), sigma=0.7)
+                alpha = np.where(subject, alpha, 0.0)
+            # IS-Net keeps a low-confidence alpha across reflective, glassy and
+            # low-contrast surfaces, which the 3D pass shows as see-through
+            # patches on the subject. Make the interior solid.
+            from scipy import ndimage as _nd
+            core = _nd.binary_erosion(subject, iterations=max(2, int(round(min(width, height) * 0.004))))
+            if core.any():
+                alpha = np.where(core, 1.0, alpha)
 
-        background = extend_background(photo, subject)
+            background = extend_background(photo, subject)
         shared_dir.mkdir(parents=True, exist_ok=True)
         save_png(Image.fromarray(background, mode="RGB"), background_path)
         save_png(Image.fromarray(np.clip(alpha * 255.0, 0, 255).astype(np.uint8), mode="L"), matte_path)
@@ -418,7 +475,8 @@ def prepare(image_path: Path, depth_path: Path) -> dict:
             "contract": CONTRACT,
             "width": width,
             "height": height,
-            "segmentation": MODEL_ID if used_model else "depth-fallback",
+            "segmentation": "none" if no_subject else (MODEL_ID if used_model else "depth-fallback"),
+            "subject": not no_subject,
             "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         })
 
@@ -440,7 +498,8 @@ def prepare(image_path: Path, depth_path: Path) -> dict:
         "influence": str(influence_path),
         "width": width,
         "height": height,
-        "segmentation": MODEL_ID if used_model else "depth-fallback",
+        "segmentation": "none" if no_subject else (MODEL_ID if used_model else "depth-fallback"),
+        "subject": not no_subject,
         "contract": CONTRACT,
     }
 

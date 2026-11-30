@@ -1,0 +1,26 @@
+{
+  "id": "waves-7",
+  "title": "Waves - 7",
+  "tags": [
+    "waves",
+    "curves"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 35.584,
+    "height": 30.585
+  },
+  "geometry": {
+    "ink": 0.303,
+    "seam_ratio": 0.34,
+    "seam_step": 0.0078
+  },
+  "defaults": {
+    "scale": 163,
+    "opacity": 0.25
+  },
+  "source": "https://pattern.monster/waves-7",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

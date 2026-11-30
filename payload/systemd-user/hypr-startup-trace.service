@@ -1,0 +1,12 @@
+[Unit]
+Description=Temporary Hyprland window tracer (remove when debugging is done)
+After=default.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /home/nicerice/.cache/lucid/hypr-startup-trace.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

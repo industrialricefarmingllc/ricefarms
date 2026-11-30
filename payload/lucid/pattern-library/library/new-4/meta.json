@@ -1,0 +1,25 @@
+{
+  "id": "new-4",
+  "title": "New Pattern - 4",
+  "tags": [
+    "new pattern"
+  ],
+  "mode": "fill",
+  "colors": 5,
+  "tile": {
+    "width": 50.0,
+    "height": 50.0
+  },
+  "geometry": {
+    "ink": 0.454,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 267,
+    "opacity": 0.21
+  },
+  "source": "https://pattern.monster/new-4",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

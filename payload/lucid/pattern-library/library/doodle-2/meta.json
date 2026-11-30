@@ -1,0 +1,25 @@
+{
+  "id": "doodle-2",
+  "title": "Doodle Pattern - 2",
+  "tags": [
+    "doodle pattern"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 100.0,
+    "height": 100.0
+  },
+  "geometry": {
+    "ink": 0.11,
+    "seam_ratio": 1.052,
+    "seam_step": 0.0352
+  },
+  "defaults": {
+    "scale": 512,
+    "opacity": 0.29
+  },
+  "source": "https://pattern.monster/doodle-2",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

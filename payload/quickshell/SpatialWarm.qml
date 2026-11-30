@@ -2,7 +2,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
-import Quickshell.Services.Mpris
 import Quickshell.Services.UPower
 import Quickshell.Wayland
 import qs
@@ -10,35 +9,33 @@ pragma Singleton
 
 // Warm the spatial cache in the background while the machine is on AC power.
 //
-// The depth map, the shared matte/background and the per-model influence map
-// are generated here one wallpaper at a time at nice 19, so a picker pick or a
-// wallpaper switch finds them ready. On battery it does nothing, and while a
-// real wallpaper is generating it steps aside.
+// The depth map, the shared matte/background, the per-model influence map and
+// skwd's drawing artifact (ink map + per-pixel stroke order) are generated
+// here one wallpaper at a time at nice 19, so a picker pick or a wallpaper
+// switch finds them ready. On battery it does nothing, and while a real
+// wallpaper is generating it steps aside.
 Singleton {
     id: root
 
     readonly property string home: Quickshell.env("HOME")
     readonly property string script: home + "/.config/quickshell/luciddocks/spatial-warm.py"
+    readonly property string ortPython: home + "/.config/quickshell/luciddocks/ort-python.sh"
     // UPower.onBattery is false on machines without a battery.
     // Warming is optional work. Only start it after the session has been
     // idle for two minutes, and stop the whole sweep the moment input
     // returns; the renderer builds a missing mesh on demand anyway.
     readonly property bool idle: idleMonitor.isIdle
-    // Do not start a multi-minute CPU sweep under a film or a fullscreen game.
-    readonly property bool mediaPlaying: {
-        const players = Mpris.players ? Mpris.players.values : [];
-        for (let i = 0; i < players.length; i++) {
-            if (players[i].isPlaying)
-                return true;
-        }
-        return false;
-    }
+    // Do not start a multi-minute CPU sweep under a fullscreen game or film.
     readonly property bool fullscreen: {
         const info = Hyprland.activeToplevel ? Hyprland.activeToplevel.lastIpcObject : null;
         return !!(info && info.fullscreen);
     }
+    // Music does not block the sweep: it is exactly the long idle stretch
+    // where the next wallpaper should be prepared. Fullscreen playback still
+    // steps aside, and the sweep is already nice 19 / idle I/O with one
+    // wallpaper at a time.
     readonly property bool allowed: Prefs.spatialWallpapers && !UPower.onBattery
-        && root.idle && !root.mediaPlaying && !root.fullscreen
+        && root.idle && !root.fullscreen
     readonly property string model: Prefs.spatialDepthModel
     readonly property string folder: Prefs.wallpaperDir
     // A real apply owns the CPU.
@@ -70,7 +67,7 @@ Singleton {
         }
         // The whole sweep, not only the mesh child, runs in the idle I/O class.
         var command = ["/usr/bin/ionice", "-c", "3", "/usr/bin/nice", "-n", "19",
-            "/usr/bin/python3", root.script,
+            root.ortPython, root.script,
             "--model", root.model, "--dir", root.folder];
         for (let i = 0; i < root.aspects.length; i++)
             command.push("--aspect", String(root.aspects[i]));
@@ -79,7 +76,10 @@ Singleton {
         warm.environment = ({
             "OMP_NUM_THREADS": "2",
             "LUCID_DEPTH_THREADS": "2",
-            "LUCID_PREP_THREADS": "2"
+            "LUCID_PREP_THREADS": "2",
+            // The idle sweep is where drawing preparation may use the GPU;
+            // a live reveal runs it on CPU so it stays out of the drawing.
+            "SKWD_DRAW_DEVICE": "webgpu"
         });
         warm.running = true;
     }

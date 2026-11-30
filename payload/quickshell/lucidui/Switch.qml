@@ -45,6 +45,14 @@ Item {
         border.width: sw.checked ? 0 : 2
         border.color: Theme.outlineStrong
 
+        PrimaryGlow {
+            anchors.fill: parent
+            baseColor: sw.checked ? Theme.primary : Theme.bgSunken
+            radius: parent.radius
+            smoothing: 0
+            active: sw.checked && !sw.disabled
+        }
+
         Behavior on color {
             ColorAnimation {
                 duration: Theme.durDefaultEffects

@@ -267,9 +267,12 @@ def analyse(root: Path) -> dict:
 def depth_for(image: str, model: str) -> str:
     if not DEPTH_ENGINE.is_file():
         return ""
+    python = Path.home() / ".config/quickshell/luciddocks/ort-python.sh"
+    if not python.is_file():
+        python = Path("/usr/bin/python3")
     try:
         result = subprocess.run(
-            ["/usr/bin/python3", str(DEPTH_ENGINE), "--image", image, "--model", model],
+            [str(python), str(DEPTH_ENGINE), "--image", image, "--model", model],
             capture_output=True, text=True, timeout=120, check=False)
         data = json.loads(result.stdout or "{}")
         return str(data.get("depth") or "") if data.get("ok") else ""

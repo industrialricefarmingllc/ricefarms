@@ -6,6 +6,28 @@ pragma Singleton
 Singleton {
     id: root
 
+    // The apply script flips this while the reveal is up. The bar's palette
+    // watchers below pause so the wallpaper transition is not competing with a
+    // full bar/notch relayout.
+    property bool revealActive: false
+    onRevealActiveChanged: {
+        if (root.revealActive)
+            return;
+        surfaceSeed.reload();
+        paletteFile.reload();
+    }
+
+    FileView {
+        id: revealFlag
+
+        path: Quickshell.env("HOME") + "/.cache/quickshell/reveal-active"
+        watchChanges: true
+        blockLoading: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.revealActive = text().trim() === "1"
+    }
+
     // the wallpaper's dominant chromatic colour, for the surface ladder only.
     // Must match the root Theme.qml: shell.qml resolves `Theme` through its
     // "./lucidbar" import, so the notch shoulder flares take their fill from
@@ -16,7 +38,7 @@ Singleton {
         id: surfaceSeed
 
         path: Quickshell.env("HOME") + "/.cache/quickshell/surface-seed.json"
-        watchChanges: true
+        watchChanges: !root.revealActive
         blockLoading: true
         onFileChanged: reload()
 
@@ -36,7 +58,7 @@ Singleton {
     // palette swaps crossfade: PaletteFade snapshots each window on
     // recolourRequested, holding the swap until its grab lands, then fades the
     // snapshot out on recoloured. one wallpaper fade long, to move with it
-    readonly property int recolourMs: pf.motionScale > 0 ? 1000 : 0
+    readonly property int recolourMs: (pf.motionScale > 0 && !pf.a11yReduceMotion) ? 1000 : 0
     property int _recolourHolds: 0
     property bool recolourPending: false
 
@@ -89,7 +111,10 @@ Singleton {
     readonly property color surfaceTintSource: surfaceAdapter.hue >= 0 ? Qt.hsla(surfaceAdapter.hue / 360, Math.max(0.35, Math.min(0.8, surfaceAdapter.saturation > 0 ? surfaceAdapter.saturation : 0.4)), 0.55, 1) : root.cPrimary
     property real accentPunch: pf.accentPunch
     readonly property real motionBaseline: 1.125
-    readonly property real motionScale: pf.motionScale * root.motionBaseline
+    // Reduce motion / gt thrift mode: zero, so every barMs/ms transition is an
+    // instant step. Mirrors the root Theme singleton.
+    readonly property real motionScale: pf.a11yReduceMotion ? 0 : pf.motionScale * root.motionBaseline
+    readonly property bool animationsEnabled: root.motionScale > 0
     // the ramp below is authored a step large; 1.00x renders it at 0.9
     readonly property real typeBaseline: 0.9
     // the interface size setting. every authored pixel in the shell goes
@@ -675,7 +700,7 @@ Singleton {
         id: paletteFile
 
         path: Quickshell.env("HOME") + "/.cache/quickshell/matugen.json"
-        watchChanges: true
+        watchChanges: !root.revealActive
         onFileChanged: root._beginRecolour()
         // the adapter below lands an event loop turn after this singleton is
         // built, so a one-shot reader must wait for this rather than read
@@ -754,6 +779,7 @@ Singleton {
             property real surfaceDarkness: -1
             property real surfaceTint: -1
             property real motionScale: 1
+            property bool a11yReduceMotion: false
             property real barMotionScale: 1.35
             property string fontFamily: "Google Sans"
             property real fontScale: 1

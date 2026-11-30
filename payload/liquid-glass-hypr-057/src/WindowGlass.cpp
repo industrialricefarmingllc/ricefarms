@@ -1,4 +1,5 @@
 #include "WindowGlass.hpp"
+#include "PatternTile.hpp"
 #include "Config.hpp"
 #include "DamageRect.hpp"
 #include "GooMorph.hpp"
@@ -400,7 +401,7 @@ static std::string windowGlassFrag() {
     const auto version = src.find("#version");
     const auto nl = version == std::string::npos ? src.find('\n') : src.find('\n', version);
     if (nl != std::string::npos)
-        src.insert(nl + 1, "#define LG_WINDOW 1\n");
+        src.insert(nl + 1, "#define LG_WINDOW 1\n#define LG_NO_WHISKEY 1\n");
     return src;
 }
 
@@ -473,6 +474,35 @@ void CWindowGlass::ensureShaders() {
     m_gu.bevW = loc(gp, "uBevW");
     m_gu.edgePx = loc(gp, "uEdgePx");
     m_gu.logCME = loc(gp, "uLogCME");
+    m_gu.glassMesh = loc(gp, "uGlassMesh");
+    m_gu.meshBand = loc(gp, "uMeshBand");
+    m_gu.meshPeriod = loc(gp, "uMeshPeriod");
+    m_gu.meshWidth = loc(gp, "uMeshWidth");
+    m_gu.meshDepth = loc(gp, "uMeshDepth");
+    m_gu.meshRefract = loc(gp, "uMeshRefract");
+    m_gu.meshHoles = loc(gp, "uMeshHoles");
+    m_gu.meshView = loc(gp, "uMeshView");
+    m_gu.meshAngle = loc(gp, "uMeshAngle");
+    m_gu.meshExtrude = loc(gp, "uMeshExtrude");
+    m_gu.meshShear = loc(gp, "uMeshShear");
+    m_gu.meshPattern = loc(gp, "uMeshPattern");
+    m_gu.meshGap = loc(gp, "uMeshGap");
+    m_gu.meshBevel = loc(gp, "uMeshBevel");
+    m_gu.patternIntensity = loc(gp, "uPatternIntensity");
+    m_gu.surfPatternOn = loc(gp, "uSurfPatternOn");
+    m_gu.surfPatternCell = loc(gp, "uSurfPatternCell");
+    m_gu.surfPatternAspect = loc(gp, "uSurfPatternAspect");
+    m_gu.surfPatternDepth = loc(gp, "uSurfPatternDepth");
+    m_gu.surfPatternFrost = loc(gp, "uSurfPatternFrost");
+    m_gu.surfPatternOpacity = loc(gp, "uSurfPatternOpacity");
+    m_gu.surfPatternRefract = loc(gp, "uSurfPatternRefract");
+    m_gu.surfPatternScatter = loc(gp, "uSurfPatternScatter");
+    m_gu.patternTex = loc(gp, "uPatternTex");
+    m_gu.patternOn = loc(gp, "uPatternOn");
+    m_gu.patternCell = loc(gp, "uPatternCell");
+    m_gu.patternAspect = loc(gp, "uPatternAspect");
+    m_gu.patternThick = loc(gp, "uPatternThick");
+    m_gu.patternSoft = loc(gp, "uPatternSoft");
     m_gu.rimLight = loc(gp, "uRimLight");
     m_gu.rimStrength = loc(gp, "uRimStrength");
     m_gu.rimWidth = loc(gp, "uRimWidth");
@@ -720,8 +750,17 @@ bool lg::windowOverlapsRegion(MONITORID mon, const CBox& fbRegion) {
     auto it = WINDOW_BOXES->find(mon);
     if (it == WINDOW_BOXES->end())
         return false;
+    // A glass pill samples the scene *below* it, including a window's drop
+    // shadow, which extends well past the window body. Hyprland's shadows
+    // (range 22) and the plugin's window-glass halo (~49) are both in fb px
+    // here. Include that halo when deciding whether a window can dirty the
+    // pill: a shadow sliding under the bar or a widget used to leave a soft,
+    // perfectly rectangular dark patch baked into the cached glass because
+    // the window body itself never intersected the capture region.
     for (const auto& box : it->second) {
-        if (!box.intersection(fbRegion).empty())
+        CBox shadowed = box;
+        shadowed.expand(160.0);
+        if (!shadowed.intersection(fbRegion).empty())
             return true;
     }
     return false;
@@ -741,7 +780,13 @@ uint64_t lg::windowRegionKey(MONITORID mon, const CBox& fbRegion) {
         h *= 1099511628211ull;
     };
     for (const auto& box : it->second) {
-        if (box.intersection(fbRegion).empty())
+        // Same shadow halo as windowOverlapsRegion: a window whose body sits
+        // just outside the pill still casts a shadow into the captured
+        // backdrop. Include it in the key so moving that shadow invalidates
+        // the cached capture instead of stranding a rectangular dark ghost.
+        CBox shadowed = box;
+        shadowed.expand(160.0);
+        if (shadowed.intersection(fbRegion).empty())
             continue;
         mix((int64_t)std::llround(box.x));
         mix((int64_t)std::llround(box.y));
@@ -780,6 +825,19 @@ void CWindowGlass::damageLast() {
                                    m_boundsLog.h});
 }
 
+void CWindowGlass::damageBodyIfNear(const Vector2D& global, double pad) {
+    if (!m_boundsOk || m_boundsLog.w <= 0.0 || m_boundsLog.h <= 0.0)
+        return;
+    const double x = (double)m_lastMonPos.x + (double)m_boundsLog.x - pad;
+    const double y = (double)m_lastMonPos.y + (double)m_boundsLog.y - pad;
+    const double w = (double)m_boundsLog.w + pad * 2.0;
+    const double h = (double)m_boundsLog.h + pad * 2.0;
+    if (global.x < x || global.x >= x + w || global.y < y || global.y >= y + h)
+        return;
+    m_captureValid = false;
+    g_pHyprRenderer->damageBox(CBox{x, y, w, h});
+}
+
 void CWindowGlass::damageRim() {
     if (!m_boundsOk || m_boundsLog.w <= 0.0 || m_boundsLog.h <= 0.0)
         return;
@@ -796,6 +854,16 @@ void CWindowGlass::damageRim() {
     g_pHyprRenderer->damageBox(CBox{x, y + h - pad, w, pad});
     g_pHyprRenderer->damageBox(CBox{x, y, pad, h});
     g_pHyprRenderer->damageBox(CBox{x + w - pad, y, pad, h});
+}
+
+void CWindowGlass::dropQueues() {
+    if (m_queuedMonitors.empty())
+        return;
+    m_queuedMonitors.clear();
+    // The native shadow was cancelled while a pane was queued. Repaint the
+    // last bounds so the compositor draws it again immediately and no stale
+    // glass/shadow halo lingers after the window leaves the glass set.
+    damageLast();
 }
 
 void CWindowGlass::noteBorderBox(const CBox& box, PHLMONITOR monitor) {
@@ -824,6 +892,11 @@ std::optional<SWinDraw> CWindowGlass::snapshot(PHLMONITOR monitor, const Render:
     const auto win = m_window.lock();
     if (!win || !monitor)
         return std::nullopt;
+    // A new snapshot supersedes this monitor's queue entry: only a pane that
+    // is actually submitted this frame may suppress the native drop shadow.
+    // Remember the old state: the first suppressed frame must not capture,
+    // because the previous frame's native shadow is still in the framebuffer.
+    const bool wasQueued = m_queuedMonitors.erase(monitor->m_id) > 0;
     const std::string cls = win->metadata().appID();
     m_lastCls = cls;
     // Hook-time snapshot: the renderer's live frame context is the one the
@@ -1067,6 +1140,22 @@ std::optional<SWinDraw> CWindowGlass::snapshot(PHLMONITOR monitor, const Render:
         }
     }
 
+    // First pane on this monitor after the native drop shadow was allowed.
+    // The previous frame's shadow is still sitting in the framebuffer, and a
+    // capture taken now would refract that dark halo back inside the glass --
+    // the feedback/fragments that appear only some of the time (opaque ->
+    // translucent, namespace change, plugin reload, first map). Suppress the
+    // shadow from this frame on, damage the padded bounds so the next frame
+    // repaints over the old halo, and start the pane one frame later. The
+    // queue stays set so the shadow hook cancels the native shadow now.
+    if (!wasQueued) {
+        m_queuedMonitors.insert(monitor->m_id);
+        m_borderBoxOk = false; // let the normal border rim cover this one frame
+        damageLast();
+        diagSkip("shadow-transition", cls);
+        return std::nullopt;
+    }
+
     // Active-window glow boost (window_active_glow, default 0): the active window
     // is signalled by glass glow now that the active border is gone (see
     // hyprland.lua). Ramped ~180ms: each snapshot steps toward the target
@@ -1104,6 +1193,10 @@ std::optional<SWinDraw> CWindowGlass::snapshot(PHLMONITOR monitor, const Render:
     out.useShared = useShared;
     out.reuseCapture = reuse;
     noteBorderBox(borderBox, monitor);
+    // hkRenderWindow submits this pane right after snapshot() returns; the
+    // decoration pass (drop shadow) runs after that, so the shadow hook can
+    // see this flag and stay out of the glass.
+    m_queuedMonitors.insert(monitor->m_id);
     return out;
 }
 
@@ -1217,6 +1310,11 @@ void CWindowGlass::draw(Render::CRenderContext& ctx, PHLMONITOR monitor, const S
         // Sub-working-texel taps: the down/up blit is the blur. Skip the chain
         // (4 passes of driver/FBO overhead) entirely.
         const int passes = effR < 0.25f ? 0 : T.userPasses;
+        // Surface-pattern frost needs a SHARP capture to scatter; the blurred
+        // chain has no detail left to diffuse.
+        const bool surfPatOn = lg::getInt("plugin:liquidglass:surface_pattern", 1) == 1;
+        const bool needSharp = !overRim && surfPatOn &&
+            lg::getFloat("plugin:liquidglass:surface_pattern_scatter", 6.0f) > 0.01f;
         const float bokeh = lg::getFloat("plugin:liquidglass:bokeh", 0.0f);
         const bool bokehOn = bokeh > 0.01f;
 
@@ -1242,7 +1340,7 @@ void CWindowGlass::draw(Render::CRenderContext& ctx, PHLMONITOR monitor, const S
                     ensureBokeh(std::max(1, hw / 2), std::max(1, hh / 2), caller->m_drmFormat);
                 // Sharp capture for the over-rim progressive mix (same size
                 // and UV contract as L0). Lazy: only the rim pass needs it.
-                if (overRim) {
+                if (overRim || needSharp) {
                     if (!m_sharp)
                         m_sharp = g_pHyprRenderer->createFB("liquidglass-win-sharp");
                     if (m_sharp && (m_sharp->m_size.x != hw || m_sharp->m_size.y != hh))
@@ -1252,7 +1350,7 @@ void CWindowGlass::draw(Render::CRenderContext& ctx, PHLMONITOR monitor, const S
                 if (!m_halfA || !m_halfA->getTexture()
                     || (needChain && (!m_halfB || !m_halfC || !m_halfB->getTexture() || !m_halfC->getTexture()))
                     || (bokehOn && (!m_halfT || !m_halfT->getTexture()))
-                    || (overRim && (!m_sharp || !m_sharp->getTexture()))) {
+                    || ((overRim || needSharp) && (!m_sharp || !m_sharp->getTexture()))) {
                     diagSkip("null-scratch", cls);
                     diagToastOnce("null-scratch", "liquidglass: window glass scratch alloc failed");
                 } else {
@@ -1310,7 +1408,7 @@ void CWindowGlass::draw(Render::CRenderContext& ctx, PHLMONITOR monitor, const S
 
                         // 1c. Sharp copy for the over-rim progressive mix
                         // (same region and UVs as L0, no Kawase passes run on it).
-                        if (overRim) {
+                        if (overRim || needSharp) {
                             glBindFramebuffer(GL_FRAMEBUFFER, fbId(m_sharp));
                             g_pHyprRenderer->setViewport(0, 0, hw, hh);
                             glBindFramebuffer(GL_READ_FRAMEBUFFER, fbId(caller));
@@ -1388,11 +1486,17 @@ void CWindowGlass::draw(Render::CRenderContext& ctx, PHLMONITOR monitor, const S
                         // Sharp side of the over-rim mix on unit 1. Under-glass
                         // windows have no rim overdraw and the specialized
                         // shader strips uSharp, so don't bind it there.
-                        if (overRim) {
+                        if (overRim || needSharp) {
                             glActiveTexture(GL_TEXTURE1);
                             m_sharp->getTexture()->bind();
                             m_sharp->getTexture()->setTexParameter(GL_TEXTURE_MAG_FILTER, GL_LINEAR);
                             m_sharp->getTexture()->setTexParameter(GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+                            glActiveTexture(GL_TEXTURE0);
+                        } else {
+                            glActiveTexture(GL_TEXTURE1);
+                            uBlurFb->getTexture()->bind();
+                            uBlurFb->getTexture()->setTexParameter(GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                            uBlurFb->getTexture()->setTexParameter(GL_TEXTURE_MIN_FILTER, GL_LINEAR);
                             glActiveTexture(GL_TEXTURE0);
                         }
 
@@ -1483,6 +1587,90 @@ void CWindowGlass::draw(Render::CRenderContext& ctx, PHLMONITOR monitor, const S
                         glUniform1f(m_gu.detail, T.detail);
                         glUniform1f(m_gu.lensBand, 1.0f); // windows: lens confined to the glow band
                         glUniform1f(m_gu.overRim, overRim ? 1.0f : 0.0f);
+                        // Meander relief on the glass surface itself. The
+                        // over-rim pass is rim-only, so it must not draw the
+                        // relief a second time.
+                        {
+                            const bool meshOn = !overRim && lg::getInt("plugin:liquidglass:mesh_enable", 1) == 1;
+                            const float meshBandPx = std::max(
+                                6.0f, lg::getFloat("plugin:liquidglass:mesh_band", 18.0f) * (float)monitor->m_scale *
+                                          ctx.m_data.renderModif.combinedScale());
+                            const float meshScale = std::clamp(lg::getFloat("plugin:liquidglass:mesh_scale", 1.8f), 0.5f, 3.0f);
+                            const float meshWidth = std::clamp(lg::getFloat("plugin:liquidglass:mesh_width", 1.4f), 0.4f, 2.0f);
+                            const float meshDepth = std::clamp(lg::getFloat("plugin:liquidglass:mesh_depth", 1.4f), 0.2f, 2.0f);
+                            const float meshRefr = std::clamp(lg::getFloat("plugin:liquidglass:mesh_refract", 1.4f), 0.0f, 4.0f);
+                            glUniform1f(m_gu.glassMesh, meshOn ? 1.0f : 0.0f);
+                            glUniform1f(m_gu.meshBand, meshBandPx);
+                            glUniform1f(m_gu.meshPeriod, meshBandPx * meshScale);
+                            glUniform1f(m_gu.meshWidth, meshBandPx * 0.0575f * meshWidth);
+                            glUniform1f(m_gu.meshDepth, meshDepth);
+                            glUniform1f(m_gu.meshRefract, meshRefr);
+                            const float viewDeg = lg::getFloat("plugin:liquidglass:mesh_view", 45.0f);
+                            const float viewRad = viewDeg * 3.14159265358979323846f / 180.0f;
+                            const float angleDeg = std::clamp(lg::getFloat("plugin:liquidglass:mesh_angle", 0.0f), 0.0f, 60.0f);
+                            const float angleRad = angleDeg * 3.14159265358979323846f / 180.0f;
+                            const float scale = (float)monitor->m_scale * ctx.m_data.renderModif.combinedScale();
+                            const float extrudePx = std::max(1.0f, lg::getFloat("plugin:liquidglass:mesh_extrude", 8.0f)) * scale;
+                            glUniform2f(m_gu.meshView, std::cos(viewRad), -std::sin(viewRad));
+                            glUniform1f(m_gu.meshAngle, angleRad);
+                            glUniform1f(m_gu.meshExtrude, extrudePx);
+                            glUniform1f(m_gu.meshShear, extrudePx * std::tan(angleRad));
+                            glUniform1f(m_gu.meshHoles, lg::getInt("plugin:liquidglass:mesh_holes", 1) == 1 ? 1.0f : 0.0f);
+                            glUniform1f(m_gu.meshPattern, (float)std::clamp(lg::getInt("plugin:liquidglass:mesh_pattern", 4), 0, 4));
+                            glUniform1f(m_gu.meshGap, std::clamp(lg::getFloat("plugin:liquidglass:mesh_gap", 0.30f), 0.0f, 0.45f));
+                            glUniform1f(m_gu.meshBevel, std::clamp(lg::getFloat("plugin:liquidglass:mesh_bevel", 1.0f), 0.0f, 2.0f));
+                            glUniform1f(m_gu.patternIntensity,
+                                        std::clamp(lg::getFloat("plugin:liquidglass:mesh_pattern_intensity", 1.0f), 0.0f, 2.0f));
+
+                            // Live Lucid surface-pattern tile. The shell owns
+                            // the SVG -> seamless PNG pipeline; we only watch
+                            // its JSON/tile and swap the texture here.
+                            const auto& pat = lg::patternTile();
+                            const bool patOn = !overRim && lg::getInt("plugin:liquidglass:mesh_pattern", 4) == 4 && pat.enabled &&
+                                               pat.tex != nullptr;
+                            glUniform1f(m_gu.patternOn, patOn ? 1.0f : 0.0f);
+                            const float patScale = std::clamp(lg::getFloat("plugin:liquidglass:mesh_pattern_scale", 1.0f), 0.25f, 4.0f);
+                            const float patCell = std::max(1.0f, pat.scale * patScale * (float)monitor->m_scale *
+                                                                     ctx.m_data.renderModif.combinedScale());
+                            glUniform1f(m_gu.patternCell, patCell);
+                            glUniform1f(m_gu.patternAspect, std::max(0.05f, pat.aspect));
+                            glUniform1f(m_gu.patternThick,
+                                        std::max(0.0f, lg::getFloat("plugin:liquidglass:mesh_pattern_thick", 0.25f)) *
+                                            (float)monitor->m_scale * ctx.m_data.renderModif.combinedScale());
+                            glUniform1f(m_gu.patternSoft,
+                                        std::max(0.0f, lg::getFloat("plugin:liquidglass:mesh_pattern_soft", 0.8f)) *
+                                            (float)monitor->m_scale * ctx.m_data.renderModif.combinedScale());
+                            // Whole-surface pattern (Lucid solid-surface
+                            // scale), independent of the border relief.
+                            const bool surfOn = !overRim &&
+                                                lg::getInt("plugin:liquidglass:surface_pattern", 1) == 1 && pat.enabled &&
+                                                pat.tex != nullptr;
+                            glUniform1f(m_gu.surfPatternOn, surfOn ? 1.0f : 0.0f);
+                            glUniform1f(m_gu.surfPatternCell, std::max(1.0f, pat.scale * (float)monitor->m_scale *
+                                                                             ctx.m_data.renderModif.combinedScale()));
+                            glUniform1f(m_gu.surfPatternAspect, std::max(0.05f, pat.aspect));
+                            glUniform1f(m_gu.surfPatternDepth,
+                                        std::clamp(lg::getFloat("plugin:liquidglass:surface_pattern_depth", 0.05f),
+                                                   0.0f, 1.0f));
+                            glUniform1f(m_gu.surfPatternFrost,
+                                        std::clamp(lg::getFloat("plugin:liquidglass:surface_pattern_frost", 0.35f),
+                                                   0.0f, 1.0f));
+                            glUniform1f(m_gu.surfPatternOpacity,
+                                        std::clamp(lg::getFloat("plugin:liquidglass:surface_pattern_opacity", 0.025f),
+                                                   0.0f, 1.0f));
+                            glUniform1f(m_gu.surfPatternRefract,
+                                        std::max(0.0f, lg::getFloat("plugin:liquidglass:surface_pattern_refract", 1.5f)));
+                            glUniform1f(m_gu.surfPatternScatter,
+                                        std::max(0.0f, lg::getFloat("plugin:liquidglass:surface_pattern_scatter", 6.0f)));
+                            glUniform1i(m_gu.patternTex, 2);
+                            if (patOn || surfOn) {
+                                glActiveTexture(GL_TEXTURE2);
+                                pat.tex->bind();
+                                pat.tex->setTexParameter(GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                                pat.tex->setTexParameter(GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+                                glActiveTexture(GL_TEXTURE0);
+                            }
+                        }
                         // PERF: precompute per-fragment log()s on CPU.
                         {
                             const float mn = std::min((float)(px1 - px0), (float)(py1 - py0));
@@ -1498,6 +1686,7 @@ void CWindowGlass::draw(Render::CRenderContext& ctx, PHLMONITOR monitor, const S
                         // (hard shadow squares in neighbouring panes).
                         lg::drawPerDamageRect(ctx, quadBox, [] { glDrawArrays(GL_TRIANGLE_STRIP, 0, 4); });
                         glBindVertexArray(0);
+
                     }
                 }
             }

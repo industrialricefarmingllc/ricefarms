@@ -1,0 +1,26 @@
+{
+  "id": "flower-6",
+  "title": "Flower - 6",
+  "tags": [
+    "flower",
+    "floral"
+  ],
+  "mode": "fill",
+  "colors": 2,
+  "tile": {
+    "width": 30.0,
+    "height": 40.0
+  },
+  "geometry": {
+    "ink": 0.517,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 160,
+    "opacity": 0.2
+  },
+  "source": "https://pattern.monster/flower-6",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

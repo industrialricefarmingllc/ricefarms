@@ -1,0 +1,26 @@
+{
+  "id": "lanterns-1",
+  "title": "Lanterns",
+  "tags": [
+    "lanterns",
+    "circles"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 75.0,
+    "height": 74.82
+  },
+  "geometry": {
+    "ink": 0.242,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 399,
+    "opacity": 0.26
+  },
+  "source": "https://pattern.monster/lanterns-1",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

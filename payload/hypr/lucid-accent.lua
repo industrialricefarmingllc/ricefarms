@@ -59,7 +59,7 @@ local CAPS_KEY = 66
 -- A deliberate long-press.  Keeping it independent of input.repeat_delay is
 -- what stops ordinary typing (and a held vim key) from raising the picker
 -- after a 125 ms repeat delay.
-local LONG_PRESS_MS = 300
+local LONG_PRESS_MS = 150
 -- How long before the app's repeat would start to release the key early.
 -- This is an in-process dispatch, so a single frame of headroom is plenty.
 local STOP_LEAD_MS = 20

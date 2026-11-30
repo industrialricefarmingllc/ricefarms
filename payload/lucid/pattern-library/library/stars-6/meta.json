@@ -1,0 +1,25 @@
+{
+  "id": "stars-6",
+  "title": "Stars - 6",
+  "tags": [
+    "stars"
+  ],
+  "mode": "fill",
+  "colors": 4,
+  "tile": {
+    "width": 100.0,
+    "height": 80.0
+  },
+  "geometry": {
+    "ink": 0.143,
+    "seam_ratio": 0.244,
+    "seam_step": 0.0078
+  },
+  "defaults": {
+    "scale": 427,
+    "opacity": 0.29
+  },
+  "source": "https://pattern.monster/stars-6",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

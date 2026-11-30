@@ -1,0 +1,26 @@
+{
+  "id": "halloween-6",
+  "title": "Halloween Pattern - 6",
+  "tags": [
+    "halloween",
+    "pumpkin"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 60.0,
+    "height": 80.0
+  },
+  "geometry": {
+    "ink": 0.259,
+    "seam_ratio": 0.603,
+    "seam_step": 0.0039
+  },
+  "defaults": {
+    "scale": 320,
+    "opacity": 0.26
+  },
+  "source": "https://pattern.monster/halloween-6",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

@@ -147,6 +147,13 @@ struct SGlassUniforms {
     GLint unionOn = -1, unionA = -1, unionAR = -1, unionB = -1, unionBR = -1, unionK = -1;
     GLint maskOn = -1, maskCenter = -1, maskRadius = -1;
     GLint rimLight = -1, rimStrength = -1, rimWidth = -1, rimAngle = -1, rimSplay = -1, rimShade = -1;
+    // Relief carved into the glass surface (glass.frag). Shared by the
+    // window shader (LG_WINDOW) and the layer shader (LG_LAYER_MESH).
+    GLint glassMesh = -1, meshBand = -1, meshPeriod = -1, meshWidth = -1, meshDepth = -1, meshRefract = -1;
+    GLint meshHoles = -1, meshView = -1, meshAngle = -1, meshExtrude = -1, meshShear = -1, meshPattern = -1, meshGap = -1, meshBevel = -1;
+    GLint patternIntensity = -1;
+    GLint surfPatternOn = -1, surfPatternCell = -1, surfPatternAspect = -1, surfPatternDepth = -1, surfPatternFrost = -1, surfPatternOpacity = -1, surfPatternRefract = -1, surfPatternScatter = -1;
+    GLint patternTex = -1, patternOn = -1, patternCell = -1, patternAspect = -1, patternThick = -1, patternSoft = -1;
 };
 
 struct SKawaseU {
@@ -167,7 +174,6 @@ struct SLayerRingU {
     GLint logCME = -1;
     GLint glowW = -1, glowE0 = -1, glowE1 = -1, glowT = -1, glowBias = -1;
     GLint radii = -1, useRadii = -1, winRadii = -1, fadeTop = -1, fadeMid = -1, fadeBottom = -1, fadeAng = -1;
-    GLint frameEnable = -1, frameScale = -1, seed = -1, frieze = -1, gilt = -1, relief = -1;
     GLint shCol = -1, shA = -1, shOff = -1, shBlur = -1;
     GLint flare = -1, push = -1, squircleF = -1;
     // Apple rim light (same ring.frag branch as window borders). Layer
@@ -207,6 +213,11 @@ class CGlassLayer {
 
     // Damage only the edge bands (pointer motion, cursor-follow rim).
     void damageRim();
+
+    // Cursor ghost guard: when the pointer is inside (or its shadow overlaps)
+    // the glass, repaint the whole capture region so the next blit cannot
+    // reuse stale cursor pixels from the work buffer.
+    void damageBodyIfNear(const Vector2D& global, double pad);
 
   private:
     static constexpr int PAD_PX = 32; // refraction bleed around each pill

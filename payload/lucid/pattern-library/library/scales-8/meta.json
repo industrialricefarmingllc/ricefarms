@@ -1,0 +1,27 @@
+{
+  "id": "scales-8",
+  "title": "Scales - 8",
+  "tags": [
+    "scales",
+    "clouds",
+    "fish"
+  ],
+  "mode": "fill",
+  "colors": 3,
+  "tile": {
+    "width": 20.0,
+    "height": 20.0
+  },
+  "geometry": {
+    "ink": 0.825,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 128,
+    "opacity": 0.12
+  },
+  "source": "https://pattern.monster/scales-8",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

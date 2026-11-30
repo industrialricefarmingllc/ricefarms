@@ -27,6 +27,11 @@ layout(std140, binding = 0) uniform buf {
     vec2 itemSize;
     vec2 drawFocus;
     float stage;
+    // Frozen build progress while the pour runs, so an early apply pours over
+    // the sketch as it is instead of fast-forwarding the remaining strokes.
+    float buildPhase;
+    // Centre zoom matching the spatial mesh's imageZoom (1.16).
+    float zoom;
     vec4 paper;
     vec4 ink;
 };
@@ -43,17 +48,21 @@ const float BUILD_END = 0.64;
 
 float aspect() { return itemSize.x / itemSize.y; }
 
+vec2 zoomed(vec2 uv) {
+    return (uv - 0.5) / max(zoom, 1.0) + 0.5;
+}
+
 vec3 photo(vec2 uv) {
-    return texture(wallpaperTex, clamp(uv, vec2(0.0), vec2(1.0))).rgb;
+    return texture(wallpaperTex, clamp(zoomed(uv), vec2(0.0), vec2(1.0))).rgb;
 }
 
 vec3 previous(vec2 uv) {
-    return texture(fromTex, clamp(uv, vec2(0.0), vec2(1.0))).rgb;
+    return texture(fromTex, clamp(zoomed(uv), vec2(0.0), vec2(1.0))).rgb;
 }
 
 // r = ink density, g = stroke order.
 vec4 sketchData(vec2 uv) {
-    return texture(sketchTex, clamp(uv, vec2(0.0), vec2(1.0)));
+    return texture(sketchTex, clamp(zoomed(uv), vec2(0.0), vec2(1.0)));
 }
 
 vec2 metric(vec2 p) { return p * vec2(aspect(), 1.0); }
@@ -80,7 +89,9 @@ vec3 liquid(float t) {
     float inside = 1.0 - smoothstep(-width * 0.2, width * 0.25, sdf);
     vec2 n = p / max(d, 0.0001) / vec2(aspect(), 1.0);
     float rim = exp(-pow(sdf / max(width, 0.001), 2.0)) * sin(t * PI);
-    vec3 drawn = mix(paper.rgb, ink.rgb, sketchData(uv + n * rim * 0.006).r);
+    vec4 wet = sketchData(uv + n * rim * 0.006);
+    float amount = wet.r * smoothstep(wet.g, wet.g + 0.03, buildPhase);
+    vec3 drawn = mix(paper.rgb, ink.rgb, amount);
     vec3 result = mix(drawn, photo(uv - n * rim * 0.018), inside);
     result = result * (1.0 - rim * 0.06);
     // Only the last 9 % of the pour blends to the untouched photo, so the
@@ -109,10 +120,8 @@ void main() {
     }
     if (t < BUILD_END) {
         float paperMix = smoothstep(0.0, PAPER_START, t);
-        float phase = clamp((t - PAPER_START) / (BUILD_END - PAPER_START), 0.0, 1.0);
         vec4 s = sketchData(uv);
-        float lead = s.g * 0.94;
-        float amount = s.r * smoothstep(lead, lead + 0.055, phase);
+        float amount = s.r * smoothstep(s.g, s.g + 0.03, buildPhase);
         vec3 colour = mix(paper.rgb, ink.rgb, clamp(amount, 0.0, 1.0));
         if (paperMix < 1.0)
             colour = mix(previous(uv), colour, paperMix);

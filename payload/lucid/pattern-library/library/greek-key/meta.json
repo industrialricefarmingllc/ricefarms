@@ -1,0 +1,26 @@
+{
+  "id": "greek-key",
+  "title": "Greek Key",
+  "tags": [
+    "greek key",
+    "country"
+  ],
+  "mode": "stroke-join",
+  "colors": 2,
+  "tile": {
+    "width": 62.0,
+    "height": 68.0
+  },
+  "geometry": {
+    "ink": 0.187,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 331,
+    "opacity": 0.28
+  },
+  "source": "https://pattern.monster/greek-key",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

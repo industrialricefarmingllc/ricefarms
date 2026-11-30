@@ -33,6 +33,40 @@ ShellRoot {
     // Referenced so the background spatial warmer is instantiated at startup.
     readonly property bool spatialWarmAllowed: SpatialWarm.allowed
 
+    // Startup policy: the launcher must be responsive before decorative,
+    // multi-second work (the spatial desktop's mesh builds) starts. Wait until
+    // the first launcher has been shown and dismissed, or 15 s of idle.
+    property bool launcherSeen: false
+    property bool desktopReady: false
+    property double desktopGateAt: Date.now()
+    property double launcherLastVisibleAt: 0
+
+    Timer {
+        interval: 100
+        repeat: true
+        running: !root.desktopReady
+        onTriggered: {
+            if (launcher && launcher.panelVisible) {
+                root.launcherSeen = true;
+                root.launcherLastVisibleAt = Date.now();
+                return;
+            }
+            if (root.launcherSeen) {
+                // Give the user a few idle seconds after closing before the
+                // desktop starts its own multi-second mesh work.
+                if (root.launcherLastVisibleAt > 0 && Date.now() - root.launcherLastVisibleAt > 3000)
+                    root.desktopReady = true;
+                return;
+            }
+            if (Date.now() - root.desktopGateAt > 15000)
+                root.desktopReady = true;
+        }
+    }
+
+
+    // Same policy for the generated surface pattern; see PatternWarm.qml.
+    readonly property bool patternWarmAllowed: PatternWarm.allowed
+
     // Referenced so the per-wallpaper soundtrack is alive before a card is
     // placed (and keeps following wallpaper changes if the card is removed).
     readonly property bool ambienceReady: Ambience.loaded
@@ -1943,8 +1977,44 @@ ShellRoot {
     }
 
     LucidLauncher {
+        id: launcher
+
         dock: dock
         toast: toastMod
+    }
+
+    // Full-screen click-away while the launcher is open. The launcher itself
+    // only owns the panel-shaped surface, so a click beside it used to reach
+    // the window underneath. This layer sits below the launcher (Top vs
+    // Overlay) and only catches what the panel does not.
+    PanelWindow {
+        id: launcherAway
+
+        visible: launcher.panelVisible
+        screen: launcher.screen
+        color: "transparent"
+        exclusiveZone: -1
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.namespace: "lucid-launcher-away"
+        mask: Region { item: launcherAwayCatcher }
+        anchors {
+            top: true
+            left: true
+            right: true
+            bottom: true
+        }
+
+        Item {
+            id: launcherAwayCatcher
+
+            anchors.fill: parent
+
+            TapHandler {
+                onTapped: launcher.closeLauncher()
+            }
+
+        }
+
     }
 
     Dock {
@@ -2022,7 +2092,14 @@ ShellRoot {
     MonitorIpc {
     }
 
-    Desktop {
+    // The desktop's spatial wallpaper builds meshes for several seconds on the
+    // GUI thread. Keep it off the first launcher open; the real wallpaper
+    // stays visible until this loads.
+    LazyLoader {
+        active: root.desktopReady
+
+        Desktop {
+        }
     }
 
     // the desktop icons' overlays: the rename field, the undo snackbar and the
@@ -2066,33 +2143,9 @@ ShellRoot {
         id: cornersMod
     }
 
-    // The wallpaper-only iris used to hide a synchronized theme commit.
-    Variants {
-        id: revealPanels
-        // One reveal surface, on the shell's main output. Mapping three
-        // fullscreen Vulkan overlay layers at once crashed the NVIDIA driver
-        // during wallpaper changes (libnvidia-glcore, beginPass).
-        model: Monitors.mainScreen ? [Monitors.mainScreen] : []
-
-        WallpaperReveal {
-        }
-
-    }
-
-    IpcHandler {
-        target: "wallpaper-reveal"
-
-        function reveal(id: string, path: string): void {
-            for (let i = 0; i < revealPanels.instances.length; i++)
-                revealPanels.instances[i].beginReveal(id, path);
-        }
-
-        function conceal(id: string): void {
-            for (let i = 0; i < revealPanels.instances.length; i++)
-                revealPanels.instances[i].endReveal(id);
-        }
-
-    }
+    // The wallpaper drawing reveal lives in its own Quickshell process
+    // (reveal-shell.qml, lucid-reveal.service) so this shell's palette and
+    // widget work cannot stall its animation.
 
     // Launches that start outside the shell write a request and raise this
     // shortcut; scripts can also use `qs ipc call launch run ...`. Both end at
@@ -2314,9 +2367,9 @@ ShellRoot {
     Connections {
         function onDesktopActionRequested(action) {
             if (action === "wallpaper")
-                dock.openLauncher(">wallpaper");
+                dock.openLauncherMode("wallpaper");
             else if (action === "theme")
-                dock.openLauncher(">theme");
+                dock.openLauncherMode("theme");
             else if (action === "screenshot")
                 snapMod.beginOpen();
 

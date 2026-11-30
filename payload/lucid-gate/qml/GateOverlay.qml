@@ -153,6 +153,11 @@ Scope {
         stderr: StdioCollector {}
     }
     onLessonUpChanged: {
+        // the lesson's audio gets the room while the card is open
+        if (root.lessonUp)
+            Audio.duck();
+        else
+            Audio.unduck();
         if (!root.lessonUp)
             return ;
 
@@ -230,8 +235,8 @@ Scope {
 
         screen: Monitors.mainScreen
         visible: true
-        width: 400
-        height: 300
+        implicitWidth: 400
+        implicitHeight: 300
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Background
@@ -271,10 +276,13 @@ Scope {
                 readonly property var target: (root.frozen !== null && root.frozen.screen === String(unit.modelData.name)) ? root.frozen : null
 
                 screen: unit.modelData
-                // keep the layer mapped: mapping it on demand delays the first
-                // launch frame until the compositor has shown the surface, which
-                // made the morph invisible. The input mask is empty while idle.
-                visible: true
+                // The main output keeps the layer mapped for the launch morph
+                // (mapping on demand delays the first launch frame until the
+                // compositor shows the surface). Side outputs map on demand:
+                // keeping all three alive cost four render threads and a
+                // fullscreen overlay layer each, idle. The input mask is empty
+                // while idle either way.
+                visible: win.live || unit.modelData === Monitors.mainScreen
                 color: "transparent"
                 exclusionMode: ExclusionMode.Ignore
                 WlrLayershell.layer: WlrLayer.Overlay
@@ -327,6 +335,15 @@ Scope {
                     fillColor: Theme.bgOpaque
                     borderWidth: 1
                     borderColor: Theme.alpha(Theme.accent, 0.30)
+
+                    PatternOverlay {
+                        anchors.fill: parent
+                        radius: parent.radius
+                        smoothing: Prefs.squircleF
+                        intensity: 0.6
+                        surfaceFill: Theme.bgOpaque
+                        allowed: card.up
+                    }
 
                     // geometry stays exact and unmoving; only the transform
                     // runs, so no mask or blur has to chase a growing card
@@ -567,6 +584,14 @@ Scope {
                     fillColor: Theme.bgOpaque
                     borderWidth: 1
                     borderColor: Theme.alpha(Theme.accent, 0.28)
+
+                    PatternOverlay {
+                        anchors.fill: parent
+                        radius: parent.radius
+                        smoothing: Prefs.squircleF
+                        intensity: 0.6
+                        surfaceFill: Theme.bgOpaque
+                    }
                 }
 
                 GateSurface {

@@ -43,6 +43,7 @@
 #include <hyprland/src/render/pass/PassElement.hpp>
 
 #include <chrono>
+#include <unordered_set>
 
 #include "Glass.hpp" // SGlassUniforms / SBlurUniforms (same glass.frag interface)
 
@@ -92,6 +93,10 @@ bool windowGlassContentOnly(PHLMONITOR monitor, const CBox& damage);
 // renderBorder hook has no window pointer). Used to skip the outside border
 // rim on windows whose glass pane already draws the Apple rim.
 bool glassWindowBorderAt(const CBox& box, PHLMONITOR monitor);
+// True if the window queued a glass pane for this monitor in this frame.
+// The drop-shadow hook uses it to suppress a native shadow that would paint
+// over the pane and be sampled back into its backdrop.
+bool windowGlassQueued(PHLWINDOW window, PHLMONITOR monitor);
 } // namespace lg
 
 class CWindowGlass {
@@ -134,12 +139,28 @@ class CWindowGlass {
     // rim repaints without forcing the whole window every mouse event.
     void damageRim();
 
+    // Cursor ghost guard: repaint the pane when the pointer (or its shadow)
+    // is over it, so a glass capture cannot reuse stale cursor pixels.
+    void damageBodyIfNear(const Vector2D& global, double pad);
+
     // Border-ring coordination: a glassed window already carries the Apple
     // rim inside its glass pane, so the outside border ring should not draw a
     // second one. The renderBorder hook has no window pointer, only the box;
     // remember the last successfully glassed box and compare.
     void noteBorderBox(const CBox& box, PHLMONITOR monitor);
     [[nodiscard]] bool borderBoxMatches(const CBox& box, PHLMONITOR monitor) const;
+
+    // True when snapshot() queued a pane for this monitor this frame. The
+    // native drop shadow is suppressed for exactly those windows: the shadow
+    // pass runs after the glass pass (paints over the pane) and its halo sits
+    // inside the capture bleed (gets refracted back inside the glass).
+    [[nodiscard]] bool glassQueued(MONITORID monitor) const { return m_queuedMonitors.contains(monitor); }
+
+    // Drop every per-monitor pane queue (the window left the glass set at
+    // runtime: namespace/rules change, unmap, plugin toggle). Also repaints
+    // the last pane bounds so the suppressed native shadow cannot stay
+    // cancelled and no stale glass/shadow halo is left on screen.
+    void dropQueues();
 
   private:
     static constexpr int PAD_PX = 32; // refraction bleed around the window
@@ -184,6 +205,8 @@ class CWindowGlass {
     CBox m_borderBox{0, 0, 0, 0};
     MONITORID m_borderMon = MONITOR_INVALID;
     bool m_borderBoxOk = false;
+    // Monitors for which snapshot() queued a pane this frame (see glassQueued).
+    std::unordered_set<MONITORID> m_queuedMonitors;
     Vector2D m_lastMonPos{0, 0};
     std::string m_lastCls;
     uint64_t m_tuneGen = 0;

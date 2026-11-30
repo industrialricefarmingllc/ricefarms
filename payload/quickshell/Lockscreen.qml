@@ -785,8 +785,17 @@ Singleton {
         id: wallpaperFile
 
         path: Quickshell.env("HOME") + "/.cache/current_wallpaper"
-        watchChanges: true
+        watchChanges: !Theme.revealActive
         onFileChanged: reload()
+    }
+
+    Connections {
+        target: Theme
+
+        function onRevealActiveChanged() {
+            if (!Theme.revealActive)
+                wallpaperFile.reload();
+        }
     }
 
     // ── power ──────────────────────────────────────────────────────────────

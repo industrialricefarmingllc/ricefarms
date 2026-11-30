@@ -1,0 +1,31 @@
+{
+  "id": "egyptian-6",
+  "title": "Egyptian Pattern - 6",
+  "tags": [
+    "egyptian pattern",
+    "ethnic",
+    "tribal",
+    "country",
+    "diamonds",
+    "rhombus",
+    "squares"
+  ],
+  "mode": "fill",
+  "colors": 4,
+  "tile": {
+    "width": 40.0,
+    "height": 40.0
+  },
+  "geometry": {
+    "ink": 0.841,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 213,
+    "opacity": 0.12
+  },
+  "source": "https://pattern.monster/egyptian-6",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

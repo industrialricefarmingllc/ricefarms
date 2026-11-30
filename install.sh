@@ -188,6 +188,12 @@ phase_tty_kmscon() {
   install_dir "$P/etc/systemd/system/getty@tty2.service.d" "/etc/systemd/system/getty@tty2.service.d"
   install_dir "$P/etc/systemd/system/getty@tty3.service.d" "/etc/systemd/system/getty@tty3.service.d"
   install_dir "$P/etc/systemd/system/getty@tty7.service.d" "/etc/systemd/system/getty@tty7.service.d"
+  # extra system units/drop-ins tracked from the source host
+  install_file "$P/etc/systemd/system/android-mtp-mount.service" "/etc/systemd/system/android-mtp-mount.service" "644"
+  for u in autovt@.service autovt@tty1.service autovt@tty2.service autovt@tty3.service background.slice; do
+    install_file "$P/etc/systemd/system/$u" "/etc/systemd/system/$u" "644"
+  done
+  install_dir "$P/etc/systemd/system/bluetooth.service.d" "/etc/systemd/system/bluetooth.service.d"
   # 3. switcher binaries + daemon (need root for /usr/local)
   install_file "$P/usr-local-bin/desktop-toggle" "/usr/local/bin/desktop-toggle" "755"
   install_file "$P/usr-local-bin/desktop-hotkey-daemon" "/usr/local/bin/desktop-hotkey-daemon" "755"
@@ -324,6 +330,22 @@ phase_hypr_stack() {
   install_dir "$P/lucid-capture" "$TARGET_HOME/src/lucid-capture"
   install_dir "$P/hypr-edge-swipe" "$TARGET_HOME/src/hypr-edge-swipe"
   install_dir "$P/quick-translate" "$TARGET_HOME/src/quick-translate"
+  # Local source trees the shell invokes directly.
+  install_dir "$P/lucid-social" "$TARGET_HOME/src/lucid-social"
+  install_dir "$P/folio" "$TARGET_HOME/src/folio"
+  install_dir "$P/tsm-time" "$TARGET_HOME/src/tsm-time"
+  # Kept for reference/experiments; the live config does not load the standalone
+  # plugins (the wash is built into liquid-glass-hypr and the overlay effect is
+  # the QML WallpaperOverlay).
+  install_dir "$P/lucid-overlay" "$TARGET_HOME/src/lucid-overlay"
+  install_dir "$P/lucid-wash" "$TARGET_HOME/src/lucid-wash"
+  # Surface-pattern library + per-user configs.
+  install_dir "$P/lucid/pattern-library" "$TARGET_HOME/.local/share/lucid/patterns"
+  install_dir "$P/config-surface-dots" "$TARGET_HOME/.config/surface-dots"
+  # Never overwrite the live lucid-social credentials; config.toml is separate.
+  if [[ ! -e "$TARGET_HOME/.config/lucid-social/config.toml" ]]; then
+    install_file "$P/config-lucid-social/config.toml" "$TARGET_HOME/.config/lucid-social/config.toml" "600"
+  fi
   build_lucid_capture
   build_hypr_edge_swipe
   build_gtk_shim
@@ -376,7 +398,7 @@ build_gtk_shim() {
 # liquid-glass-toggle flips prefs.json liquidGlassEnabled + the independent
 # gooWorkspacesEnabled preference (never unloads .so: live unload SEGVs).
 # gpu-tty-foot is the tty3 foot kiosk.
-HYPR_HELPERS=(hypr-inputs-ready minimize-all restore-all liquid-glass-toggle pin-all unpin-all gpu-tty-foot)
+HYPR_HELPERS=(hypr-inputs-ready minimize-all restore-all liquid-glass-toggle pin-all unpin-all gpu-tty-foot gt io-stall-guard build-run cage-kiosk-setup foot-kiosk-setup foot-zsh-exit gpu-tty gpu-tty-foot-sway sway-ondemand android-mtp-mount.sh)
 # System-wide helpers that are not Hyprland-specific (installed by group c).
 SYSTEM_HELPERS=(bulk)
 
@@ -440,6 +462,10 @@ verify_hypr_plugins() {
   [[ -f "$P/liquid-glass-hypr-057/Makefile" ]] || { warn "liquid-glass-hypr-057 Makefile missing"; ok=0; }
   [[ -f "$P/liquid-glass-hypr-057/pin.txt" ]] || { warn "liquid-glass-hypr-057 pin missing"; ok=0; }
   [[ -f "$P/lucid-gate/qml/GateCore.qml" ]] || { warn "lucid-gate source missing"; ok=0; }
+  [[ -f "$P/lucid-social/bin/lucid-social" ]] || { warn "lucid-social source missing"; ok=0; }
+  [[ -f "$P/folio/package.json" || -f "$P/folio/README.md" ]] || { warn "folio source missing"; ok=0; }
+  [[ -d "$P/tsm-time" ]] || { warn "tsm-time source missing"; ok=0; }
+  [[ -d "$P/lucid/pattern-library" ]] || { warn "pattern library missing"; ok=0; }
   [[ -f "$P/hypr-goo-workspaces/Makefile" ]] || { warn "hypr-goo-workspaces src missing"; ok=0; }
   [[ -f "$P/hypr-edge-swipe/Makefile" ]] || { warn "hypr-edge-swipe src missing"; ok=0; }
   [[ -f "$P/hypr-edge-swipe/src/main.cpp" ]] || { warn "hypr-edge-swipe main.cpp missing"; ok=0; }
@@ -622,12 +648,14 @@ phase_dotfiles() {
   install_dir "$P/systemd-user" "$TARGET_HOME/.config/systemd/user"
   fix_user_unit_symlinks
   # enable units whose files live in the systemd-user tree (not installed by
-  # phase C): ambient-light auto-brightness + skwd wallpaper daemon
+  # phase C): ambient-light auto-brightness, skwd wallpaper daemon, and the
+  # surface-pattern refresh path
   if [[ $DRY_RUN -eq 1 ]]; then
-    log "DRY-RUN: systemctl --user daemon-reload; systemctl --user enable --now auto-brightness.service; systemctl --user enable skwd-walld.service"
+    log "DRY-RUN: systemctl --user daemon-reload; systemctl --user enable --now auto-brightness.service lucid-pattern.path lucid-reveal.service tsm-time.service folio.service; systemctl --user enable skwd-walld.service"
   else
     run_cmd systemctl --user daemon-reload || true
-    run_cmd systemctl --user enable --now auto-brightness.service || true
+    # quickshell-launcher.service is on demand only (it Conflicts=quickshell)
+    run_cmd systemctl --user enable --now auto-brightness.service lucid-pattern.path lucid-reveal.service tsm-time.service folio.service || true
     run_cmd systemctl --user enable skwd-walld.service || true
   fi
   # misc small configs vendored 1:1
@@ -812,6 +840,10 @@ export_payload() {
   for d in "kmsconvt@.service.d" "kmsconvt@tty1.service.d" "getty@tty1.service.d" "getty@tty2.service.d" "getty@tty3.service.d" "getty@tty7.service.d"; do
     export_dir "/etc/systemd/system/$d" "$P/etc/systemd/system/$d"
   done
+  for f in android-mtp-mount.service autovt@.service autovt@tty1.service autovt@tty2.service autovt@tty3.service background.slice; do
+    export_file "/etc/systemd/system/$f" "$P/etc/systemd/system/$f"
+  done
+  export_dir /etc/systemd/system/bluetooth.service.d "$P/etc/systemd/system/bluetooth.service.d"
   export_file /usr/local/bin/desktop-toggle "$P/usr-local-bin/desktop-toggle"
   export_file /usr/local/bin/desktop-hotkey-daemon "$P/usr-local-bin/desktop-hotkey-daemon"
   # chvt-fast source is reconstructed if original C is unavailable: payload keeps a canonical copy
@@ -837,6 +869,18 @@ export_payload() {
   export_dir "$S/.config/lucid" "$P/lucid"
   prune_export_junk "$P/quickshell"
   prune_export_junk "$P/lucid"
+  # excluded by decision: the Krea/pattern model-generation pipeline
+  rm -rf "$P/lucid/krea"
+  # personal social data never belongs in git
+  rm -f "$P/quickshell/lucidwidgets/social-contacts.json" \
+        "$P/quickshell/lucidwidgets/social-companion.json"
+  # surface-pattern library (generated/downloaded data, not model weights)
+  export_dir "$S/.local/share/lucid/patterns" "$P/lucid/pattern-library"
+  export_dir "$S/.config/surface-dots" "$P/config-surface-dots"
+  mkdir -p "$P/config-lucid-social"
+  if [[ -f "$S/src/lucid-social/config/config.example.toml" ]]; then
+    cp -a "$S/src/lucid-social/config/config.example.toml" "$P/config-lucid-social/config.toml"
+  fi
   # per-user API keys in prefs.json (Wallhaven search) must never land in git
   if [[ -f "$P/quickshell/lucidprefs/prefs.json" ]]; then
     sed -i -E 's/("wallhavenApiKey"[[:space:]]*:[[:space:]]*")[^"]*/\1/' \
@@ -869,16 +913,17 @@ export_payload() {
   #   quick-translate (standalone source for the Lucid translate widget).
   # Pruned: .git, build artifacts (*.o/*.so*), generated Shaders.hpp,
   # timestamped backups and Python caches.
-  for proj in liquid-glass-hypr liquid-glass-hypr-057 lucid-gate hypr-goo-workspaces hypr-edge-swipe quick-translate; do
+  for proj in liquid-glass-hypr liquid-glass-hypr-057 lucid-gate lucid-social lucid-overlay lucid-wash tsm-time folio hypr-goo-workspaces hypr-edge-swipe quick-translate; do
     if [[ -d "$S/src/$proj" ]]; then
       mkdir -p "$P/$proj"
       (cd "$S/src/$proj" && tar --exclude=.git --exclude='*.o' --exclude='*.so*' \
         --exclude='*.bak*' --exclude='__pycache__' --exclude='*.pyc' \
+        --exclude=node_modules --exclude=.venv --exclude=build --exclude=dist \
         --exclude='Shaders.hpp' -cf - .) | (cd "$P/$proj" && tar -xf -)
       log "export-dir: src/$proj -> payload/$proj (pruned)"
     fi
   done
-  for proj in liquid-glass-hypr liquid-glass-hypr-057 lucid-gate; do
+  for proj in liquid-glass-hypr liquid-glass-hypr-057 lucid-gate lucid-social folio; do
     if [[ -d "$S/src/$proj/.git" ]]; then
       (cd "$S/src/$proj" && git rev-parse HEAD 2>/dev/null > "$P/$proj/pin.txt") || echo unknown > "$P/$proj/pin.txt"
       (cd "$S/src/$proj" && git status --short 2>/dev/null > "$P/$proj/local-mods.txt") || true

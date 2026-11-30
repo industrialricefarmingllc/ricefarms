@@ -1,20 +1,20 @@
 // Static half of the wallpaper drawing reveal.
 //
 // Bakes two scalars per pixel once per apply: the ink density (red) and the
-// stroke order (green). The animated pass reconstructs the sketch from those
+// stroke order (green). The animated pass reconstructs the drawing from those
 // two channels with a single texture fetch, so it never re-runs this work per
 // frame.
 //
-// The drawing is XDoG line art (single continuous strokes, no hollow cores).
-// On top of it sits the paper pass from ~/.config/hypr/shaders/reading_mode.glsl
-// (paper fibres, directional grain, ebook speckle, 4x4 Bayer dither,
-// vignette). The tone curve of that shader is deliberately not applied: it is
-// meant to map a full colour screen, and would replace the sketch with an
-// e-ink rendition of the photo. Here the e-ink pass only textures the page.
+// With skwd's prepared artifact (drawing.png + order.png from
+// drawing-prep.sh) the density is the pack's continuous, anti-aliased ink map
+// and the order is the per-pixel time from its strokes.bin, which draws the
+// subject before the background. Without an artifact it falls back to XDoG
+// ridge extraction with a fixed pen width and a noise order.
 //
-// The drawing palette in WallpaperReveal.qml matches that shader:
-//   paper = vec3(0.94, 0.92, 0.86) - 50/255
-//   ink   = vec3(0.10, 0.10, 0.12)
+// On top of either, the page is finished with the e-ink paper pass from
+// ~/.config/hypr/shaders/reading_mode.glsl: paper fibres, directional grain,
+// ebook speckle, 4x4 Bayer dither and vignette. Its tone curve is not applied,
+// because that would replace the drawing with a rendition of the photo.
 //
 // Compile after editing:
 //   /usr/lib/qt6/bin/qsb --qt6 -o wallpaper_sketch.frag.qsb wallpaper_sketch.frag
@@ -28,30 +28,18 @@ layout(std140, binding = 0) uniform buf {
     float qt_Opacity;
     vec2 itemSize;
     vec2 screenSize;
+    vec4 inkRect;
+    float useArtifact;
 };
 
 layout(binding = 1) uniform sampler2D wallpaperTex;
+layout(binding = 2) uniform sampler2D inkTex;
+layout(binding = 3) uniform sampler2D orderTex;
 
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 
 vec3 photo(vec2 uv) {
     return texture(wallpaperTex, clamp(uv, vec2(0.0), vec2(1.0))).rgb;
-}
-
-// ---- XDoG line work ------------------------------------------------------
-
-float gaussLuma(vec2 uv, float sigma) {
-    float sum = 0.0;
-    float weight = 0.0;
-    for (int y = -2; y <= 2; y++) {
-        for (int x = -2; x <= 2; x++) {
-            float d2 = float(x * x + y * y);
-            float w = exp(-d2 / (2.0 * sigma * sigma));
-            sum += luma(photo(uv + vec2(float(x), float(y)) / itemSize)) * w;
-            weight += w;
-        }
-    }
-    return sum / weight;
 }
 
 // ---- e-ink paper pass (ported, no tone curve) ----------------------------
@@ -118,34 +106,64 @@ float vignette(vec2 uv) {
     return 1.0 - smoothstep(0.4, 1.2, dist) * 0.15;
 }
 
-// Paper-ness of the page, textured by the e-ink pass. `density` is the sketch
-// itself; the grain only perturbs the paper and the ink edges.
-float page(vec2 density, vec2 uv, vec2 px) {
-    float gray = 1.0 - density.r;
+// Texture the page without changing its tone. `density` is the drawing's ink
+// amount; the grain only perturbs the paper and the ink edges.
+float page(float density, vec2 uv, vec2 px) {
+    float gray = 1.0 - density;
     float srcLuma = gray;
-
     float midTone = smoothstep(0.22, 0.38, srcLuma) * (1.0 - smoothstep(0.88, 1.0, srcLuma));
     float toneWeight = 1.0 - 0.5 * midTone;
-
     float paperGrain = (paperTexture(px * 0.3) - 0.5) * 0.035;
     float dirGrain = (directionalGrain(px * 0.4) - 0.5) * 0.025;
     float bayerValue = getBayer(px);
-
     float textureMask = smoothstep(0.5, 0.95, gray) * toneWeight;
     gray += paperGrain * textureMask;
     gray += dirGrain * textureMask * 0.7;
-
-    // Less paper speckle over ink, so the lines stay solid instead of
-    // breaking into a dither.
     float pageWeight = mix(0.2, 1.0, smoothstep(0.55, 0.95, gray)) * toneWeight;
     gray += ebookPaper(px, pageWeight);
-
     gray += (bayerValue - 0.5) * 0.025 * textureMask;
     gray *= vignette(uv);
-    return clamp(gray, 0.0, 1.0);
+    return 1.0 - clamp(gray, 0.0, 1.0);
 }
 
-// ---- stroke order --------------------------------------------------------
+// ---- fallback line extraction -------------------------------------------
+
+float gaussLuma(vec2 uv, float sigma) {
+    float sum = 0.0;
+    float weight = 0.0;
+    for (int y = -2; y <= 2; y++) {
+        for (int x = -2; x <= 2; x++) {
+            float d2 = float(x * x + y * y);
+            float w = exp(-d2 / (2.0 * sigma * sigma));
+            sum += luma(photo(uv + vec2(float(x), float(y)) / itemSize)) * w;
+            weight += w;
+        }
+    }
+    return sum / weight;
+}
+
+float responseAt(vec2 uv) {
+    float sigma = itemSize.y * 0.0007;
+    float diff = gaussLuma(uv, sigma) - 0.97 * gaussLuma(uv, sigma * 1.6);
+    float edge = diff >= 0.010 ? 1.0 : 1.0 + tanh(46.0 * (diff - 0.010));
+    return clamp(1.0 - edge, 0.0, 1.0);
+}
+
+// skwd's stroke times are concentrated early: most ink (the subject) lands in
+// the first third of the order map, and the background/hatching is the thin
+// tail. Played straight, the drawing bursts and then has almost nothing left
+// to show. Re-time the same order so the dense subject band gets a slower,
+// steady share and the last third still has real content over the second half
+// of the eight-second build. Monotonic, so the subject-first sequence is kept.
+float drawingOrder(float o) {
+    if (o >= 0.999)
+        return 1.0;
+    if (o <= 0.20)
+        return o * 0.835;                        // 0.00 .. 0.167
+    if (o <= 0.30)
+        return 0.167 + (o - 0.20) * 2.83;         // 0.167 .. 0.45
+    return 0.45 + (o - 0.30) * (0.55 / 0.70);     // 0.45 .. 1.00
+}
 
 float orderHash(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -163,32 +181,43 @@ float orderNoise(vec2 p) {
 
 void main() {
     vec2 uv = qt_TexCoord0;
-    // Paper grain and the Bayer dither are defined in output pixels in the
-    // e-ink shader, so use the screen size rather than the smaller bake.
     vec2 px = uv * screenSize;
 
+    if (useArtifact > 0.5) {
+        vec2 auv = inkRect.xy + uv * inkRect.zw;
+        float density = texture(inkTex, auv).r;
+        float order = drawingOrder(texture(orderTex, auv).r);
+        fragColor = vec4(page(density, uv, px), order, 0.0, 1.0);
+        return;
+    }
+
+    // Fallback: XDoG ridge with a fixed pen, so line weight does not follow
+    // the wallpaper's own line weight.
     float g = luma(photo(uv));
-    // Line scale follows the output height, so the stroke has the same
-    // apparent width on a 1080p and a 4K panel.
-    float sigma = itemSize.y * 0.0016;
-    float diff = gaussLuma(uv, sigma) - 0.97 * gaussLuma(uv, sigma * 1.6);
-    // Higher slope and a slightly lower threshold: faint edges either read as
-    // a line or stay paper instead of turning into grey haze, and the gamma
-    // pulls the half-strength responses down to solid ink.
-    float edge = diff >= 0.010 ? 1.0 : 1.0 + tanh(46.0 * (diff - 0.010));
-    float line = pow(clamp(1.0 - edge, 0.0, 1.0), 0.80);
-    float tone = smoothstep(0.55, 0.95, 1.0 - g) * 0.30;
-    vec2 sketch = vec2(clamp(max(line, tone), 0.0, 1.0), 0.0);
+    vec2 texel = 1.0 / itemSize;
+    float gx = luma(photo(uv + vec2(texel.x, 0.0))) - luma(photo(uv - vec2(texel.x, 0.0)));
+    float gy = luma(photo(uv + vec2(0.0, texel.y))) - luma(photo(uv - vec2(0.0, texel.y)));
+    vec2 grad = vec2(gx, gy);
+    float glen = length(grad);
+    vec2 n = glen > 1e-5 ? grad / glen : vec2(1.0, 0.0);
+    vec2 t = vec2(-n.y, n.x);
+    vec2 o = n * texel;
+    vec2 s = t * texel;
+    float r0 = responseAt(uv);
+    float rn = responseAt(uv + o);
+    float rm = responseAt(uv - o);
+    bool ridge = r0 >= rn && r0 >= rm && r0 > 0.20;
+    float rt1 = responseAt(uv + s);
+    float rt2 = responseAt(uv - s);
+    float pen = ridge ? max(r0, max(rt1, rt2) * 0.85) : 0.0;
+    float line = smoothstep(0.25, 0.50, pen);
+    float tone = smoothstep(0.55, 0.95, 1.0 - g) * 0.12;
+    float density = clamp(max(line, tone), 0.0, 1.0);
 
-    float density = 1.0 - page(sketch, uv, px);
-
-    // Where the pencil reaches this part of the picture: many small clusters
-    // carry the order, so the drawing arrives in visible dashes; a slow
-    // diagonal sweep keeps it moving across the frame.
     vec2 q = uv * vec2(itemSize.x / itemSize.y, 1.0);
     float sweep = (uv.x * 0.7 + uv.y * 0.7) / 1.4;
     float order = clamp(0.72 * orderNoise(q * 55.0)
                         + 0.28 * sweep
                         + 0.06 * (orderNoise(q * 220.0) - 0.5), 0.0, 1.0);
-    fragColor = vec4(density, order, 0.0, 1.0);
+    fragColor = vec4(page(density, uv, px), drawingOrder(order), 0.0, 1.0);
 }

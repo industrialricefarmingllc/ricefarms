@@ -94,7 +94,10 @@ Item {
     // Freeze the last rendered frame and stop every animation source, but keep
     // the Loader, meshes and textures resident so returning to the desktop is
     // instant (and no expensive mesh rebuild is triggered).
-    readonly property bool windowFocused: SpatialWall.screenHasFocusedWindow(surface.screen)
+    // Freeze while any application is open on this workspace, not just while
+    // one covers the whole output. A windowed browser/game still owns the
+    // workspace, and animating a full-screen 3D layer behind it is wasted work.
+    readonly property bool windowFocused: SpatialWall.screenHasWindow(surface.screen)
     property bool frozen: false
     property bool freezePending: false
     // Cross-fade the whole 3D visual over the flat wallpaper. Applied to the
@@ -103,6 +106,33 @@ Item {
     property real visualFade: SpatialWall.visualVisible ? 1 : 0
     property real pointerX: 0
     property real pointerY: 0
+    // Raw target from the cursor service; pointerX/Y ease toward these at the
+    // compositor's frame rate rather than the 60 Hz QML animation clock.
+    property real targetPointerX: 0
+    property real targetPointerY: 0
+    property real lastPointerFrame: 0
+    // The value the shaders actually draw. It stops moving when an app window
+    // owns the workspace, so a frozen surface cannot keep repainting just
+    // because the passive camera tick or a pointer event arrived.
+    property vector2d drawPointer: Qt.vector2d(0, 0)
+
+    function updateDrawPointer() {
+        if (surface.windowFocused)
+            return ;
+        surface.drawPointer = Qt.vector2d(
+            Math.max(-1, Math.min(1, surface.pointerX + SpatialShake.lookX)),
+            Math.max(-1, Math.min(1, surface.pointerY + SpatialShake.lookY)));
+    }
+
+    Connections {
+        target: SpatialShake
+
+        function onTick() {
+            surface.updateDrawPointer();
+        }
+
+    }
+
     Behavior on visualFade {
         // Fade in gently when the new mesh is committed, but take the old
         // wallpaper off screen fast when the selection moves: the iris opens
@@ -113,28 +143,48 @@ Item {
             easing.type: Easing.OutCubic
         }
     }
-    Behavior on pointerX {
-        NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+    // Mouse-driven camera travel eases over 500 ms. This is frame-driven
+    // rather than a QML Behavior: Behavior's animation clock updates at 60 Hz,
+    // which is visibly choppy on the 165 Hz output. FrameAnimation runs at the
+    // compositor refresh, so the camera follows in display-rate steps.
+    FrameAnimation {
+        running: !surface.windowFocused
+        onTriggered: {
+            const now = elapsedTime;
+            const dt = surface.lastPointerFrame > 0
+                ? Math.max(0.001, Math.min(0.05, now - surface.lastPointerFrame))
+                : 1 / 60;
+            surface.lastPointerFrame = now;
+            const alpha = 1 - Math.exp(-dt / 0.5);
+            if (Math.abs(surface.targetPointerX - surface.pointerX) > 1e-6)
+                surface.pointerX += (surface.targetPointerX - surface.pointerX) * alpha;
+            if (Math.abs(surface.targetPointerY - surface.pointerY) > 1e-6)
+                surface.pointerY += (surface.targetPointerY - surface.pointerY) * alpha;
+        }
     }
-    Behavior on pointerY {
-        NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
-    }
-    onRawPointerXChanged: if (!surface.windowFocused) surface.pointerX = surface.rawPointerX
-    onRawPointerYChanged: if (!surface.windowFocused) surface.pointerY = surface.rawPointerY
+    onRawPointerXChanged: if (!surface.windowFocused) surface.targetPointerX = surface.rawPointerX
+    onRawPointerYChanged: if (!surface.windowFocused) surface.targetPointerY = surface.rawPointerY
     onWindowFocusedChanged: {
         if (surface.windowFocused)
             surface.beginFreeze();
         else
             surface.endFreeze();
         if (!surface.windowFocused) {
+            surface.targetPointerX = surface.rawPointerX;
+            surface.targetPointerY = surface.rawPointerY;
             surface.pointerX = surface.rawPointerX;
             surface.pointerY = surface.rawPointerY;
+            surface.lastPointerFrame = 0;
+            surface.updateDrawPointer();
         }
         surface.syncVideo();
     }
     Component.onCompleted: {
+        surface.targetPointerX = surface.rawPointerX;
+        surface.targetPointerY = surface.rawPointerY;
         surface.pointerX = surface.rawPointerX;
         surface.pointerY = surface.rawPointerY;
+        surface.updateDrawPointer();
         surface.syncVideo();
         surface.reportReady();
     }
@@ -318,7 +368,8 @@ Item {
         // stays active, so the scene graph and mesh cache remain resident.
         visible: !surface.frozen
         active: surface.renderingEnabled && SpatialWall.layeredVisual
-            && (!surface.foregroundOnly || SpatialWall.sourceKind !== "video")
+            && (!surface.foregroundOnly
+                || (SpatialWall.hasSubject && SpatialWall.sourceKind !== "video"))
         source: "DepthWallpaper3D.qml"
         onLoaded: {
             surface.meshFailed = false;
@@ -382,6 +433,8 @@ Item {
     function beginFreeze() {
         if (!surface.meshReady)
             return ;
+        if (mesh3d.item)
+            mesh3d.item.animationPaused = true;
         // Also used to refresh a previously frozen frame after a wallpaper
         // change: let the new mesh paint once while the capture lands.
         surface.frozen = false;
@@ -441,6 +494,7 @@ Item {
         mesh3d.item.wallpaperPath = SpatialWall.motionUrl;
         mesh3d.item.backgroundPath = SpatialWall.backgroundUrl;
         mesh3d.item.foregroundOnly = surface.foregroundOnly;
+        mesh3d.item.hasSubject = SpatialWall.hasSubject;
         mesh3d.item.mattePath = SpatialWall.matteUrl;
         mesh3d.item.depthPath = SpatialWall.depthUrl;
         mesh3d.item.textureSize = surface.textureSize;
@@ -474,8 +528,14 @@ Item {
     }
     onWidthChanged: { surface.syncMesh(); surface.renderRevision++; }
     onHeightChanged: { surface.syncMesh(); surface.renderRevision++; }
-    onPointerXChanged: surface.syncPointer()
-    onPointerYChanged: surface.syncPointer()
+    onPointerXChanged: {
+        surface.syncPointer();
+        surface.updateDrawPointer();
+    }
+    onPointerYChanged: {
+        surface.syncPointer();
+        surface.updateDrawPointer();
+    }
 
     ShaderEffect {
         anchors.fill: parent
@@ -486,9 +546,7 @@ Item {
         // keeps a parallax edge from ever revealing empty texture.
         property variant source: motionTexture
         property variant depthMap: depthMap
-        property vector2d pointer: Qt.vector2d(
-            Math.max(-1, Math.min(1, surface.pointerX + SpatialShake.lookX)),
-            Math.max(-1, Math.min(1, surface.pointerY + SpatialShake.lookY)))
+        property vector2d pointer: surface.drawPointer
         property vector2d cropScale: Qt.vector2d(1, 1)
         property real fade: surface.visualFade
         fragmentShader: Qt.resolvedUrl("luciddocks/shaders/spatial_parallax.frag.qsb")
@@ -503,9 +561,7 @@ Item {
         property variant matte: matteMap
         property variant influence: influenceMap
         property variant depthMap: depthMap
-        property vector2d pointer: Qt.vector2d(
-            Math.max(-1, Math.min(1, surface.pointerX + SpatialShake.lookX)),
-            Math.max(-1, Math.min(1, surface.pointerY + SpatialShake.lookY)))
+        property vector2d pointer: surface.drawPointer
         property vector2d cropScale: Qt.vector2d(1, 1)
         property real foregroundOnly: surface.foregroundOnly ? 1 : 0
         property real fade: surface.visualFade

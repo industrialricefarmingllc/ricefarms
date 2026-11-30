@@ -22,6 +22,7 @@ Variants {
         // video changes its subject every frame, so its widgets stay above the
         // wallpaper instead of showing a stale silhouette.
         visible: SpatialWall.enabled && SpatialWall.layeredVisual
+            && SpatialWall.hasSubject
             && SpatialWall.sourceKind !== "video" && cards.length > 0
             && (SpatialWall.renderOnSecondary || modelData === Monitors.mainScreen)
         color: "transparent"

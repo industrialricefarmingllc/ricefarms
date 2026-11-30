@@ -1,0 +1,25 @@
+{
+  "id": "adjointed-circles",
+  "title": "Adjointed Circles",
+  "tags": [
+    "adjointed circles"
+  ],
+  "mode": "stroke",
+  "colors": 3,
+  "tile": {
+    "width": 40.0,
+    "height": 40.0
+  },
+  "geometry": {
+    "ink": 0.15,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 213,
+    "opacity": 0.28
+  },
+  "source": "https://pattern.monster/adjointed-circles",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

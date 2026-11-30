@@ -1,0 +1,25 @@
+{
+  "id": "triangles-16",
+  "title": "Triangles - 16",
+  "tags": [
+    "triangles"
+  ],
+  "mode": "fill",
+  "colors": 4,
+  "tile": {
+    "width": 90.6,
+    "height": 90.6
+  },
+  "geometry": {
+    "ink": 0.441,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 483,
+    "opacity": 0.21
+  },
+  "source": "https://pattern.monster/triangles-16",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

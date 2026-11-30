@@ -425,7 +425,7 @@ Scope {
                                     property: "grow"
                                     from: 0
                                     to: ringWindow.reach - 4
-                                    duration: 620
+                                    duration: Theme.ms(620)
                                     easing.type: Easing.OutCubic
                                 }
 
@@ -434,7 +434,7 @@ Scope {
                                     property: "opacity"
                                     from: 0.95
                                     to: 0
-                                    duration: 620
+                                    duration: Theme.ms(620)
                                     easing.type: Easing.InQuad
                                 }
 

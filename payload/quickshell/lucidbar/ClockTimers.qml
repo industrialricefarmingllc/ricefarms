@@ -130,6 +130,14 @@ Item {
         radius: Theme.shapeXl
         color: Theme.withBlur(Theme.surfaceHigh)
 
+        PatternOverlay {
+            anchors.fill: parent
+            radius: parent.radius
+            smoothing: 0
+            intensity: 0.75
+            surfaceFill: parent.color
+        }
+
         LText {
             x: Theme.dp(20)
             y: Theme.dp(18)
@@ -156,9 +164,9 @@ Item {
                 RotationAnimation on rotation {
                     from: 0
                     to: 360
-                    duration: 36000
+                    duration: Theme.ms(36000)
                     loops: Animation.Infinite
-                    running: page.visible && page.focused !== null && page.focused.running
+                    running: page.visible && page.focused !== null && page.focused.running && Theme.animationsEnabled
                 }
 
             }
@@ -648,6 +656,14 @@ Item {
         opacity: 1 - Math.min(1, pomo.t * 2.5)
         radius: Theme.shapeXl
         color: Theme.withBlur(Theme.surfaceHigh)
+
+        PatternOverlay {
+            anchors.fill: parent
+            radius: parent.radius
+            smoothing: 0
+            intensity: 0.75
+            surfaceFill: parent.color
+        }
 
         LText {
             id: listHead

@@ -278,6 +278,15 @@ Item {
         visible: list.hasSelection
         z: 0
 
+        PatternOverlay {
+            anchors.fill: parent
+            radius: parent.radius
+            smoothing: 0
+            intensity: 0.6
+            surfaceFill: parent.color
+            allowed: list.hasSelection
+        }
+
         Behavior on slot {
             NumberAnimation {
                 duration: Theme.ms(180)
@@ -540,6 +549,15 @@ Item {
                 visible: rowItem.isCalc
                 radius: Theme.shapeXl
                 color: list.mix(Theme.withBlur(Theme.surfaceHigh), Theme.withBlur(Theme.primaryContainer), rowItem.lit)
+
+                PatternOverlay {
+                    anchors.fill: parent
+                    radius: parent.radius
+                    smoothing: 0
+                    intensity: 0.6
+                    surfaceFill: parent.color
+                    allowed: rowItem.isCalc
+                }
 
                 Column {
                     x: list.edgeSpace + Math.round(4 * list.cs)

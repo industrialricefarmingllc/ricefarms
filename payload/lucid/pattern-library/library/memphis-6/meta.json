@@ -1,0 +1,25 @@
+{
+  "id": "memphis-6",
+  "title": "Memphis Pattern - 6",
+  "tags": [
+    "memphis pattern"
+  ],
+  "mode": "fill",
+  "colors": 5,
+  "tile": {
+    "width": 100.0,
+    "height": 100.0
+  },
+  "geometry": {
+    "ink": 0.317,
+    "seam_ratio": 0.783,
+    "seam_step": 0.0391
+  },
+  "defaults": {
+    "scale": 512,
+    "opacity": 0.24
+  },
+  "source": "https://pattern.monster/memphis-6",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

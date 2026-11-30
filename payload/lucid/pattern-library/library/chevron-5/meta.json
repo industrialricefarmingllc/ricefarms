@@ -1,0 +1,26 @@
+{
+  "id": "chevron-5",
+  "title": "Chevron - 5",
+  "tags": [
+    "chevron",
+    "lines"
+  ],
+  "mode": "fill",
+  "colors": 4,
+  "tile": {
+    "width": 65.5,
+    "height": 55.2
+  },
+  "geometry": {
+    "ink": 0.719,
+    "seam_ratio": 0.219,
+    "seam_step": 0.0039
+  },
+  "defaults": {
+    "scale": 294,
+    "opacity": 0.15
+  },
+  "source": "https://pattern.monster/chevron-5",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

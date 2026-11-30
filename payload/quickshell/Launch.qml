@@ -65,6 +65,28 @@ Singleton {
         return Monitors.focusedScreen || (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null);
     }
 
+    // The workspace the press belongs to, read from the output that owns the
+    // launch origin. Grabbing it here, synchronously, keeps the target stable
+    // even if the focused monitor or its workspace changes while the launch is
+    // queued. A special workspace is skipped on purpose: the normal workspace
+    // underneath it is where an app belongs, matching Hyprland's own behaviour.
+    function workspaceForScreen(screen) {
+        if (!screen)
+            return "";
+        var mon = Hyprland.monitorFor(screen);
+        var focusedMon = Hyprland.focusedMonitor;
+        var name = "";
+        if (mon && focusedMon && String(mon.name || "") === String(focusedMon.name || "") && Hyprland.focusedWorkspace)
+            name = String(Hyprland.focusedWorkspace.name || "");
+        if (name === "" || name.indexOf("special:") === 0) {
+            if (mon && mon.activeWorkspace)
+                name = String(mon.activeWorkspace.name || "");
+        }
+        if (name === "" || name.indexOf("special:") === 0)
+            return "";
+        return name;
+    }
+
     function addGhost(g) {
         if (!g || root.ghosts.indexOf(g) >= 0)
             return;
@@ -456,7 +478,7 @@ Singleton {
             "wmClasses": opts.wmClasses || [],
             "base": opts.base || "",
             "screen": origin.screen,
-            "workspace": opts.workspace || "",
+            "workspace": opts.workspace || root.workspaceForScreen(origin.screen),
             "timeoutMs": opts.timeoutMs > 0 ? Number(opts.timeoutMs) : 10000,
             "rehome": opts.rehome !== false,
             "pin": opts.pin !== false
@@ -641,7 +663,7 @@ Singleton {
                 "wmClass": root.decode(meta.class),
                 "base": root.decode(meta.base),
                 "screen": origin.screen,
-                "workspace": root.decode(meta.workspace),
+                "workspace": root.decode(meta.workspace) || root.workspaceForScreen(origin.screen),
                 "timeoutMs": Number(meta.timeout) > 0 ? Number(meta.timeout) : 10000,
                 "token": root.decode(meta.token)
             };

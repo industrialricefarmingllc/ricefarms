@@ -47,7 +47,7 @@ WidgetBody {
     property real maskMorph: 0
 
     SequentialAnimation {
-        running: w.phase === "running"
+        running: w.phase === "running" && Theme.animationsEnabled
         loops: Animation.Infinite
 
         onRunningChanged: {
@@ -60,7 +60,7 @@ WidgetBody {
             property: "maskMorph"
             from: 0
             to: 1
-            duration: 2600
+            duration: Theme.ms(2600)
             easing.type: Easing.InOutSine
         }
         NumberAnimation {
@@ -68,7 +68,7 @@ WidgetBody {
             property: "maskMorph"
             from: 1
             to: 0
-            duration: 2600
+            duration: Theme.ms(2600)
             easing.type: Easing.InOutSine
         }
     }

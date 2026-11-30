@@ -1,0 +1,25 @@
+{
+  "id": "new-9",
+  "title": "New Pattern - 9",
+  "tags": [
+    "new pattern"
+  ],
+  "mode": "stroke-join",
+  "colors": 4,
+  "tile": {
+    "width": 25.0,
+    "height": 25.0
+  },
+  "geometry": {
+    "ink": 0.135,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 133,
+    "opacity": 0.29
+  },
+  "source": "https://pattern.monster/new-9",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

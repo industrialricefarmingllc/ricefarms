@@ -1,0 +1,26 @@
+{
+  "id": "plus-4",
+  "title": "Plus - 4",
+  "tags": [
+    "plus",
+    "cross"
+  ],
+  "mode": "stroke-join",
+  "colors": 3,
+  "tile": {
+    "width": 32.0,
+    "height": 32.0
+  },
+  "geometry": {
+    "ink": 0.058,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 171,
+    "opacity": 0.3
+  },
+  "source": "https://pattern.monster/plus-4",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

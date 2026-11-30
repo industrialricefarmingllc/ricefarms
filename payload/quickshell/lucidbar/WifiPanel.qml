@@ -126,6 +126,14 @@ Item {
 
             }
 
+            PatternOverlay {
+                anchors.fill: parent
+                radius: parent.radius
+                smoothing: 0
+                intensity: 0.7
+                surfaceFill: parent.color
+            }
+
             Row {
                 anchors.fill: parent
                 anchors.leftMargin: Theme.dp(14)
@@ -158,7 +166,7 @@ Item {
                         // visible is the effective one, so a closed panel stops the pulse
                         // instead of driving a repaint every frame for nobody
                         SequentialAnimation on opacity {
-                            running: netDot.visible
+                            running: netDot.visible && Theme.animationsEnabled
                             loops: Animation.Infinite
 
                             NumberAnimation {
@@ -977,7 +985,7 @@ Item {
 
     Timer {
         interval: 1000
-        running: root.primaryDevice !== null
+        running: root.primaryDevice !== null && !Theme.revealActive
         repeat: true
         triggeredOnStart: true
         onTriggered: {

@@ -1,0 +1,7465 @@
+{
+  "source": "https://github.com/catchspider2002/svelte-svg-patterns",
+  "commit": "803e30bfde106cf094581aabfc80ced2062c5ab7",
+  "license": "MIT",
+  "patterns": [
+    {
+      "id": "none",
+      "title": "None",
+      "tags": [
+        "none",
+        "empty",
+        "off"
+      ],
+      "mode": "fill",
+      "colors": 1,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.0,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 58,
+        "opacity": 0.0
+      },
+      "source": "local",
+      "attribution": "lucid",
+      "license": "MIT"
+    },
+    {
+      "id": "adjointed-circles",
+      "title": "Adjointed Circles",
+      "tags": [
+        "adjointed circles"
+      ],
+      "mode": "stroke",
+      "colors": 3,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.15,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/adjointed-circles",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "adjointed-diamonds",
+      "title": "Adjointed Diamonds",
+      "tags": [
+        "adjointed diamonds"
+      ],
+      "mode": "stroke",
+      "colors": 3,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.143,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/adjointed-diamonds",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "batik-1",
+      "title": "Batik Pattern - 1",
+      "tags": [
+        "batik pattern",
+        "diamonds"
+      ],
+      "mode": "stroke-join",
+      "colors": 3,
+      "tile": {
+        "width": 80.0,
+        "height": 80.0
+      },
+      "geometry": {
+        "ink": 0.149,
+        "seam_ratio": 0.09,
+        "seam_step": 0.0039
+      },
+      "defaults": {
+        "scale": 427,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/batik-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "batik-2",
+      "title": "Batik Pattern - 2",
+      "tags": [
+        "batik pattern",
+        "floral",
+        "flower"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 80.0,
+        "height": 80.0
+      },
+      "geometry": {
+        "ink": 0.59,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 427,
+        "opacity": 0.18
+      },
+      "source": "https://pattern.monster/batik-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "batik-3",
+      "title": "Batik Pattern - 3",
+      "tags": [
+        "batik pattern",
+        "diamonds"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 80.0,
+        "height": 80.0
+      },
+      "geometry": {
+        "ink": 0.496,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 427,
+        "opacity": 0.2
+      },
+      "source": "https://pattern.monster/batik-3",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "batik-4",
+      "title": "Batik Pattern - 4",
+      "tags": [
+        "batik pattern",
+        "floral",
+        "flower",
+        "diamonds"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 80.0,
+        "height": 80.0
+      },
+      "geometry": {
+        "ink": 0.243,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 427,
+        "opacity": 0.26
+      },
+      "source": "https://pattern.monster/batik-4",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "batik-5",
+      "title": "Batik Pattern - 5",
+      "tags": [
+        "batik pattern",
+        "floral",
+        "flower"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 80.0,
+        "height": 80.0
+      },
+      "geometry": {
+        "ink": 0.174,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 427,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/batik-5",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "batik-6",
+      "title": "Batik Pattern - 6",
+      "tags": [
+        "batik pattern",
+        "floral",
+        "flower"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 80.0,
+        "height": 80.0
+      },
+      "geometry": {
+        "ink": 0.131,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 427,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/batik-6",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "batik-7",
+      "title": "Batik Pattern - 7",
+      "tags": [
+        "batik pattern",
+        "floral",
+        "flower"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 59.641,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.354,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.24
+      },
+      "source": "https://pattern.monster/batik-7",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "blobs",
+      "title": "Blobs",
+      "tags": [
+        "blobs"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 100.0,
+        "height": 100.0
+      },
+      "geometry": {
+        "ink": 0.828,
+        "seam_ratio": 0.538,
+        "seam_step": 0.0234
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.12
+      },
+      "source": "https://pattern.monster/blobs",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "brick-wall-1",
+      "title": "Brick Wall - 1",
+      "tags": [
+        "brick wall",
+        "lines"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 30.0,
+        "height": 30.0
+      },
+      "geometry": {
+        "ink": 0.114,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 160,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/brick-wall-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "brick-wall-2",
+      "title": "Brick Wall - 2",
+      "tags": [
+        "brick wall",
+        "lines"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 60.0,
+        "height": 30.0
+      },
+      "geometry": {
+        "ink": 0.82,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 160,
+        "opacity": 0.12
+      },
+      "source": "https://pattern.monster/brick-wall-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "candy-cane-1",
+      "title": "Candy Cane - 1",
+      "tags": [
+        "christmas",
+        "candy",
+        "cane",
+        "holidays",
+        "santaclaus"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 30.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.144,
+        "seam_ratio": 0.737,
+        "seam_step": 0.0078
+      },
+      "defaults": {
+        "scale": 160,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/candy-cane-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "chevron-4",
+      "title": "Chevron - 4",
+      "tags": [
+        "chevron",
+        "lines"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 25.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.675,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 133,
+        "opacity": 0.16
+      },
+      "source": "https://pattern.monster/chevron-4",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "chevron-5",
+      "title": "Chevron - 5",
+      "tags": [
+        "chevron",
+        "lines"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 65.5,
+        "height": 55.2
+      },
+      "geometry": {
+        "ink": 0.719,
+        "seam_ratio": 0.219,
+        "seam_step": 0.0039
+      },
+      "defaults": {
+        "scale": 294,
+        "opacity": 0.15
+      },
+      "source": "https://pattern.monster/chevron-5",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "chinese-1",
+      "title": "Chinese Pattern - 1",
+      "tags": [
+        "chinese pattern",
+        "country"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 75.0,
+        "height": 75.0
+      },
+      "geometry": {
+        "ink": 0.482,
+        "seam_ratio": 0.172,
+        "seam_step": 0.0078
+      },
+      "defaults": {
+        "scale": 400,
+        "opacity": 0.2
+      },
+      "source": "https://pattern.monster/chinese-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "chinese-10",
+      "title": "Chinese Pattern - 10",
+      "tags": [
+        "chinese pattern",
+        "country",
+        "squares"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 60.0,
+        "height": 60.0
+      },
+      "geometry": {
+        "ink": 0.259,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 320,
+        "opacity": 0.26
+      },
+      "source": "https://pattern.monster/chinese-10",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "chinese-12",
+      "title": "Chinese Pattern - 12",
+      "tags": [
+        "chinese pattern",
+        "country",
+        "squares"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 90.0,
+        "height": 90.0
+      },
+      "geometry": {
+        "ink": 0.296,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 480,
+        "opacity": 0.25
+      },
+      "source": "https://pattern.monster/chinese-12",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "chinese-13",
+      "title": "Chinese Pattern - 13",
+      "tags": [
+        "chinese pattern",
+        "country",
+        "squares",
+        "circles"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 90.0,
+        "height": 90.0
+      },
+      "geometry": {
+        "ink": 0.363,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 480,
+        "opacity": 0.23
+      },
+      "source": "https://pattern.monster/chinese-13",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "chinese-14",
+      "title": "Chinese Pattern - 14",
+      "tags": [
+        "chinese pattern",
+        "country",
+        "octagons"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 60.0,
+        "height": 60.0
+      },
+      "geometry": {
+        "ink": 0.388,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 320,
+        "opacity": 0.23
+      },
+      "source": "https://pattern.monster/chinese-14",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "chinese-2",
+      "title": "Chinese Pattern - 2",
+      "tags": [
+        "chinese pattern",
+        "country"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 75.0,
+        "height": 75.0
+      },
+      "geometry": {
+        "ink": 0.311,
+        "seam_ratio": 0.079,
+        "seam_step": 0.0039
+      },
+      "defaults": {
+        "scale": 400,
+        "opacity": 0.25
+      },
+      "source": "https://pattern.monster/chinese-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "chinese-3",
+      "title": "Chinese Pattern - 3",
+      "tags": [
+        "chinese pattern",
+        "country"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 75.0,
+        "height": 75.0
+      },
+      "geometry": {
+        "ink": 0.559,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 400,
+        "opacity": 0.19
+      },
+      "source": "https://pattern.monster/chinese-3",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "chinese-4",
+      "title": "Chinese Pattern - 4",
+      "tags": [
+        "chinese pattern",
+        "country",
+        "squares"
+      ],
+      "mode": "stroke-join",
+      "colors": 2,
+      "tile": {
+        "width": 80.0,
+        "height": 80.0
+      },
+      "geometry": {
+        "ink": 0.152,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 427,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/chinese-4",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "chinese-5",
+      "title": "Chinese Pattern - 5",
+      "tags": [
+        "chinese pattern",
+        "country"
+      ],
+      "mode": "stroke-join",
+      "colors": 5,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.207,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.27
+      },
+      "source": "https://pattern.monster/chinese-5",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "chinese-6",
+      "title": "Chinese Pattern - 6",
+      "tags": [
+        "chinese pattern",
+        "country",
+        "squares"
+      ],
+      "mode": "stroke-join",
+      "colors": 2,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.214,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.27
+      },
+      "source": "https://pattern.monster/chinese-6",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "chinese-7",
+      "title": "Chinese Pattern - 7",
+      "tags": [
+        "chinese pattern",
+        "country"
+      ],
+      "mode": "stroke-join",
+      "colors": 4,
+      "tile": {
+        "width": 48.0,
+        "height": 48.0
+      },
+      "geometry": {
+        "ink": 0.181,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 256,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/chinese-7",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "chinese-8",
+      "title": "Chinese Pattern - 8",
+      "tags": [
+        "chinese pattern",
+        "country",
+        "squares"
+      ],
+      "mode": "stroke-join",
+      "colors": 3,
+      "tile": {
+        "width": 36.0,
+        "height": 36.0
+      },
+      "geometry": {
+        "ink": 0.19,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 192,
+        "opacity": 0.27
+      },
+      "source": "https://pattern.monster/chinese-8",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "chinese-9",
+      "title": "Chinese Pattern - 9",
+      "tags": [
+        "chinese pattern",
+        "country"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.705,
+        "seam_ratio": 0.08,
+        "seam_step": 0.0039
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.15
+      },
+      "source": "https://pattern.monster/chinese-9",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "christmas-gift",
+      "title": "Christmas Gift",
+      "tags": [
+        "christmas",
+        "jingle",
+        "bells",
+        "holidays",
+        "tree",
+        "gift",
+        "leaves",
+        "santaclaus"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 80.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.384,
+        "seam_ratio": 0.741,
+        "seam_step": 0.0117
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.23
+      },
+      "source": "https://pattern.monster/christmas-gift",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "christmas-pattern-1",
+      "title": "Christmas Pattern - 1",
+      "tags": [
+        "christmas",
+        "jingle",
+        "bells",
+        "holidays",
+        "tree",
+        "gift",
+        "leaves",
+        "santaclaus"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 150.0,
+        "height": 150.0
+      },
+      "geometry": {
+        "ink": 0.373,
+        "seam_ratio": 0.475,
+        "seam_step": 0.0273
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.23
+      },
+      "source": "https://pattern.monster/christmas-pattern-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "christmas-pattern-3",
+      "title": "Christmas Pattern - 3",
+      "tags": [
+        "christmas",
+        "jingle",
+        "bells",
+        "holidays",
+        "tree",
+        "gift",
+        "leaves",
+        "santaclaus"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 80.0,
+        "height": 80.0
+      },
+      "geometry": {
+        "ink": 0.295,
+        "seam_ratio": 0.354,
+        "seam_step": 0.0078
+      },
+      "defaults": {
+        "scale": 427,
+        "opacity": 0.25
+      },
+      "source": "https://pattern.monster/christmas-pattern-3",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "christmas-pattern-4",
+      "title": "Christmas Pattern - 4",
+      "tags": [
+        "christmas",
+        "jingle",
+        "bells",
+        "holidays",
+        "tree",
+        "gift",
+        "leaves",
+        "santaclaus"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 19.46,
+        "height": 175.14
+      },
+      "geometry": {
+        "ink": 0.106,
+        "seam_ratio": 1.104,
+        "seam_step": 0.0039
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/christmas-pattern-4",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "christmas-pattern-5",
+      "title": "Christmas Pattern - 5",
+      "tags": [
+        "christmas",
+        "jingle",
+        "bells",
+        "holidays",
+        "tree",
+        "gift",
+        "leaves",
+        "santaclaus"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 53.78,
+        "height": 119.06
+      },
+      "geometry": {
+        "ink": 0.29,
+        "seam_ratio": 0.256,
+        "seam_step": 0.0078
+      },
+      "defaults": {
+        "scale": 287,
+        "opacity": 0.25
+      },
+      "source": "https://pattern.monster/christmas-pattern-5",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "christmas-tree-1",
+      "title": "Christmas Tree - 1",
+      "tags": [
+        "christmas",
+        "tree",
+        "holidays"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 80.0,
+        "height": 70.0
+      },
+      "geometry": {
+        "ink": 0.272,
+        "seam_ratio": 1.232,
+        "seam_step": 0.0156
+      },
+      "defaults": {
+        "scale": 373,
+        "opacity": 0.25
+      },
+      "source": "https://pattern.monster/christmas-tree-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "christmas-tree-balls",
+      "title": "Christmas Tree Balls",
+      "tags": [
+        "christmas",
+        "tree",
+        "holidays",
+        "santaclaus"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 90.0,
+        "height": 90.0
+      },
+      "geometry": {
+        "ink": 0.281,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 480,
+        "opacity": 0.25
+      },
+      "source": "https://pattern.monster/christmas-tree-balls",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "circles-1",
+      "title": "Circles - 1",
+      "tags": [
+        "circles"
+      ],
+      "mode": "stroke",
+      "colors": 3,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.047,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/circles-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "circles-10",
+      "title": "Circles - 10",
+      "tags": [
+        "circles"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 25.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.514,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 133,
+        "opacity": 0.2
+      },
+      "source": "https://pattern.monster/circles-10",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "circles-11",
+      "title": "Circles - 11",
+      "tags": [
+        "circles"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 24.96,
+        "height": 71.38
+      },
+      "geometry": {
+        "ink": 0.781,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 133,
+        "opacity": 0.13
+      },
+      "source": "https://pattern.monster/circles-11",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "circles-12",
+      "title": "Circles - 12",
+      "tags": [
+        "circles"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 75.0,
+        "height": 75.0
+      },
+      "geometry": {
+        "ink": 0.142,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 400,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/circles-12",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "circles-13",
+      "title": "Circles - 13",
+      "tags": [
+        "circles"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.422,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.22
+      },
+      "source": "https://pattern.monster/circles-13",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "circles-14",
+      "title": "Circles - 14",
+      "tags": [
+        "circles",
+        "lines"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 80.0,
+        "height": 80.0
+      },
+      "geometry": {
+        "ink": 0.206,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 427,
+        "opacity": 0.27
+      },
+      "source": "https://pattern.monster/circles-14",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "circles-15",
+      "title": "Circles - 15",
+      "tags": [
+        "circles"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 37.0,
+        "height": 29.25
+      },
+      "geometry": {
+        "ink": 0.256,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 156,
+        "opacity": 0.26
+      },
+      "source": "https://pattern.monster/circles-15",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "circles-16",
+      "title": "Circles - 16",
+      "tags": [
+        "circles"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 100.0,
+        "height": 100.0
+      },
+      "geometry": {
+        "ink": 0.592,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.18
+      },
+      "source": "https://pattern.monster/circles-16",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "circles-17",
+      "title": "Circles - 17",
+      "tags": [
+        "circles"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 53.89,
+        "height": 31.0
+      },
+      "geometry": {
+        "ink": 0.526,
+        "seam_ratio": 0.408,
+        "seam_step": 0.0156
+      },
+      "defaults": {
+        "scale": 165,
+        "opacity": 0.19
+      },
+      "source": "https://pattern.monster/circles-17",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "circles-2",
+      "title": "Circles - 2",
+      "tags": [
+        "circles"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.101,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/circles-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "circles-20",
+      "title": "Circles - 20",
+      "tags": [
+        "circles"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 35.0,
+        "height": 35.0
+      },
+      "geometry": {
+        "ink": 0.453,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 187,
+        "opacity": 0.21
+      },
+      "source": "https://pattern.monster/circles-20",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "circles-22",
+      "title": "Circles - 22",
+      "tags": [
+        "circles"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 64.0,
+        "height": 64.0
+      },
+      "geometry": {
+        "ink": 0.225,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 341,
+        "opacity": 0.27
+      },
+      "source": "https://pattern.monster/circles-22",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "circles-3",
+      "title": "Circles - 3",
+      "tags": [
+        "circles"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 20.0,
+        "height": 20.0
+      },
+      "geometry": {
+        "ink": 0.086,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/circles-3",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "circles-4",
+      "title": "Circles - 4",
+      "tags": [
+        "circles"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.051,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/circles-4",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "circles-5",
+      "title": "Circles - 5",
+      "tags": [
+        "circles"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 25.0,
+        "height": 25.0
+      },
+      "geometry": {
+        "ink": 0.323,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 133,
+        "opacity": 0.24
+      },
+      "source": "https://pattern.monster/circles-5",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "circles-6",
+      "title": "Circles - 6",
+      "tags": [
+        "circles"
+      ],
+      "mode": "stroke",
+      "colors": 3,
+      "tile": {
+        "width": 25.0,
+        "height": 25.0
+      },
+      "geometry": {
+        "ink": 0.169,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 133,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/circles-6",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "circles-7",
+      "title": "Circles - 7",
+      "tags": [
+        "circles"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 60.0,
+        "height": 60.0
+      },
+      "geometry": {
+        "ink": 0.085,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 320,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/circles-7",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "circles-8",
+      "title": "Circles - 8",
+      "tags": [
+        "circles"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 150.0,
+        "height": 150.0
+      },
+      "geometry": {
+        "ink": 0.278,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.25
+      },
+      "source": "https://pattern.monster/circles-8",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "circles-9",
+      "title": "Circles - 9",
+      "tags": [
+        "circles"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 65.0,
+        "height": 65.0
+      },
+      "geometry": {
+        "ink": 0.562,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 347,
+        "opacity": 0.19
+      },
+      "source": "https://pattern.monster/circles-9",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "circles-and-diamonds",
+      "title": "Circles & Diamonds",
+      "tags": [
+        "squares & diamonds"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 34.0,
+        "height": 42.0
+      },
+      "geometry": {
+        "ink": 0.675,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 181,
+        "opacity": 0.16
+      },
+      "source": "https://pattern.monster/circles-and-diamonds",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "concentric-circles-1",
+      "title": "Concentric Circles - 1",
+      "tags": [
+        "concentric circles"
+      ],
+      "mode": "stroke-join",
+      "colors": 3,
+      "tile": {
+        "width": 48.0,
+        "height": 48.0
+      },
+      "geometry": {
+        "ink": 0.054,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 256,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/concentric-circles-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "concentric-circles-2",
+      "title": "Concentric Circles - 2",
+      "tags": [
+        "concentric circles"
+      ],
+      "mode": "stroke-join",
+      "colors": 3,
+      "tile": {
+        "width": 36.0,
+        "height": 36.0
+      },
+      "geometry": {
+        "ink": 0.151,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 192,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/concentric-circles-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "concentric-circles-3",
+      "title": "Concentric Circles - 3",
+      "tags": [
+        "concentric circles"
+      ],
+      "mode": "stroke-join",
+      "colors": 3,
+      "tile": {
+        "width": 46.5,
+        "height": 46.5
+      },
+      "geometry": {
+        "ink": 0.152,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 248,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/concentric-circles-3",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "concentric-circles-4",
+      "title": "Concentric Circles - 4",
+      "tags": [
+        "concentric circles"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 120.0,
+        "height": 69.336
+      },
+      "geometry": {
+        "ink": 0.656,
+        "seam_ratio": 1.077,
+        "seam_step": 0.1602
+      },
+      "defaults": {
+        "scale": 370,
+        "opacity": 0.16
+      },
+      "source": "https://pattern.monster/concentric-circles-4",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "concentric-circles-5",
+      "title": "Concentric Circles - 5",
+      "tags": [
+        "concentric circles"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.568,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.18
+      },
+      "source": "https://pattern.monster/concentric-circles-5",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "concentric-circles-6",
+      "title": "Concentric Circles - 6",
+      "tags": [
+        "concentric circles"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 90.0,
+        "height": 90.0
+      },
+      "geometry": {
+        "ink": 0.785,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 480,
+        "opacity": 0.13
+      },
+      "source": "https://pattern.monster/concentric-circles-6",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "cross-section",
+      "title": "Cross Section",
+      "tags": [
+        "cross section",
+        "lines"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 20.0,
+        "height": 20.0
+      },
+      "geometry": {
+        "ink": 0.106,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/cross-section",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "cubes-1",
+      "title": "Cubes - 1",
+      "tags": [
+        "cubes",
+        "squares",
+        "lines"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 60.0,
+        "height": 60.0
+      },
+      "geometry": {
+        "ink": 0.226,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 320,
+        "opacity": 0.27
+      },
+      "source": "https://pattern.monster/cubes-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "cubes-2",
+      "title": "Cubes - 2",
+      "tags": [
+        "cubes",
+        "squares",
+        "lines"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 60.0,
+        "height": 60.0
+      },
+      "geometry": {
+        "ink": 0.166,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 320,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/cubes-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "cubes-3",
+      "title": "Cubes - 3",
+      "tags": [
+        "cubes",
+        "squares",
+        "lines"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 60.0,
+        "height": 60.0
+      },
+      "geometry": {
+        "ink": 0.161,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 320,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/cubes-3",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "diamonds-1",
+      "title": "Diamonds - 1",
+      "tags": [
+        "diamonds",
+        "rhombus"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.106,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/diamonds-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "diamonds-10",
+      "title": "Diamonds - 10",
+      "tags": [
+        "diamonds",
+        "rhombus",
+        "triangles"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 40.0,
+        "height": 79.392
+      },
+      "geometry": {
+        "ink": 0.17,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/diamonds-10",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "diamonds-11",
+      "title": "Diamonds - 11",
+      "tags": [
+        "diamonds",
+        "rhombus",
+        "triangles"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 30.0,
+        "height": 65.912
+      },
+      "geometry": {
+        "ink": 0.139,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 160,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/diamonds-11",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "diamonds-12",
+      "title": "Diamonds - 12",
+      "tags": [
+        "diamonds",
+        "rhombus",
+        "triangles"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 20.0,
+        "height": 43.941
+      },
+      "geometry": {
+        "ink": 0.166,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/diamonds-12",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "diamonds-13",
+      "title": "Diamonds - 13",
+      "tags": [
+        "diamonds",
+        "rhombus",
+        "triangles",
+        "squares"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 72.0,
+        "height": 43.875
+      },
+      "geometry": {
+        "ink": 0.131,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 234,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/diamonds-13",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "diamonds-14",
+      "title": "Diamonds - 14",
+      "tags": [
+        "diamonds",
+        "rhombus",
+        "squares"
+      ],
+      "mode": "stroke-join",
+      "colors": 2,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.075,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/diamonds-14",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "diamonds-15",
+      "title": "Diamonds - 15",
+      "tags": [
+        "diamonds",
+        "rhombus"
+      ],
+      "mode": "stroke-join",
+      "colors": 2,
+      "tile": {
+        "width": 80.0,
+        "height": 167.624
+      },
+      "geometry": {
+        "ink": 0.156,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 427,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/diamonds-15",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "diamonds-2",
+      "title": "Diamonds - 2",
+      "tags": [
+        "diamonds",
+        "rhombus"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 50.0,
+        "height": 100.0
+      },
+      "geometry": {
+        "ink": 0.508,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.2
+      },
+      "source": "https://pattern.monster/diamonds-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "diamonds-3",
+      "title": "Diamonds - 3",
+      "tags": [
+        "diamonds",
+        "rhombus"
+      ],
+      "mode": "stroke-join",
+      "colors": 2,
+      "tile": {
+        "width": 32.0,
+        "height": 32.0
+      },
+      "geometry": {
+        "ink": 0.232,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 171,
+        "opacity": 0.26
+      },
+      "source": "https://pattern.monster/diamonds-3",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "diamonds-4",
+      "title": "Diamonds - 4",
+      "tags": [
+        "diamonds",
+        "rhombus",
+        "triangles"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 21.0,
+        "height": 48.0
+      },
+      "geometry": {
+        "ink": 0.227,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.27
+      },
+      "source": "https://pattern.monster/diamonds-4",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "diamonds-5",
+      "title": "Diamonds - 5",
+      "tags": [
+        "diamonds",
+        "rhombus",
+        "triangles"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 75.0,
+        "height": 66.309
+      },
+      "geometry": {
+        "ink": 0.489,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 354,
+        "opacity": 0.2
+      },
+      "source": "https://pattern.monster/diamonds-5",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "diamonds-6",
+      "title": "Diamonds - 6",
+      "tags": [
+        "diamonds",
+        "rhombus",
+        "triangles"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.826,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.12
+      },
+      "source": "https://pattern.monster/diamonds-6",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "diamonds-7",
+      "title": "Diamonds - 7",
+      "tags": [
+        "diamonds",
+        "rhombus",
+        "triangles"
+      ],
+      "mode": "stroke-join",
+      "colors": 2,
+      "tile": {
+        "width": 15.3,
+        "height": 31.947
+      },
+      "geometry": {
+        "ink": 0.159,
+        "seam_ratio": 1.369,
+        "seam_step": 0.0195
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/diamonds-7",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "diamonds-8",
+      "title": "Diamonds - 8",
+      "tags": [
+        "diamonds",
+        "rhombus",
+        "triangles"
+      ],
+      "mode": "stroke-join",
+      "colors": 2,
+      "tile": {
+        "width": 35.783,
+        "height": 83.523
+      },
+      "geometry": {
+        "ink": 0.272,
+        "seam_ratio": 1.055,
+        "seam_step": 0.0547
+      },
+      "defaults": {
+        "scale": 191,
+        "opacity": 0.25
+      },
+      "source": "https://pattern.monster/diamonds-8",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "diamonds-9",
+      "title": "Diamonds - 9",
+      "tags": [
+        "diamonds",
+        "rhombus",
+        "triangles"
+      ],
+      "mode": "stroke-join",
+      "colors": 2,
+      "tile": {
+        "width": 86.602,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.219,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.27
+      },
+      "source": "https://pattern.monster/diamonds-9",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "doodle-1",
+      "title": "Doodle Pattern - 1",
+      "tags": [
+        "doodle pattern"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 100.0,
+        "height": 100.0
+      },
+      "geometry": {
+        "ink": 0.206,
+        "seam_ratio": 0.28,
+        "seam_step": 0.0078
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.27
+      },
+      "source": "https://pattern.monster/doodle-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "doodle-2",
+      "title": "Doodle Pattern - 2",
+      "tags": [
+        "doodle pattern"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 100.0,
+        "height": 100.0
+      },
+      "geometry": {
+        "ink": 0.11,
+        "seam_ratio": 1.052,
+        "seam_step": 0.0352
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/doodle-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "double-bubble-1",
+      "title": "Double Bubble - 1",
+      "tags": [
+        "double bubbles"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 60.0,
+        "height": 60.0
+      },
+      "geometry": {
+        "ink": 0.479,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 320,
+        "opacity": 0.2
+      },
+      "source": "https://pattern.monster/double-bubble-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "double-bubble-2",
+      "title": "Double Bubble - 2",
+      "tags": [
+        "double bubbles"
+      ],
+      "mode": "stroke",
+      "colors": 3,
+      "tile": {
+        "width": 60.0,
+        "height": 60.0
+      },
+      "geometry": {
+        "ink": 0.145,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 320,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/double-bubble-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "double-bubble-4",
+      "title": "Double Bubble - 4",
+      "tags": [
+        "double bubbles"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 30.0,
+        "height": 30.0
+      },
+      "geometry": {
+        "ink": 0.16,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 160,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/double-bubble-4",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "egyptian-1",
+      "title": "Egyptian Pattern - 1",
+      "tags": [
+        "egyptian pattern",
+        "ethnic",
+        "tribal",
+        "country",
+        "hexagons"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.748,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.14
+      },
+      "source": "https://pattern.monster/egyptian-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "egyptian-2",
+      "title": "Egyptian Pattern - 2",
+      "tags": [
+        "egyptian pattern",
+        "ethnic",
+        "tribal",
+        "country",
+        "circles",
+        "diamonds"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 60.0,
+        "height": 60.0
+      },
+      "geometry": {
+        "ink": 0.683,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 320,
+        "opacity": 0.16
+      },
+      "source": "https://pattern.monster/egyptian-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "egyptian-3",
+      "title": "Egyptian Pattern - 3",
+      "tags": [
+        "egyptian pattern",
+        "ethnic",
+        "tribal",
+        "country",
+        "hexagons"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.664,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.16
+      },
+      "source": "https://pattern.monster/egyptian-3",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "egyptian-6",
+      "title": "Egyptian Pattern - 6",
+      "tags": [
+        "egyptian pattern",
+        "ethnic",
+        "tribal",
+        "country",
+        "diamonds",
+        "rhombus",
+        "squares"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.841,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.12
+      },
+      "source": "https://pattern.monster/egyptian-6",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "ethnic-pattern-1",
+      "title": "Ethnic Pattern - 1",
+      "tags": [
+        "ethnic pattern",
+        "tribal"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.334,
+        "seam_ratio": 0.114,
+        "seam_step": 0.0039
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.24
+      },
+      "source": "https://pattern.monster/ethnic-pattern-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "ethnic-pattern-2",
+      "title": "Ethnic Pattern - 2",
+      "tags": [
+        "ethnic pattern",
+        "tribal"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.387,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.23
+      },
+      "source": "https://pattern.monster/ethnic-pattern-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "ethnic-pattern-3",
+      "title": "Ethnic Pattern - 3",
+      "tags": [
+        "ethnic pattern",
+        "tribal"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 80.0,
+        "height": 80.0
+      },
+      "geometry": {
+        "ink": 0.334,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 427,
+        "opacity": 0.24
+      },
+      "source": "https://pattern.monster/ethnic-pattern-3",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "eyes-1",
+      "title": "Eyes - 1",
+      "tags": [
+        "eyes",
+        "curves"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.129,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/eyes-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "eyes-2",
+      "title": "Eyes - 2",
+      "tags": [
+        "eyes",
+        "curves"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.507,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.2
+      },
+      "source": "https://pattern.monster/eyes-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "eyes-3",
+      "title": "Eyes - 3",
+      "tags": [
+        "eyes",
+        "curves"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.068,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/eyes-3",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "eyes-4",
+      "title": "Eyes - 4",
+      "tags": [
+        "eyes",
+        "curves"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.516,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.2
+      },
+      "source": "https://pattern.monster/eyes-4",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "flower-1",
+      "title": "Flower - 1",
+      "tags": [
+        "flower",
+        "floral"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 20.0,
+        "height": 20.0
+      },
+      "geometry": {
+        "ink": 0.447,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.21
+      },
+      "source": "https://pattern.monster/flower-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "flower-2",
+      "title": "Flower - 2",
+      "tags": [
+        "flower",
+        "floral"
+      ],
+      "mode": "stroke",
+      "colors": 3,
+      "tile": {
+        "width": 20.0,
+        "height": 20.0
+      },
+      "geometry": {
+        "ink": 0.289,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.25
+      },
+      "source": "https://pattern.monster/flower-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "flower-3",
+      "title": "Flower - 3",
+      "tags": [
+        "flower",
+        "floral"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.153,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/flower-3",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "flower-4",
+      "title": "Flower - 4",
+      "tags": [
+        "flower",
+        "floral"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.213,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.27
+      },
+      "source": "https://pattern.monster/flower-4",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "flower-5",
+      "title": "Flower - 5",
+      "tags": [
+        "flower",
+        "floral"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.284,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.25
+      },
+      "source": "https://pattern.monster/flower-5",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "flower-6",
+      "title": "Flower - 6",
+      "tags": [
+        "flower",
+        "floral"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 30.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.517,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 160,
+        "opacity": 0.2
+      },
+      "source": "https://pattern.monster/flower-6",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "flower-7",
+      "title": "Flower - 7",
+      "tags": [
+        "flower",
+        "floral"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.272,
+        "seam_ratio": 0.114,
+        "seam_step": 0.0039
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.25
+      },
+      "source": "https://pattern.monster/flower-7",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "geometric-1",
+      "title": "Geometric Pattern - 1",
+      "tags": [
+        "geometric",
+        "triangles",
+        "hexagon",
+        "diamond",
+        "rhombus"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 97.5,
+        "height": 49.15
+      },
+      "geometry": {
+        "ink": 0.413,
+        "seam_ratio": 0.498,
+        "seam_step": 0.0352
+      },
+      "defaults": {
+        "scale": 262,
+        "opacity": 0.22
+      },
+      "source": "https://pattern.monster/geometric-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "geometric-10",
+      "title": "Geometric Pattern - 10",
+      "tags": [
+        "geometric"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 100.0,
+        "height": 100.0
+      },
+      "geometry": {
+        "ink": 0.629,
+        "seam_ratio": 0.846,
+        "seam_step": 0.1211
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.17
+      },
+      "source": "https://pattern.monster/geometric-10",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "geometric-2",
+      "title": "Geometric Pattern - 2",
+      "tags": [
+        "geometric"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 180.0,
+        "height": 45.0
+      },
+      "geometry": {
+        "ink": 0.531,
+        "seam_ratio": 0.761,
+        "seam_step": 0.0469
+      },
+      "defaults": {
+        "scale": 240,
+        "opacity": 0.19
+      },
+      "source": "https://pattern.monster/geometric-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "geometric-3",
+      "title": "Geometric Pattern - 3",
+      "tags": [
+        "geometric"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 90.0,
+        "height": 45.0
+      },
+      "geometry": {
+        "ink": 0.548,
+        "seam_ratio": 0.807,
+        "seam_step": 0.0312
+      },
+      "defaults": {
+        "scale": 240,
+        "opacity": 0.19
+      },
+      "source": "https://pattern.monster/geometric-3",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "geometric-4",
+      "title": "Geometric Pattern - 4",
+      "tags": [
+        "geometric"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 100.0,
+        "height": 100.0
+      },
+      "geometry": {
+        "ink": 0.38,
+        "seam_ratio": 0.735,
+        "seam_step": 0.0781
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.23
+      },
+      "source": "https://pattern.monster/geometric-4",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "geometric-5",
+      "title": "Geometric Pattern - 5",
+      "tags": [
+        "geometric"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 116.75,
+        "height": 120.0
+      },
+      "geometry": {
+        "ink": 0.573,
+        "seam_ratio": 0.199,
+        "seam_step": 0.0273
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.18
+      },
+      "source": "https://pattern.monster/geometric-5",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "geometric-7",
+      "title": "Geometric Pattern - 7",
+      "tags": [
+        "geometric"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 100.0,
+        "height": 100.0
+      },
+      "geometry": {
+        "ink": 0.482,
+        "seam_ratio": 0.301,
+        "seam_step": 0.0156
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.2
+      },
+      "source": "https://pattern.monster/geometric-7",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "geometric-8",
+      "title": "Geometric Pattern - 8",
+      "tags": [
+        "geometric"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 50.0,
+        "height": 50.415
+      },
+      "geometry": {
+        "ink": 0.603,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.18
+      },
+      "source": "https://pattern.monster/geometric-8",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "geometric-9",
+      "title": "Geometric Pattern - 9",
+      "tags": [
+        "geometric"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 100.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.625,
+        "seam_ratio": 0.711,
+        "seam_step": 0.0664
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.17
+      },
+      "source": "https://pattern.monster/geometric-9",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "greek-key",
+      "title": "Greek Key",
+      "tags": [
+        "greek key",
+        "country"
+      ],
+      "mode": "stroke-join",
+      "colors": 2,
+      "tile": {
+        "width": 62.0,
+        "height": 68.0
+      },
+      "geometry": {
+        "ink": 0.187,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 331,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/greek-key",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "halloween-1",
+      "title": "Halloween Pattern - 1",
+      "tags": [
+        "halloween",
+        "bats"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 150.0,
+        "height": 150.0
+      },
+      "geometry": {
+        "ink": 0.328,
+        "seam_ratio": 0.542,
+        "seam_step": 0.0273
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.24
+      },
+      "source": "https://pattern.monster/halloween-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "halloween-2",
+      "title": "Halloween Pattern - 2",
+      "tags": [
+        "halloween",
+        "bats",
+        "skull"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 150.0,
+        "height": 150.0
+      },
+      "geometry": {
+        "ink": 0.492,
+        "seam_ratio": 0.765,
+        "seam_step": 0.0312
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.2
+      },
+      "source": "https://pattern.monster/halloween-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "halloween-3",
+      "title": "Halloween Pattern - 3",
+      "tags": [
+        "halloween",
+        "pumpkin"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 100.0,
+        "height": 100.0
+      },
+      "geometry": {
+        "ink": 0.281,
+        "seam_ratio": 0.62,
+        "seam_step": 0.0078
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.25
+      },
+      "source": "https://pattern.monster/halloween-3",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "halloween-4",
+      "title": "Halloween Pattern - 4",
+      "tags": [
+        "halloween",
+        "candy",
+        "trick",
+        "treat"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 150.0,
+        "height": 150.0
+      },
+      "geometry": {
+        "ink": 0.207,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.27
+      },
+      "source": "https://pattern.monster/halloween-4",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "halloween-5",
+      "title": "Halloween Pattern - 5",
+      "tags": [
+        "halloween",
+        "pumpkin"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 75.0,
+        "height": 100.0
+      },
+      "geometry": {
+        "ink": 0.374,
+        "seam_ratio": 0.625,
+        "seam_step": 0.0156
+      },
+      "defaults": {
+        "scale": 400,
+        "opacity": 0.23
+      },
+      "source": "https://pattern.monster/halloween-5",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "halloween-6",
+      "title": "Halloween Pattern - 6",
+      "tags": [
+        "halloween",
+        "pumpkin"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 60.0,
+        "height": 80.0
+      },
+      "geometry": {
+        "ink": 0.259,
+        "seam_ratio": 0.603,
+        "seam_step": 0.0039
+      },
+      "defaults": {
+        "scale": 320,
+        "opacity": 0.26
+      },
+      "source": "https://pattern.monster/halloween-6",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "herringbone-1",
+      "title": "Herringbone - 1",
+      "tags": [
+        "herringbone",
+        "lines"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 40.0,
+        "height": 20.0
+      },
+      "geometry": {
+        "ink": 0.187,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/herringbone-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "herringbone-2",
+      "title": "Herringbone - 2",
+      "tags": [
+        "herringbone",
+        "lines"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 20.0,
+        "height": 20.0
+      },
+      "geometry": {
+        "ink": 0.242,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.26
+      },
+      "source": "https://pattern.monster/herringbone-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "herringbone-7",
+      "title": "Herringbone - 7",
+      "tags": [
+        "herringbone",
+        "lines"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.18,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/herringbone-7",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "herringbone-8",
+      "title": "Herringbone - 8",
+      "tags": [
+        "herringbone",
+        "lines"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.18,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/herringbone-8",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "hexagon-1",
+      "title": "Hexagon - 1",
+      "tags": [
+        "hexagon"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 29.0,
+        "height": 50.115
+      },
+      "geometry": {
+        "ink": 0.088,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 155,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/hexagon-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "hexagon-10",
+      "title": "Hexagon - 10",
+      "tags": [
+        "hexagon",
+        "triangles"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 69.3,
+        "height": 46.8
+      },
+      "geometry": {
+        "ink": 0.414,
+        "seam_ratio": 1.026,
+        "seam_step": 0.0156
+      },
+      "defaults": {
+        "scale": 250,
+        "opacity": 0.22
+      },
+      "source": "https://pattern.monster/hexagon-10",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "hexagon-11",
+      "title": "Hexagon - 11",
+      "tags": [
+        "hexagon",
+        "triangles"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 94.4,
+        "height": 51.6
+      },
+      "geometry": {
+        "ink": 0.576,
+        "seam_ratio": 0.352,
+        "seam_step": 0.0195
+      },
+      "defaults": {
+        "scale": 275,
+        "opacity": 0.18
+      },
+      "source": "https://pattern.monster/hexagon-11",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "hexagon-2",
+      "title": "Hexagon - 2",
+      "tags": [
+        "hexagon"
+      ],
+      "mode": "stroke-join",
+      "colors": 2,
+      "tile": {
+        "width": 29.0,
+        "height": 50.115
+      },
+      "geometry": {
+        "ink": 0.205,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 155,
+        "opacity": 0.27
+      },
+      "source": "https://pattern.monster/hexagon-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "hexagon-3",
+      "title": "Hexagon - 3",
+      "tags": [
+        "hexagon"
+      ],
+      "mode": "stroke-join",
+      "colors": 2,
+      "tile": {
+        "width": 29.0,
+        "height": 50.115
+      },
+      "geometry": {
+        "ink": 0.27,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 155,
+        "opacity": 0.26
+      },
+      "source": "https://pattern.monster/hexagon-3",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "hexagon-4",
+      "title": "Hexagon - 4",
+      "tags": [
+        "hexagon"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 58.0,
+        "height": 66.981
+      },
+      "geometry": {
+        "ink": 0.76,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 309,
+        "opacity": 0.14
+      },
+      "source": "https://pattern.monster/hexagon-4",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "hexagon-5",
+      "title": "Hexagon - 5",
+      "tags": [
+        "hexagon"
+      ],
+      "mode": "stroke-join",
+      "colors": 2,
+      "tile": {
+        "width": 40.0,
+        "height": 59.428
+      },
+      "geometry": {
+        "ink": 0.128,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/hexagon-5",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "hexagon-6",
+      "title": "Hexagon - 6",
+      "tags": [
+        "hexagon",
+        "triangles"
+      ],
+      "mode": "stroke-join",
+      "colors": 2,
+      "tile": {
+        "width": 58.0,
+        "height": 100.23
+      },
+      "geometry": {
+        "ink": 0.296,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 309,
+        "opacity": 0.25
+      },
+      "source": "https://pattern.monster/hexagon-6",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "hexagon-7",
+      "title": "Hexagon - 7",
+      "tags": [
+        "hexagon",
+        "triangles"
+      ],
+      "mode": "stroke-join",
+      "colors": 2,
+      "tile": {
+        "width": 58.0,
+        "height": 100.23
+      },
+      "geometry": {
+        "ink": 0.294,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 309,
+        "opacity": 0.25
+      },
+      "source": "https://pattern.monster/hexagon-7",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "hexagon-8",
+      "title": "Hexagon - 8",
+      "tags": [
+        "hexagon",
+        "triangles"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 50.41,
+        "height": 87.0
+      },
+      "geometry": {
+        "ink": 0.232,
+        "seam_ratio": 0.413,
+        "seam_step": 0.0156
+      },
+      "defaults": {
+        "scale": 269,
+        "opacity": 0.26
+      },
+      "source": "https://pattern.monster/hexagon-8",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "hexagon-9",
+      "title": "Hexagon - 9",
+      "tags": [
+        "hexagon",
+        "triangles"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 73.612,
+        "height": 85.0
+      },
+      "geometry": {
+        "ink": 0.79,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 393,
+        "opacity": 0.13
+      },
+      "source": "https://pattern.monster/hexagon-9",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "interlocked-hexagons-1",
+      "title": "Interlocked Hexagons - 1",
+      "tags": [
+        "hexagons",
+        "triangles"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 100.0,
+        "height": 57.76
+      },
+      "geometry": {
+        "ink": 0.245,
+        "seam_ratio": 0.472,
+        "seam_step": 0.0234
+      },
+      "defaults": {
+        "scale": 308,
+        "opacity": 0.26
+      },
+      "source": "https://pattern.monster/interlocked-hexagons-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "interlocked-hexagons-2",
+      "title": "Interlocked Hexagons - 2",
+      "tags": [
+        "hexagons",
+        "triangles"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 100.0,
+        "height": 173.21
+      },
+      "geometry": {
+        "ink": 0.565,
+        "seam_ratio": 1.148,
+        "seam_step": 0.0625
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.18
+      },
+      "source": "https://pattern.monster/interlocked-hexagons-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "inverted-triangles",
+      "title": "Inverted Triangles",
+      "tags": [
+        "inverted triangles"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 16.5,
+        "height": 32.877
+      },
+      "geometry": {
+        "ink": 0.268,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.26
+      },
+      "source": "https://pattern.monster/inverted-triangles",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "japanese-pattern-1",
+      "title": "Japanese Pattern - 1",
+      "tags": [
+        "japanese pattern",
+        "country",
+        "hexagon"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 69.283,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.187,
+        "seam_ratio": 0.549,
+        "seam_step": 0.0234
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/japanese-pattern-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "japanese-pattern-2",
+      "title": "Japanese Pattern - 2",
+      "tags": [
+        "japanese pattern",
+        "country",
+        "hexagon"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 40.0,
+        "height": 69.282
+      },
+      "geometry": {
+        "ink": 0.24,
+        "seam_ratio": 0.104,
+        "seam_step": 0.0039
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.26
+      },
+      "source": "https://pattern.monster/japanese-pattern-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "japanese-pattern-3",
+      "title": "Japanese Pattern - 3",
+      "tags": [
+        "japanese pattern",
+        "country",
+        "hexagon"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 69.141,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.124,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/japanese-pattern-3",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "japanese-pattern-4",
+      "title": "Japanese Pattern - 4",
+      "tags": [
+        "japanese pattern",
+        "country",
+        "hexagon"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 69.282,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.218,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.27
+      },
+      "source": "https://pattern.monster/japanese-pattern-4",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "japanese-pattern-5",
+      "title": "Japanese Pattern - 5",
+      "tags": [
+        "japanese pattern",
+        "country",
+        "waves"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 34.129,
+        "height": 45.0
+      },
+      "geometry": {
+        "ink": 0.622,
+        "seam_ratio": 0.652,
+        "seam_step": 0.0039
+      },
+      "defaults": {
+        "scale": 182,
+        "opacity": 0.17
+      },
+      "source": "https://pattern.monster/japanese-pattern-5",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "japanese-pattern-6",
+      "title": "Japanese Pattern - 6",
+      "tags": [
+        "japanese pattern",
+        "country",
+        "hexagon"
+      ],
+      "mode": "stroke-join",
+      "colors": 2,
+      "tile": {
+        "width": 50.222,
+        "height": 29.003
+      },
+      "geometry": {
+        "ink": 0.319,
+        "seam_ratio": 1.191,
+        "seam_step": 0.0703
+      },
+      "defaults": {
+        "scale": 155,
+        "opacity": 0.24
+      },
+      "source": "https://pattern.monster/japanese-pattern-6",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "japanese-pattern-8",
+      "title": "Japanese Pattern - 8",
+      "tags": [
+        "japanese pattern",
+        "country",
+        "sashiko"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 50.0,
+        "height": 33.333
+      },
+      "geometry": {
+        "ink": 0.033,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 178,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/japanese-pattern-8",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "jigsaw",
+      "title": "Jigsaw",
+      "tags": [
+        "jigsaw",
+        "puzzle"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 160.0,
+        "height": 160.0
+      },
+      "geometry": {
+        "ink": 0.067,
+        "seam_ratio": 0.128,
+        "seam_step": 0.0039
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/jigsaw",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "lanterns-1",
+      "title": "Lanterns",
+      "tags": [
+        "lanterns",
+        "circles"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 75.0,
+        "height": 74.82
+      },
+      "geometry": {
+        "ink": 0.242,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 399,
+        "opacity": 0.26
+      },
+      "source": "https://pattern.monster/lanterns-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "leaves-1",
+      "title": "Leaves - 1",
+      "tags": [
+        "leaves"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.252,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.26
+      },
+      "source": "https://pattern.monster/leaves-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "leaves-10",
+      "title": "Leaves - 10",
+      "tags": [
+        "leaves"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.351,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.24
+      },
+      "source": "https://pattern.monster/leaves-10",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "leaves-2",
+      "title": "Leaves - 2",
+      "tags": [
+        "leaves"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 20.0,
+        "height": 20.0
+      },
+      "geometry": {
+        "ink": 0.124,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/leaves-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "leaves-3",
+      "title": "Leaves - 3",
+      "tags": [
+        "leaves"
+      ],
+      "mode": "stroke-join",
+      "colors": 3,
+      "tile": {
+        "width": 20.0,
+        "height": 20.0
+      },
+      "geometry": {
+        "ink": 0.206,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.27
+      },
+      "source": "https://pattern.monster/leaves-3",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "leaves-4",
+      "title": "Leaves - 4",
+      "tags": [
+        "leaves"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.33,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.24
+      },
+      "source": "https://pattern.monster/leaves-4",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "leaves-5",
+      "title": "Leaves - 5",
+      "tags": [
+        "leaves"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 44.921,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.674,
+        "seam_ratio": 0.16,
+        "seam_step": 0.0078
+      },
+      "defaults": {
+        "scale": 240,
+        "opacity": 0.16
+      },
+      "source": "https://pattern.monster/leaves-5",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "leaves-6",
+      "title": "Leaves - 6",
+      "tags": [
+        "leaves"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 38.907,
+        "height": 70.0
+      },
+      "geometry": {
+        "ink": 0.499,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 208,
+        "opacity": 0.2
+      },
+      "source": "https://pattern.monster/leaves-6",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "leaves-7",
+      "title": "Leaves - 7",
+      "tags": [
+        "leaves"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.494,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.2
+      },
+      "source": "https://pattern.monster/leaves-7",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "leaves-9",
+      "title": "Leaves - 9",
+      "tags": [
+        "leaves"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 100.0,
+        "height": 100.0
+      },
+      "geometry": {
+        "ink": 0.695,
+        "seam_ratio": 0.623,
+        "seam_step": 0.0234
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.15
+      },
+      "source": "https://pattern.monster/leaves-9",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "lines-1",
+      "title": "Lines - 1",
+      "tags": [
+        "lines"
+      ],
+      "mode": "stroke-join",
+      "colors": 3,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.034,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/lines-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "lines-2",
+      "title": "Lines - 2",
+      "tags": [
+        "lines"
+      ],
+      "mode": "stroke-join",
+      "colors": 3,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.06,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/lines-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "lines-3",
+      "title": "Lines - 3",
+      "tags": [
+        "lines"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.579,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.18
+      },
+      "source": "https://pattern.monster/lines-3",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "lines-4",
+      "title": "Lines - 4",
+      "tags": [
+        "lines"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 52.9,
+        "height": 58.33
+      },
+      "geometry": {
+        "ink": 0.174,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 282,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/lines-4",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "lines-5",
+      "title": "Lines - 5",
+      "tags": [
+        "lines"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 52.9,
+        "height": 58.33
+      },
+      "geometry": {
+        "ink": 0.178,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 282,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/lines-5",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "lines-6",
+      "title": "Lines - 6",
+      "tags": [
+        "lines"
+      ],
+      "mode": "stroke-join",
+      "colors": 2,
+      "tile": {
+        "width": 31.94,
+        "height": 28.5
+      },
+      "geometry": {
+        "ink": 0.178,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 152,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/lines-6",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "memphis-1",
+      "title": "Memphis Pattern - 1",
+      "tags": [
+        "memphis pattern"
+      ],
+      "mode": "stroke-join",
+      "colors": 5,
+      "tile": {
+        "width": 70.0,
+        "height": 70.0
+      },
+      "geometry": {
+        "ink": 0.057,
+        "seam_ratio": 0.733,
+        "seam_step": 0.0117
+      },
+      "defaults": {
+        "scale": 373,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/memphis-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "memphis-2",
+      "title": "Memphis Pattern - 2",
+      "tags": [
+        "memphis pattern"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 100.0,
+        "height": 100.0
+      },
+      "geometry": {
+        "ink": 0.091,
+        "seam_ratio": 1.479,
+        "seam_step": 0.0273
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/memphis-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "memphis-3",
+      "title": "Memphis Pattern - 3",
+      "tags": [
+        "memphis pattern"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 100.0,
+        "height": 100.0
+      },
+      "geometry": {
+        "ink": 0.137,
+        "seam_ratio": 0.392,
+        "seam_step": 0.0078
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/memphis-3",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "memphis-4",
+      "title": "Memphis Pattern - 4",
+      "tags": [
+        "memphis pattern"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 100.0,
+        "height": 100.0
+      },
+      "geometry": {
+        "ink": 0.227,
+        "seam_ratio": 0.614,
+        "seam_step": 0.0117
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.27
+      },
+      "source": "https://pattern.monster/memphis-4",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "memphis-5",
+      "title": "Memphis Pattern - 5",
+      "tags": [
+        "memphis pattern"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 45.0,
+        "height": 110.0
+      },
+      "geometry": {
+        "ink": 0.13,
+        "seam_ratio": 0.538,
+        "seam_step": 0.0078
+      },
+      "defaults": {
+        "scale": 240,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/memphis-5",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "memphis-6",
+      "title": "Memphis Pattern - 6",
+      "tags": [
+        "memphis pattern"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 100.0,
+        "height": 100.0
+      },
+      "geometry": {
+        "ink": 0.317,
+        "seam_ratio": 0.783,
+        "seam_step": 0.0391
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.24
+      },
+      "source": "https://pattern.monster/memphis-6",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "mexican-pattern-1",
+      "title": "Mexican Pattern - 1",
+      "tags": [
+        "mexican pattern"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.294,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.25
+      },
+      "source": "https://pattern.monster/mexican-pattern-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "mexican-pattern-2",
+      "title": "Mexican Pattern - 2",
+      "tags": [
+        "mexican pattern"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.588,
+        "seam_ratio": 0.185,
+        "seam_step": 0.0039
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.18
+      },
+      "source": "https://pattern.monster/mexican-pattern-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "moroccan-1",
+      "title": "Moroccan Pattern - 1",
+      "tags": [
+        "moroccan"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 100.0,
+        "height": 100.0
+      },
+      "geometry": {
+        "ink": 0.233,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.26
+      },
+      "source": "https://pattern.monster/moroccan-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "moroccan-2",
+      "title": "Moroccan Pattern - 2",
+      "tags": [
+        "moroccan"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.604,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.18
+      },
+      "source": "https://pattern.monster/moroccan-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "new-1",
+      "title": "New Pattern - 1",
+      "tags": [
+        "new pattern"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 48.0,
+        "height": 48.0
+      },
+      "geometry": {
+        "ink": 0.349,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 256,
+        "opacity": 0.24
+      },
+      "source": "https://pattern.monster/new-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "new-10",
+      "title": "New Pattern - 10",
+      "tags": [
+        "new pattern"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.581,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.18
+      },
+      "source": "https://pattern.monster/new-10",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "new-11",
+      "title": "New Pattern - 11",
+      "tags": [
+        "new pattern"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.557,
+        "seam_ratio": 0.13,
+        "seam_step": 0.0039
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.19
+      },
+      "source": "https://pattern.monster/new-11",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "new-13",
+      "title": "New Pattern - 13",
+      "tags": [
+        "new pattern"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.418,
+        "seam_ratio": 0.23,
+        "seam_step": 0.0039
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.22
+      },
+      "source": "https://pattern.monster/new-13",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "new-15",
+      "title": "New Pattern - 15",
+      "tags": [
+        "new pattern"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 29.0,
+        "height": 33.487
+      },
+      "geometry": {
+        "ink": 0.114,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 155,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/new-15",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "new-16",
+      "title": "New Pattern - 16",
+      "tags": [
+        "new pattern"
+      ],
+      "mode": "stroke-join",
+      "colors": 2,
+      "tile": {
+        "width": 87.0,
+        "height": 50.232
+      },
+      "geometry": {
+        "ink": 0.118,
+        "seam_ratio": 0.099,
+        "seam_step": 0.0039
+      },
+      "defaults": {
+        "scale": 268,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/new-16",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "new-17",
+      "title": "New Pattern - 17",
+      "tags": [
+        "new pattern"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 20.0,
+        "height": 20.0
+      },
+      "geometry": {
+        "ink": 0.229,
+        "seam_ratio": 1.548,
+        "seam_step": 0.0312
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.27
+      },
+      "source": "https://pattern.monster/new-17",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "new-2",
+      "title": "New Pattern - 2",
+      "tags": [
+        "new pattern"
+      ],
+      "mode": "stroke-join",
+      "colors": 2,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.096,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/new-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "new-3",
+      "title": "New Pattern - 3",
+      "tags": [
+        "new pattern"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.151,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/new-3",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "new-4",
+      "title": "New Pattern - 4",
+      "tags": [
+        "new pattern"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.454,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.21
+      },
+      "source": "https://pattern.monster/new-4",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "new-5",
+      "title": "New Pattern - 5",
+      "tags": [
+        "new pattern"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.517,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.2
+      },
+      "source": "https://pattern.monster/new-5",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "new-6",
+      "title": "New Pattern - 6",
+      "tags": [
+        "new pattern"
+      ],
+      "mode": "stroke-join",
+      "colors": 2,
+      "tile": {
+        "width": 25.0,
+        "height": 25.0
+      },
+      "geometry": {
+        "ink": 0.131,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 133,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/new-6",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "new-7",
+      "title": "New Pattern - 7",
+      "tags": [
+        "new pattern"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 25.0,
+        "height": 25.0
+      },
+      "geometry": {
+        "ink": 0.301,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 133,
+        "opacity": 0.25
+      },
+      "source": "https://pattern.monster/new-7",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "new-8",
+      "title": "New Pattern - 8",
+      "tags": [
+        "new pattern"
+      ],
+      "mode": "stroke-join",
+      "colors": 4,
+      "tile": {
+        "width": 25.0,
+        "height": 25.0
+      },
+      "geometry": {
+        "ink": 0.213,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 133,
+        "opacity": 0.27
+      },
+      "source": "https://pattern.monster/new-8",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "new-9",
+      "title": "New Pattern - 9",
+      "tags": [
+        "new pattern"
+      ],
+      "mode": "stroke-join",
+      "colors": 4,
+      "tile": {
+        "width": 25.0,
+        "height": 25.0
+      },
+      "geometry": {
+        "ink": 0.135,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 133,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/new-9",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "octagons-1",
+      "title": "Octagons - 1",
+      "tags": [
+        "octagons"
+      ],
+      "mode": "stroke-join",
+      "colors": 3,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.1,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/octagons-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "octagons-2",
+      "title": "Octagons - 2",
+      "tags": [
+        "octagons"
+      ],
+      "mode": "stroke-join",
+      "colors": 2,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.125,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/octagons-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "overlapping-hexagons",
+      "title": "Overlapping Hexagons",
+      "tags": [
+        "overlapping hexagons"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 68.0,
+        "height": 61.151
+      },
+      "geometry": {
+        "ink": 0.163,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 326,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/overlapping-hexagons",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "patches",
+      "title": "Patches",
+      "tags": [
+        "patches"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 50.0,
+        "height": 50.011
+      },
+      "geometry": {
+        "ink": 0.417,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.22
+      },
+      "source": "https://pattern.monster/patches",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "pipes",
+      "title": "Pipes",
+      "tags": [
+        "pipes"
+      ],
+      "mode": "stroke-join",
+      "colors": 2,
+      "tile": {
+        "width": 25.0,
+        "height": 25.0
+      },
+      "geometry": {
+        "ink": 0.112,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 133,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/pipes",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "plaid-pattern-5",
+      "title": "Plaid Pattern - 5",
+      "tags": [
+        "plaid pattern",
+        "tartan",
+        "buffalo",
+        "diamonds"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 39.975,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.514,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.2
+      },
+      "source": "https://pattern.monster/plaid-pattern-5",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "plaid-pattern-6",
+      "title": "Plaid Pattern - 6",
+      "tags": [
+        "plaid pattern",
+        "tartan",
+        "buffalo",
+        "diamonds"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 18.88,
+        "height": 37.55
+      },
+      "geometry": {
+        "ink": 0.516,
+        "seam_ratio": 0.946,
+        "seam_step": 0.0117
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.2
+      },
+      "source": "https://pattern.monster/plaid-pattern-6",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "plus-1",
+      "title": "Plus - 1",
+      "tags": [
+        "plus",
+        "cross"
+      ],
+      "mode": "stroke-join",
+      "colors": 2,
+      "tile": {
+        "width": 20.0,
+        "height": 20.0
+      },
+      "geometry": {
+        "ink": 0.076,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/plus-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "plus-2",
+      "title": "Plus - 2",
+      "tags": [
+        "plus",
+        "cross"
+      ],
+      "mode": "stroke-join",
+      "colors": 2,
+      "tile": {
+        "width": 20.0,
+        "height": 20.0
+      },
+      "geometry": {
+        "ink": 0.07,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/plus-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "plus-3",
+      "title": "Plus - 3",
+      "tags": [
+        "plus",
+        "cross"
+      ],
+      "mode": "stroke-join",
+      "colors": 3,
+      "tile": {
+        "width": 32.0,
+        "height": 32.0
+      },
+      "geometry": {
+        "ink": 0.054,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 171,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/plus-3",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "plus-4",
+      "title": "Plus - 4",
+      "tags": [
+        "plus",
+        "cross"
+      ],
+      "mode": "stroke-join",
+      "colors": 3,
+      "tile": {
+        "width": 32.0,
+        "height": 32.0
+      },
+      "geometry": {
+        "ink": 0.058,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 171,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/plus-4",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "plus-5",
+      "title": "Plus - 5",
+      "tags": [
+        "plus",
+        "cross"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.58,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.18
+      },
+      "source": "https://pattern.monster/plus-5",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "plus-6",
+      "title": "Plus - 6",
+      "tags": [
+        "plus",
+        "cross"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 37.1,
+        "height": 37.1
+      },
+      "geometry": {
+        "ink": 0.426,
+        "seam_ratio": 0.19,
+        "seam_step": 0.0039
+      },
+      "defaults": {
+        "scale": 198,
+        "opacity": 0.22
+      },
+      "source": "https://pattern.monster/plus-6",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "railroad",
+      "title": "Railroad",
+      "tags": [
+        "railroad",
+        "lines"
+      ],
+      "mode": "stroke-join",
+      "colors": 2,
+      "tile": {
+        "width": 30.0,
+        "height": 30.0
+      },
+      "geometry": {
+        "ink": 0.131,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 160,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/railroad",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "rectangles-and-squares-1",
+      "title": "Rectangles & Squares - 1",
+      "tags": [
+        "rectangles & squares"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 60.0,
+        "height": 60.0
+      },
+      "geometry": {
+        "ink": 0.154,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 320,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/rectangles-and-squares-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "rope-1",
+      "title": "Rope",
+      "tags": [
+        "rope",
+        "geometric"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 80.0,
+        "height": 79.75
+      },
+      "geometry": {
+        "ink": 0.249,
+        "seam_ratio": 0.498,
+        "seam_step": 0.0234
+      },
+      "defaults": {
+        "scale": 425,
+        "opacity": 0.26
+      },
+      "source": "https://pattern.monster/rope-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "santa-claus",
+      "title": "Santa Claus",
+      "tags": [
+        "christmas",
+        "holidays",
+        "winter",
+        "santaclaus"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 36.92,
+        "height": 45.0
+      },
+      "geometry": {
+        "ink": 0.221,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 197,
+        "opacity": 0.27
+      },
+      "source": "https://pattern.monster/santa-claus",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "scales-1",
+      "title": "Scales - 1",
+      "tags": [
+        "scales",
+        "clouds",
+        "fish"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 20.0,
+        "height": 20.0
+      },
+      "geometry": {
+        "ink": 0.157,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/scales-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "scales-2",
+      "title": "Scales - 2",
+      "tags": [
+        "scales",
+        "clouds",
+        "fish"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 20.0,
+        "height": 20.0
+      },
+      "geometry": {
+        "ink": 0.507,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.2
+      },
+      "source": "https://pattern.monster/scales-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "scales-3",
+      "title": "Scales - 3",
+      "tags": [
+        "scales",
+        "clouds",
+        "fish"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 25.0,
+        "height": 13.0
+      },
+      "geometry": {
+        "ink": 0.479,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.2
+      },
+      "source": "https://pattern.monster/scales-3",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "scales-4",
+      "title": "Scales - 4",
+      "tags": [
+        "scales",
+        "clouds",
+        "fish"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 25.0,
+        "height": 13.0
+      },
+      "geometry": {
+        "ink": 0.294,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.25
+      },
+      "source": "https://pattern.monster/scales-4",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "scales-5",
+      "title": "Scales - 5",
+      "tags": [
+        "scales",
+        "clouds",
+        "fish"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 100.0,
+        "height": 100.0
+      },
+      "geometry": {
+        "ink": 0.408,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.22
+      },
+      "source": "https://pattern.monster/scales-5",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "scales-6",
+      "title": "Scales - 6",
+      "tags": [
+        "scales",
+        "clouds",
+        "fish"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 79.508,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.587,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.18
+      },
+      "source": "https://pattern.monster/scales-6",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "scales-7",
+      "title": "Scales - 7",
+      "tags": [
+        "scales",
+        "clouds",
+        "fish"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 75.0,
+        "height": 68.752
+      },
+      "geometry": {
+        "ink": 0.498,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 367,
+        "opacity": 0.2
+      },
+      "source": "https://pattern.monster/scales-7",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "scales-8",
+      "title": "Scales - 8",
+      "tags": [
+        "scales",
+        "clouds",
+        "fish"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 20.0,
+        "height": 20.0
+      },
+      "geometry": {
+        "ink": 0.825,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.12
+      },
+      "source": "https://pattern.monster/scales-8",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "scales-9",
+      "title": "Scales - 9",
+      "tags": [
+        "scales",
+        "clouds",
+        "fish"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 34.116,
+        "height": 21.0
+      },
+      "geometry": {
+        "ink": 0.309,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.25
+      },
+      "source": "https://pattern.monster/scales-9",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "snowflakes-1",
+      "title": "Snowflakes - 1",
+      "tags": [
+        "christmas",
+        "snowflakes",
+        "holidays",
+        "winter",
+        "santaclaus"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 60.0,
+        "height": 60.0
+      },
+      "geometry": {
+        "ink": 0.217,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 320,
+        "opacity": 0.27
+      },
+      "source": "https://pattern.monster/snowflakes-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "songket-1",
+      "title": "Songket Pattern - 1",
+      "tags": [
+        "songket pattern",
+        "malaysia"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 61.125,
+        "height": 63.75
+      },
+      "geometry": {
+        "ink": 0.34,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 326,
+        "opacity": 0.24
+      },
+      "source": "https://pattern.monster/songket-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "sprinkles-1",
+      "title": "Sprinkles - 1",
+      "tags": [
+        "sprinkles"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 75.0,
+        "height": 75.0
+      },
+      "geometry": {
+        "ink": 0.115,
+        "seam_ratio": 0.589,
+        "seam_step": 0.0078
+      },
+      "defaults": {
+        "scale": 400,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/sprinkles-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "squares-1",
+      "title": "Squares - 1",
+      "tags": [
+        "squares"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 150.0,
+        "height": 150.0
+      },
+      "geometry": {
+        "ink": 0.347,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.24
+      },
+      "source": "https://pattern.monster/squares-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "squares-2",
+      "title": "Squares - 2",
+      "tags": [
+        "squares"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 65.0,
+        "height": 65.0
+      },
+      "geometry": {
+        "ink": 0.715,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 347,
+        "opacity": 0.15
+      },
+      "source": "https://pattern.monster/squares-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "squares-3",
+      "title": "Squares - 3",
+      "tags": [
+        "squares",
+        "lines"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.175,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/squares-3",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "squares-4",
+      "title": "Squares - 4",
+      "tags": [
+        "squares",
+        "lines"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 35.0,
+        "height": 31.25
+      },
+      "geometry": {
+        "ink": 0.159,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 167,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/squares-4",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "squares-5",
+      "title": "Squares - 5",
+      "tags": [
+        "squares",
+        "lines"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 39.33,
+        "height": 26.0
+      },
+      "geometry": {
+        "ink": 0.15,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 139,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/squares-5",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "squares-6",
+      "title": "Squares - 6",
+      "tags": [
+        "squares",
+        "lines"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.161,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/squares-6",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "squares-and-circles-3",
+      "title": "Squares & Circles - 3",
+      "tags": [
+        "squares",
+        "circles"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 45.0,
+        "height": 45.0
+      },
+      "geometry": {
+        "ink": 0.313,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 240,
+        "opacity": 0.24
+      },
+      "source": "https://pattern.monster/squares-and-circles-3",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "squiggle-1",
+      "title": "Squiggle",
+      "tags": [
+        "squiggle"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 100.0,
+        "height": 100.0
+      },
+      "geometry": {
+        "ink": 0.15,
+        "seam_ratio": 0.087,
+        "seam_step": 0.0039
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/squiggle-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "stained-glass",
+      "title": "Stained Glass",
+      "tags": [
+        "cubes",
+        "squares",
+        "lines"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 30.0,
+        "height": 30.0
+      },
+      "geometry": {
+        "ink": 0.201,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 160,
+        "opacity": 0.27
+      },
+      "source": "https://pattern.monster/stained-glass",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "stars-1",
+      "title": "Stars - 1",
+      "tags": [
+        "stars"
+      ],
+      "mode": "stroke-join",
+      "colors": 3,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.055,
+        "seam_ratio": 1.393,
+        "seam_step": 0.0117
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/stars-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "stars-2",
+      "title": "Stars - 2",
+      "tags": [
+        "stars"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.055,
+        "seam_ratio": 2.444,
+        "seam_step": 0.0117
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/stars-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "stars-3",
+      "title": "Stars - 3",
+      "tags": [
+        "stars"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 80.0,
+        "height": 80.0
+      },
+      "geometry": {
+        "ink": 0.1,
+        "seam_ratio": 1.288,
+        "seam_step": 0.0156
+      },
+      "defaults": {
+        "scale": 427,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/stars-3",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "stars-4",
+      "title": "Stars - 4",
+      "tags": [
+        "stars"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 80.0,
+        "height": 80.0
+      },
+      "geometry": {
+        "ink": 0.101,
+        "seam_ratio": 1.123,
+        "seam_step": 0.0156
+      },
+      "defaults": {
+        "scale": 427,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/stars-4",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "stars-5",
+      "title": "Stars - 5",
+      "tags": [
+        "stars"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 100.0,
+        "height": 100.0
+      },
+      "geometry": {
+        "ink": 0.174,
+        "seam_ratio": 0.109,
+        "seam_step": 0.0039
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/stars-5",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "stars-6",
+      "title": "Stars - 6",
+      "tags": [
+        "stars"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 100.0,
+        "height": 80.0
+      },
+      "geometry": {
+        "ink": 0.143,
+        "seam_ratio": 0.244,
+        "seam_step": 0.0078
+      },
+      "defaults": {
+        "scale": 427,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/stars-6",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "stars-and-lines-2",
+      "title": "Stars & Lines - 2",
+      "tags": [
+        "stars & lines",
+        "stripes"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 20.0,
+        "height": 35.0
+      },
+      "geometry": {
+        "ink": 0.664,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.16
+      },
+      "source": "https://pattern.monster/stars-and-lines-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "stripes-1",
+      "title": "Stripes - 1",
+      "tags": [
+        "straight lines",
+        "stripes",
+        "lines"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 150.0,
+        "height": 150.0
+      },
+      "geometry": {
+        "ink": 0.691,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.15
+      },
+      "source": "https://pattern.monster/stripes-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "stripes-2",
+      "title": "Stripes - 2",
+      "tags": [
+        "straight lines",
+        "stripes",
+        "lines"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 150.0,
+        "height": 150.0
+      },
+      "geometry": {
+        "ink": 0.887,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.11
+      },
+      "source": "https://pattern.monster/stripes-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "terrazzo-1",
+      "title": "Terrazzo - 1",
+      "tags": [
+        "terrazzo",
+        "mosaic",
+        "tiles"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 200.0,
+        "height": 200.0
+      },
+      "geometry": {
+        "ink": 0.355,
+        "seam_ratio": 1.426,
+        "seam_step": 0.0898
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.23
+      },
+      "source": "https://pattern.monster/terrazzo-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "tiles-1",
+      "title": "Tiles - 1",
+      "tags": [
+        "tiles",
+        "circles"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 45.0,
+        "height": 51.96
+      },
+      "geometry": {
+        "ink": 0.097,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 240,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/tiles-1",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "tiles-2",
+      "title": "Tiles - 2",
+      "tags": [
+        "tiles"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.651,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.16
+      },
+      "source": "https://pattern.monster/tiles-2",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "tiles-3",
+      "title": "Tiles - 3",
+      "tags": [
+        "tiles",
+        "squares"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 50.0,
+        "height": 50.0
+      },
+      "geometry": {
+        "ink": 0.571,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 267,
+        "opacity": 0.18
+      },
+      "source": "https://pattern.monster/tiles-3",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "triangles-10",
+      "title": "Triangles - 10",
+      "tags": [
+        "triangles"
+      ],
+      "mode": "stroke-join",
+      "colors": 2,
+      "tile": {
+        "width": 23.07,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.33,
+        "seam_ratio": 0.29,
+        "seam_step": 0.0078
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.24
+      },
+      "source": "https://pattern.monster/triangles-10",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "triangles-11",
+      "title": "Triangles - 11",
+      "tags": [
+        "triangles"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 100.0,
+        "height": 82.0
+      },
+      "geometry": {
+        "ink": 0.495,
+        "seam_ratio": 1.0,
+        "seam_step": 0.0156
+      },
+      "defaults": {
+        "scale": 437,
+        "opacity": 0.2
+      },
+      "source": "https://pattern.monster/triangles-11",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "triangles-12",
+      "title": "Triangles - 12",
+      "tags": [
+        "triangles"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 200.0,
+        "height": 100.0
+      },
+      "geometry": {
+        "ink": 0.372,
+        "seam_ratio": 1.468,
+        "seam_step": 0.0938
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.23
+      },
+      "source": "https://pattern.monster/triangles-12",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "triangles-14",
+      "title": "Triangles - 14",
+      "tags": [
+        "triangles"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 65.5,
+        "height": 55.2
+      },
+      "geometry": {
+        "ink": 0.717,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 294,
+        "opacity": 0.15
+      },
+      "source": "https://pattern.monster/triangles-14",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "triangles-15",
+      "title": "Triangles - 15",
+      "tags": [
+        "triangles"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 122.75,
+        "height": 125.8
+      },
+      "geometry": {
+        "ink": 0.621,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.17
+      },
+      "source": "https://pattern.monster/triangles-15",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "triangles-16",
+      "title": "Triangles - 16",
+      "tags": [
+        "triangles"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 90.6,
+        "height": 90.6
+      },
+      "geometry": {
+        "ink": 0.441,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 483,
+        "opacity": 0.21
+      },
+      "source": "https://pattern.monster/triangles-16",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "triangles-17",
+      "title": "Triangles - 17",
+      "tags": [
+        "triangles"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 150.0,
+        "height": 130.0
+      },
+      "geometry": {
+        "ink": 0.813,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.12
+      },
+      "source": "https://pattern.monster/triangles-17",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "triangles-18",
+      "title": "Triangles - 18",
+      "tags": [
+        "triangles"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.069,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/triangles-18",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "triangles-19",
+      "title": "Triangles - 19",
+      "tags": [
+        "triangles"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 47.35,
+        "height": 47.8
+      },
+      "geometry": {
+        "ink": 0.161,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 253,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/triangles-19",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "triangles-20",
+      "title": "Triangles - 20",
+      "tags": [
+        "triangles"
+      ],
+      "mode": "stroke-join",
+      "colors": 2,
+      "tile": {
+        "width": 26.65,
+        "height": 16.45
+      },
+      "geometry": {
+        "ink": 0.163,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/triangles-20",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "triangles-21",
+      "title": "Triangles - 21",
+      "tags": [
+        "triangles"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 50.0,
+        "height": 29.442
+      },
+      "geometry": {
+        "ink": 0.156,
+        "seam_ratio": 1.649,
+        "seam_step": 0.0469
+      },
+      "defaults": {
+        "scale": 157,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/triangles-21",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "triangles-22",
+      "title": "Triangles - 22",
+      "tags": [
+        "triangles"
+      ],
+      "mode": "stroke-join",
+      "colors": 3,
+      "tile": {
+        "width": 50.0,
+        "height": 48.0
+      },
+      "geometry": {
+        "ink": 0.078,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 256,
+        "opacity": 0.3
+      },
+      "source": "https://pattern.monster/triangles-22",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "triangles-23",
+      "title": "Triangles - 23",
+      "tags": [
+        "triangles"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 50.0,
+        "height": 48.0
+      },
+      "geometry": {
+        "ink": 0.134,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 256,
+        "opacity": 0.29
+      },
+      "source": "https://pattern.monster/triangles-23",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "triangles-3",
+      "title": "Triangles - 3",
+      "tags": [
+        "triangles"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.508,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.2
+      },
+      "source": "https://pattern.monster/triangles-3",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "triangles-4",
+      "title": "Triangles - 4",
+      "tags": [
+        "triangles"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 20.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.186,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/triangles-4",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "triangles-5",
+      "title": "Triangles - 5",
+      "tags": [
+        "triangles"
+      ],
+      "mode": "stroke-join",
+      "colors": 3,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.211,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.27
+      },
+      "source": "https://pattern.monster/triangles-5",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "triangles-6",
+      "title": "Triangles - 6",
+      "tags": [
+        "triangles"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 40.0,
+        "height": 40.0
+      },
+      "geometry": {
+        "ink": 0.289,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.25
+      },
+      "source": "https://pattern.monster/triangles-6",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "triangles-7",
+      "title": "Triangles - 7",
+      "tags": [
+        "triangles"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 30.0,
+        "height": 30.0
+      },
+      "geometry": {
+        "ink": 0.435,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 160,
+        "opacity": 0.22
+      },
+      "source": "https://pattern.monster/triangles-7",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "triangles-8",
+      "title": "Triangles - 8",
+      "tags": [
+        "triangles"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 40.0,
+        "height": 20.0
+      },
+      "geometry": {
+        "ink": 0.255,
+        "seam_ratio": 2.515,
+        "seam_step": 0.0195
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.26
+      },
+      "source": "https://pattern.monster/triangles-8",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "triangles-9",
+      "title": "Triangles - 9",
+      "tags": [
+        "triangles"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 40.0,
+        "height": 80.0
+      },
+      "geometry": {
+        "ink": 0.514,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.2
+      },
+      "source": "https://pattern.monster/triangles-9",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "tribal-4",
+      "title": "Tribal Pattern - 4",
+      "tags": [
+        "tribal pattern",
+        "greek key",
+        "country"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 88.0,
+        "height": 86.0
+      },
+      "geometry": {
+        "ink": 0.422,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 459,
+        "opacity": 0.22
+      },
+      "source": "https://pattern.monster/tribal-4",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "tribal-5",
+      "title": "Tribal Pattern - 5",
+      "tags": [
+        "tribal pattern",
+        "greek key",
+        "country"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 87.0,
+        "height": 100.0
+      },
+      "geometry": {
+        "ink": 0.392,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 464,
+        "opacity": 0.23
+      },
+      "source": "https://pattern.monster/tribal-5",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "waves-10",
+      "title": "Waves - 10",
+      "tags": [
+        "waves",
+        "curves"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 260.0,
+        "height": 180.0
+      },
+      "geometry": {
+        "ink": 0.744,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.14
+      },
+      "source": "https://pattern.monster/waves-10",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "waves-11",
+      "title": "Waves - 11",
+      "tags": [
+        "waves",
+        "curves"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 26.55,
+        "height": 25.0
+      },
+      "geometry": {
+        "ink": 0.285,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 133,
+        "opacity": 0.25
+      },
+      "source": "https://pattern.monster/waves-11",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "waves-12",
+      "title": "Waves - 12",
+      "tags": [
+        "waves",
+        "curves"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 31.25,
+        "height": 20.0
+      },
+      "geometry": {
+        "ink": 0.509,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.2
+      },
+      "source": "https://pattern.monster/waves-12",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "waves-13",
+      "title": "Waves - 13",
+      "tags": [
+        "waves",
+        "curves"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 39.98,
+        "height": 48.0
+      },
+      "geometry": {
+        "ink": 0.415,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 213,
+        "opacity": 0.22
+      },
+      "source": "https://pattern.monster/waves-13",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "waves-14",
+      "title": "Waves - 14",
+      "tags": [
+        "waves",
+        "curves"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 31.25,
+        "height": 30.0
+      },
+      "geometry": {
+        "ink": 0.632,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 160,
+        "opacity": 0.17
+      },
+      "source": "https://pattern.monster/waves-14",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "waves-15",
+      "title": "Waves - 15",
+      "tags": [
+        "waves",
+        "curves"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 41.696,
+        "height": 30.0
+      },
+      "geometry": {
+        "ink": 0.406,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 160,
+        "opacity": 0.22
+      },
+      "source": "https://pattern.monster/waves-15",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "waves-16",
+      "title": "Waves - 16",
+      "tags": [
+        "waves",
+        "curves"
+      ],
+      "mode": "fill",
+      "colors": 4,
+      "tile": {
+        "width": 31.245,
+        "height": 31.0
+      },
+      "geometry": {
+        "ink": 0.379,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 165,
+        "opacity": 0.23
+      },
+      "source": "https://pattern.monster/waves-16",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "waves-17",
+      "title": "Waves - 17",
+      "tags": [
+        "waves",
+        "curves"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 45.88,
+        "height": 100.0
+      },
+      "geometry": {
+        "ink": 0.508,
+        "seam_ratio": 0.182,
+        "seam_step": 0.0039
+      },
+      "defaults": {
+        "scale": 245,
+        "opacity": 0.2
+      },
+      "source": "https://pattern.monster/waves-17",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "waves-18",
+      "title": "Waves - 18",
+      "tags": [
+        "waves",
+        "curves"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 91.767,
+        "height": 80.0
+      },
+      "geometry": {
+        "ink": 0.756,
+        "seam_ratio": 1.659,
+        "seam_step": 0.0234
+      },
+      "defaults": {
+        "scale": 427,
+        "opacity": 0.14
+      },
+      "source": "https://pattern.monster/waves-18",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "waves-19",
+      "title": "Waves - 19",
+      "tags": [
+        "waves",
+        "curves"
+      ],
+      "mode": "fill",
+      "colors": 5,
+      "tile": {
+        "width": 38.361,
+        "height": 37.749
+      },
+      "geometry": {
+        "ink": 0.409,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 201,
+        "opacity": 0.22
+      },
+      "source": "https://pattern.monster/waves-19",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "waves-20",
+      "title": "Waves - 20",
+      "tags": [
+        "waves",
+        "curves"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 56.915,
+        "height": 30.0
+      },
+      "geometry": {
+        "ink": 0.405,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 160,
+        "opacity": 0.22
+      },
+      "source": "https://pattern.monster/waves-20",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "waves-22",
+      "title": "Waves - 22",
+      "tags": [
+        "waves",
+        "curves"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 51.428,
+        "height": 20.0
+      },
+      "geometry": {
+        "ink": 0.368,
+        "seam_ratio": 0.29,
+        "seam_step": 0.0078
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.23
+      },
+      "source": "https://pattern.monster/waves-22",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "waves-4",
+      "title": "Waves - 4",
+      "tags": [
+        "waves",
+        "curves"
+      ],
+      "mode": "stroke",
+      "colors": 2,
+      "tile": {
+        "width": 70.0,
+        "height": 8.0
+      },
+      "geometry": {
+        "ink": 0.172,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.28
+      },
+      "source": "https://pattern.monster/waves-4",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "waves-5",
+      "title": "Waves - 5",
+      "tags": [
+        "waves",
+        "curves"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 15.825,
+        "height": 26.667
+      },
+      "geometry": {
+        "ink": 0.196,
+        "seam_ratio": 1.154,
+        "seam_step": 0.0078
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.27
+      },
+      "source": "https://pattern.monster/waves-5",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "waves-6",
+      "title": "Waves - 6",
+      "tags": [
+        "waves",
+        "curves"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 16.591,
+        "height": 26.667
+      },
+      "geometry": {
+        "ink": 0.225,
+        "seam_ratio": 1.118,
+        "seam_step": 0.0078
+      },
+      "defaults": {
+        "scale": 128,
+        "opacity": 0.27
+      },
+      "source": "https://pattern.monster/waves-6",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "waves-7",
+      "title": "Waves - 7",
+      "tags": [
+        "waves",
+        "curves"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 35.584,
+        "height": 30.585
+      },
+      "geometry": {
+        "ink": 0.303,
+        "seam_ratio": 0.34,
+        "seam_step": 0.0078
+      },
+      "defaults": {
+        "scale": 163,
+        "opacity": 0.25
+      },
+      "source": "https://pattern.monster/waves-7",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "waves-8",
+      "title": "Waves - 8",
+      "tags": [
+        "waves",
+        "curves"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 63.0,
+        "height": 63.6
+      },
+      "geometry": {
+        "ink": 0.474,
+        "seam_ratio": 1.185,
+        "seam_step": 0.043
+      },
+      "defaults": {
+        "scale": 336,
+        "opacity": 0.21
+      },
+      "source": "https://pattern.monster/waves-8",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "waves-9",
+      "title": "Waves - 9",
+      "tags": [
+        "waves",
+        "curves"
+      ],
+      "mode": "fill",
+      "colors": 3,
+      "tile": {
+        "width": 30.0,
+        "height": 52.0
+      },
+      "geometry": {
+        "ink": 0.677,
+        "seam_ratio": 0.0,
+        "seam_step": 0.0
+      },
+      "defaults": {
+        "scale": 160,
+        "opacity": 0.16
+      },
+      "source": "https://pattern.monster/waves-9",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    },
+    {
+      "id": "zebra",
+      "title": "Zebra",
+      "tags": [
+        "zebra",
+        "animals"
+      ],
+      "mode": "fill",
+      "colors": 2,
+      "tile": {
+        "width": 100.0,
+        "height": 100.0
+      },
+      "geometry": {
+        "ink": 0.623,
+        "seam_ratio": 1.251,
+        "seam_step": 0.0781
+      },
+      "defaults": {
+        "scale": 512,
+        "opacity": 0.17
+      },
+      "source": "https://pattern.monster/zebra",
+      "attribution": "pattern.monster",
+      "license": "MIT"
+    }
+  ],
+  "skipped": [
+    {
+      "id": "waves-1",
+      "reason": "vertical offset tile"
+    },
+    {
+      "id": "waves-2",
+      "reason": "vertical offset tile"
+    },
+    {
+      "id": "waves-3",
+      "reason": "vertical offset tile"
+    },
+    {
+      "id": "chevron-1",
+      "reason": "vertical offset tile"
+    },
+    {
+      "id": "chevron-2",
+      "reason": "vertical offset tile"
+    },
+    {
+      "id": "chevron-3",
+      "reason": "vertical offset tile"
+    },
+    {
+      "id": "straight-lines",
+      "reason": "vertical offset tile"
+    },
+    {
+      "id": "herringbone-3",
+      "reason": "seam"
+    },
+    {
+      "id": "herringbone-4",
+      "reason": "seam"
+    },
+    {
+      "id": "herringbone-5",
+      "reason": "seam"
+    },
+    {
+      "id": "herringbone-6",
+      "reason": "seam"
+    },
+    {
+      "id": "squares-and-squares-1",
+      "reason": "seam"
+    },
+    {
+      "id": "squares-and-squares-2",
+      "reason": "seam"
+    },
+    {
+      "id": "squares-and-diamonds",
+      "reason": "seam"
+    },
+    {
+      "id": "squares-and-circles-1",
+      "reason": "seam"
+    },
+    {
+      "id": "squares-and-circles-2",
+      "reason": "seam"
+    },
+    {
+      "id": "squares-and-plus-1",
+      "reason": "seam"
+    },
+    {
+      "id": "squares-and-plus-2",
+      "reason": "seam"
+    },
+    {
+      "id": "squares-and-stars-1",
+      "reason": "seam"
+    },
+    {
+      "id": "squares-and-stars-2",
+      "reason": "seam"
+    },
+    {
+      "id": "stars-and-lines-1",
+      "reason": "flat fill"
+    },
+    {
+      "id": "triangles-1",
+      "reason": "seam"
+    },
+    {
+      "id": "triangles-2",
+      "reason": "seam"
+    },
+    {
+      "id": "checkerboard",
+      "reason": "seam"
+    },
+    {
+      "id": "leaves-8",
+      "reason": "seam"
+    },
+    {
+      "id": "new-12",
+      "reason": "seam"
+    },
+    {
+      "id": "new-14",
+      "reason": "seam"
+    },
+    {
+      "id": "semicircles-1",
+      "reason": "seam"
+    },
+    {
+      "id": "christmas-bells-1",
+      "reason": "seam"
+    },
+    {
+      "id": "christmas-pattern-2",
+      "reason": "seam"
+    },
+    {
+      "id": "plaid-pattern-1",
+      "reason": "seam"
+    },
+    {
+      "id": "plaid-pattern-2",
+      "reason": "seam"
+    },
+    {
+      "id": "plaid-pattern-3",
+      "reason": "seam"
+    },
+    {
+      "id": "plaid-pattern-4",
+      "reason": "seam"
+    },
+    {
+      "id": "african-1",
+      "reason": "seam"
+    },
+    {
+      "id": "african-2",
+      "reason": "seam"
+    },
+    {
+      "id": "african-3",
+      "reason": "seam"
+    },
+    {
+      "id": "african-4",
+      "reason": "seam"
+    },
+    {
+      "id": "tribal-1",
+      "reason": "seam"
+    },
+    {
+      "id": "tribal-2",
+      "reason": "seam"
+    },
+    {
+      "id": "african-5",
+      "reason": "seam"
+    },
+    {
+      "id": "squares-and-triangles-1",
+      "reason": "seam"
+    },
+    {
+      "id": "tribal-3",
+      "reason": "seam"
+    },
+    {
+      "id": "triangles-13",
+      "reason": "seam"
+    },
+    {
+      "id": "cubes-4",
+      "reason": "seam"
+    },
+    {
+      "id": "geometric-6",
+      "reason": "seam"
+    },
+    {
+      "id": "japanese-pattern-7",
+      "reason": "flat fill"
+    },
+    {
+      "id": "interlocked-hexagons-3",
+      "reason": "flat fill"
+    },
+    {
+      "id": "double-bubble-3",
+      "reason": "seam"
+    },
+    {
+      "id": "chinese-11",
+      "reason": "vertical offset tile"
+    },
+    {
+      "id": "circles-19",
+      "reason": "seam"
+    },
+    {
+      "id": "egyptian-4",
+      "reason": "seam"
+    }
+  ]
+}

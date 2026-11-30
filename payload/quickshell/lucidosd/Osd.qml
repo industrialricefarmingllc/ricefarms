@@ -253,7 +253,10 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     // remapped with the rest of the shell when displays change
-    visible: Monitors.surfacesUp
+    // Mapped only while the card is up (or fading out). A plain
+    // `Monitors.surfacesUp` kept the surface - and four backing windows - alive
+    // and rendering for the whole session even though the OSD is closed.
+    visible: (osdWindow.cardVisible || card.opacity > 0.01) && Monitors.surfacesUp
     // shadow headroom. the card's QML shadow reaches roughly hyprShadowBlurMax
     // * hyprShadowBlur (~44px) plus its 10px downward offset, and the layer
     // surface crops whatever leaves it. pad the surface symmetrically and pull

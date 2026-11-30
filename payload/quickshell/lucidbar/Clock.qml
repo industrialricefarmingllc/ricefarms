@@ -78,7 +78,8 @@ BarPill {
     shown: Prefs.barHas("clock")
     compactWidth: compactRow.implicitWidth + Theme.dp(30)
     panelWidth: Math.min(Theme.dp(720), root.screenW - Theme.dp(34))
-    panelHeight: Math.min(root.screenH - Theme.dp(60), root.pad + tabsBar.height + Theme.dp(10) + Theme.dp(404) + root.pad)
+    readonly property int viewportHeight: root.tab === "today" ? Math.max(Theme.dp(404), todayPage.implicitHeight) : Theme.dp(404)
+    panelHeight: Math.min(root.screenH - Theme.dp(60), root.pad + tabsBar.height + Theme.dp(10) + root.viewportHeight + root.pad)
     expandedRadius: Theme.shapeXl
     compactCollapseScale: 0.9
     // a reminder going off rides the pill's alt surface
@@ -94,6 +95,8 @@ BarPill {
     Timer {
         interval: 1000
         repeat: true
+        // Always run: a stale reveal-active flag must never freeze the wall
+        // clock.  The one-per-second update is negligible.
         running: true
         triggeredOnStart: true
         onTriggered: root.now = Loc.now()
@@ -126,6 +129,11 @@ BarPill {
             anchors.centerIn: parent
             spacing: Theme.dp(8)
 
+            // the day's tracked interaction total, from tsm-time
+            TimeTodayChip {
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
             // lucidshot is recording; a click brings its toolbar back
             Rectangle {
                 id: recChip
@@ -151,17 +159,17 @@ BarPill {
                         color: Theme.error
 
                         SequentialAnimation on opacity {
-                            running: recChip.visible && Capture.state === "recording"
+                            running: recChip.visible && Capture.state === "recording" && Theme.animationsEnabled
                             loops: Animation.Infinite
 
                             NumberAnimation {
                                 to: 0.25
-                                duration: 700
+                                duration: Theme.ms(700)
                             }
 
                             NumberAnimation {
                                 to: 1
-                                duration: 700
+                                duration: Theme.ms(700)
                             }
 
                         }
@@ -466,50 +474,6 @@ BarPill {
 
             }
 
-            Icon {
-                id: bell
-
-                visible: Agenda.soon
-                anchors.verticalCenter: parent.verticalCenter
-                name: "notifications_active"
-                size: Theme.dp(15)
-                fill: 1
-                color: Theme.accent
-                transformOrigin: Item.Top
-
-                SequentialAnimation on rotation {
-                    loops: Animation.Infinite
-                    running: bell.visible
-
-                    NumberAnimation {
-                        from: 0
-                        to: -14
-                        duration: Theme.barMs(100)
-                        easing.type: Easing.OutQuad
-                    }
-
-                    NumberAnimation {
-                        from: -14
-                        to: 14
-                        duration: Theme.barMs(160)
-                        easing.type: Easing.InOutQuad
-                    }
-
-                    NumberAnimation {
-                        from: 14
-                        to: 0
-                        duration: Theme.barMs(140)
-                        easing.type: Easing.OutQuad
-                    }
-
-                    PauseAnimation {
-                        duration: Theme.barMs(2800)
-                    }
-
-                }
-
-            }
-
         }
     ]
 
@@ -533,9 +497,9 @@ BarPill {
                     RotationAnimation on rotation {
                         from: 0
                         to: 360
-                        duration: 8000
+                        duration: Theme.ms(8000)
                         loops: Animation.Infinite
-                        running: root.altOpen
+                        running: root.altOpen && Theme.animationsEnabled
                     }
 
                 }
@@ -550,7 +514,7 @@ BarPill {
 
                     SequentialAnimation on rotation {
                         loops: Animation.Infinite
-                        running: root.altOpen
+                        running: root.altOpen && Theme.animationsEnabled
 
                         NumberAnimation {
                             from: -16
@@ -658,7 +622,7 @@ BarPill {
                 anchors.right: parent.right
                 anchors.leftMargin: root.pad
                 anchors.rightMargin: root.pad
-                height: Theme.dp(404)
+                height: root.viewportHeight
                 clip: true
 
                 // pages side by side; a tab change pushes one out as the next comes in
@@ -682,6 +646,7 @@ BarPill {
                     }
 
                     ClockToday {
+                        id: todayPage
                         x: 0 * viewport.width
                         width: viewport.width
                         height: viewport.height

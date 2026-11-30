@@ -1,0 +1,25 @@
+{
+  "id": "circles-22",
+  "title": "Circles - 22",
+  "tags": [
+    "circles"
+  ],
+  "mode": "stroke",
+  "colors": 2,
+  "tile": {
+    "width": 64.0,
+    "height": 64.0
+  },
+  "geometry": {
+    "ink": 0.225,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 341,
+    "opacity": 0.27
+  },
+  "source": "https://pattern.monster/circles-22",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

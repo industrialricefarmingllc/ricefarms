@@ -1,0 +1,25 @@
+{
+  "id": "concentric-circles-6",
+  "title": "Concentric Circles - 6",
+  "tags": [
+    "concentric circles"
+  ],
+  "mode": "fill",
+  "colors": 5,
+  "tile": {
+    "width": 90.0,
+    "height": 90.0
+  },
+  "geometry": {
+    "ink": 0.785,
+    "seam_ratio": 0.0,
+    "seam_step": 0.0
+  },
+  "defaults": {
+    "scale": 480,
+    "opacity": 0.13
+  },
+  "source": "https://pattern.monster/concentric-circles-6",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

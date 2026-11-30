@@ -1,0 +1,25 @@
+{
+  "id": "new-16",
+  "title": "New Pattern - 16",
+  "tags": [
+    "new pattern"
+  ],
+  "mode": "stroke-join",
+  "colors": 2,
+  "tile": {
+    "width": 87.0,
+    "height": 50.232
+  },
+  "geometry": {
+    "ink": 0.118,
+    "seam_ratio": 0.099,
+    "seam_step": 0.0039
+  },
+  "defaults": {
+    "scale": 268,
+    "opacity": 0.29
+  },
+  "source": "https://pattern.monster/new-16",
+  "attribution": "pattern.monster",
+  "license": "MIT"
+}

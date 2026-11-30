@@ -101,18 +101,44 @@ Item {
                 const map = SpatialWidgets.hovered || ({});
                 return map[modelData] === true;
             }
-            // Fade the cutout away instead of cutting it: the widget is under
-            // this surface, so the transition reads as the card coming forward
-            // through the foreground object when the pointer reaches it.
-            //
-            // The quad is grown by the glass shadow margin, but only the card
-            // itself may fade. The pad stays covered by the subject; otherwise
-            // the revealed glass shadow (and the main mesh behind it) darkens a
-            // card+pad-sized area during and after the hover transition.
+            // Neighbouring quads overlap on purpose (their 56 px glass-shadow
+            // pad), and an opaque neighbour painted after this one could cover
+            // the part of a hovered card that sits under its pad. Hide those
+            // quads while a card is forward; the hovered quad itself fades as
+            // one piece in the shader.
+            readonly property bool underHoveredCard: {
+                const map = SpatialWidgets.hovered || ({});
+                if (!r)
+                    return false;
+                const x0 = r.x - root.pad, y0 = r.y - root.pad;
+                const x1 = r.x + r.w + root.pad, y1 = r.y + r.h + root.pad;
+                for (const uid in map) {
+                    if (map[uid] !== true || uid === modelData)
+                        continue;
+                    const hr = root.rectMap[uid];
+                    if (!hr)
+                        continue;
+                    if (hr.x < x1 && hr.x + hr.w > x0 && hr.y < y1 && hr.y + hr.h > y0)
+                        return true;
+                }
+                return false;
+            }
+            // Fade the whole quad away instead of cutting it: the widget is
+            // under this surface, so the transition reads as the card coming
+            // forward through the foreground object when the pointer reaches
+            // it. The glass-shadow pad travels with the card, and overlapping
+            // neighbour quads are hidden so no rectangle of subject is left
+            // sitting over the lifted card.
             property real hoverFade: isHovered ? 0 : 1
-            opacity: 1
+            opacity: underHoveredCard ? 0 : 1
             visible: r !== undefined
             Behavior on hoverFade {
+                NumberAnimation {
+                    duration: Theme.durShort
+                    easing.type: Easing.OutCubic
+                }
+            }
+            Behavior on opacity {
                 NumberAnimation {
                     duration: Theme.durShort
                     easing.type: Easing.OutCubic
