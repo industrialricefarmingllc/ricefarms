@@ -85,6 +85,25 @@ On the SOURCE machine (re-snapshot after rice changes):
 ./install.sh --export
 ```
 
+## Chezmoi (home configs)
+
+The repo is a chezmoi source: `.chezmoiroot` points at `chezmoi/`, so the home
+tree is managed with chezmoi instead of copied from `payload/` (the payload
+entries for moved dirs are compatibility symlinks).
+
+```bash
+chezmoi --source ~/src/ricefarms --destination "$HOME" apply
+# or, once initialised:
+chezmoi init --source ~/src/ricefarms && chezmoi apply
+```
+
+`install.sh` remains the bootstrap for packages, `/etc`, `/usr/local`, LFS
+tarballs and building the Hyprland plugins; it lays down the legacy payload
+copies and then runs `chezmoi apply`, which is authoritative for everything it
+manages. Machine-local state (`prefs.json`, `widgets.json`, wallpaper/usage
+state, theme outputs, social contacts, credentials) is listed in
+`chezmoi/.chezmoiignore` and never applied.
+
 ## Large binaries (payload-large/, Git LFS)
 
 Zed + buckle binaries are too big for plain git (GitHub hard-rejects files

@@ -1,1 +1,0 @@
-/home/nicerice/src/lucid-shell/lucidbar/TimeTodayChip.qml

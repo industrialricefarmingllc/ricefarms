@@ -151,7 +151,7 @@ RICE_PACKAGES=(
   foot dunst awww pipewire wireplumber carla
   iptsd
   noto-fonts ttf-jetbrains-mono
-  git base-devel rustup python-pipx python-evdev evtest inotify-tools
+  git base-devel rustup python-pipx python-evdev evtest inotify-tools chezmoi
   ffmpeg mpv socat jq wl-clipboard hyprshot
 )
 # skwd-* are AUR (wallpaper daemon + matugen template set); helium is the
@@ -340,7 +340,7 @@ phase_hypr_stack() {
   install_dir "$P/lucid-overlay" "$TARGET_HOME/src/lucid-overlay"
   install_dir "$P/lucid-wash" "$TARGET_HOME/src/lucid-wash"
   # Surface-pattern library + per-user configs.
-  install_dir "$P/lucid/pattern-library" "$TARGET_HOME/.local/share/lucid/patterns"
+  install_dir "$P/lucid-pattern-library" "$TARGET_HOME/.local/share/lucid/patterns"
   install_dir "$P/config-surface-dots" "$TARGET_HOME/.config/surface-dots"
   # Never overwrite the live lucid-social credentials; config.toml is separate.
   if [[ ! -e "$TARGET_HOME/.config/lucid-social/config.toml" ]]; then
@@ -465,7 +465,7 @@ verify_hypr_plugins() {
   [[ -f "$P/lucid-social/bin/lucid-social" ]] || { warn "lucid-social source missing"; ok=0; }
   [[ -f "$P/folio/package.json" || -f "$P/folio/README.md" ]] || { warn "folio source missing"; ok=0; }
   [[ -d "$P/tsm-time" ]] || { warn "tsm-time source missing"; ok=0; }
-  [[ -d "$P/lucid/pattern-library" ]] || { warn "pattern library missing"; ok=0; }
+  [[ -d "$P/lucid-pattern-library" ]] || { warn "pattern library missing"; ok=0; }
   [[ -f "$P/hypr-goo-workspaces/Makefile" ]] || { warn "hypr-goo-workspaces src missing"; ok=0; }
   [[ -f "$P/hypr-edge-swipe/Makefile" ]] || { warn "hypr-edge-swipe src missing"; ok=0; }
   [[ -f "$P/hypr-edge-swipe/src/main.cpp" ]] || { warn "hypr-edge-swipe main.cpp missing"; ok=0; }
@@ -831,6 +831,34 @@ prune_export_junk() {
     -prune -exec rm -rf {} + 2>/dev/null || true
 }
 
+# Keep the chezmoi source tree valid after an export: executable_ prefixes,
+# and never keep machine-local state/secrets in the source.
+normalize_chezmoi() {
+  local S="$REPO_DIR/chezmoi"
+  [[ -d "$S" ]] || return 0
+  local f dir base
+  while IFS= read -r -d '' f; do
+    dir=$(dirname "$f"); base=$(basename "$f")
+    [[ -e "$dir/${base#executable_}" ]] && rm -f "$f"
+  done < <(find "$S" -type f -name 'executable_*' -print0 2>/dev/null)
+  while IFS= read -r -d '' f; do
+    dir=$(dirname "$f"); base=$(basename "$f")
+    case "$base" in executable_*) : ;; *) mv "$f" "$dir/executable_$base" ;; esac
+  done < <(find "$S" -type f -perm -u+x -print0 2>/dev/null)
+  rm -f "$S/dot_config/quickshell/lucidprefs/prefs.json" \
+        "$S/dot_config/quickshell/lucidwidgets/widgets.json" \
+        "$S/dot_config/quickshell/luciddocks/wallpaper.json" \
+        "$S/dot_config/quickshell/luciddocks/usage.json" \
+        "$S/dot_config/quickshell/lucidbar/chrono.json" \
+        "$S/dot_config/quickshell/lucidbar/mpris_shazam.json" \
+        "$S/dot_config/quickshell/lucidwidgets/social-contacts.json" \
+        "$S/dot_config/quickshell/lucidwidgets/social-companion.json" \
+        "$S/dot_config/lucid/pattern.json" \
+        "$S/dot_config/lucid/patterns/wallpapers.json" \
+        "$S/dot_config/quick-translate/state.json" \
+        "$S/dot_config/opencode/service.json"
+}
+
 export_payload() {
   info "exporting live system -> $PAYLOAD_DIR (+ large tarballs -> $LARGE_DIR)"
   local S="$SOURCE_HOME" P="$PAYLOAD_DIR"
@@ -875,7 +903,7 @@ export_payload() {
   rm -f "$P/quickshell/lucidwidgets/social-contacts.json" \
         "$P/quickshell/lucidwidgets/social-companion.json"
   # surface-pattern library (generated/downloaded data, not model weights)
-  export_dir "$S/.local/share/lucid/patterns" "$P/lucid/pattern-library"
+  export_dir "$S/.local/share/lucid/patterns" "$P/lucid-pattern-library"
   export_dir "$S/.config/surface-dots" "$P/config-surface-dots"
   mkdir -p "$P/config-lucid-social"
   if [[ -f "$S/src/lucid-social/config/config.example.toml" ]]; then
@@ -1082,6 +1110,7 @@ export_payload() {
 # Wallpapers are intentionally NOT synced: keep your own set under
 # ~/Pictures/wallpapers/matugen and point current_wallpaper at it.
 EOF
+  normalize_chezmoi
   info "export complete. Review with: git -C $REPO_DIR status --short | head -50"
 }
 
@@ -1127,6 +1156,22 @@ verify_install() {
 }
 
 # ---------------------------------------------------------------------- main ---
+# Home configs are managed by chezmoi (source: <repo>/chezmoi, selected via
+# .chezmoiroot). install.sh still lays down the legacy copies first so a
+# missing/failed chezmoi still leaves a usable home; chezmoi apply is the final
+# authority for everything it manages.
+apply_home() {
+  if ! command -v chezmoi >/dev/null 2>&1; then
+    warn "chezmoi not installed — leaving the legacy payload copies in place"
+    return 1
+  fi
+  if [[ $DRY_RUN -eq 1 ]]; then
+    log "DRY-RUN: chezmoi --source $REPO_DIR --destination $TARGET_HOME apply"
+    return 0
+  fi
+  run_cmd chezmoi --source "$REPO_DIR" --destination "$TARGET_HOME" --no-tty apply
+}
+
 main() {
   parse_args "$@"
   if [[ $EXPORT_MODE -eq 1 ]]; then export_payload; return 0; fi
@@ -1141,6 +1186,7 @@ main() {
   # repoint any /home/nicerice symlink (systemd .wants, Gate/GlassLayout in
   # quickshell, local-bin) after every group has installed its tree
   fix_user_unit_symlinks
+  apply_home || true
   verify_install || warn "verify reported failures — check output above"
   log "done. Reboot or re-login recommended for kmscon/systemd changes. Hyprland: press F15 or Ctrl+Alt+T to toggle from tty1."
 }

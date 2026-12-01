@@ -77,6 +77,7 @@ cccl 3.5.0-1
 cdparanoia 10.2-10.1
 ceres-solver 2.2.0-5.1
 cfitsio 1:4.7.0-1.1
+chezmoi 2.74.2-1
 cifs-utils 7.9-1.1
 clang 23.1.4-2
 clang-libs 23.1.4-2

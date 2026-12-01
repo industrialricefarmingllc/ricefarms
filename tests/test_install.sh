@@ -193,13 +193,17 @@ for _m in lucid-glass.lua lucid-monitors.lua lucid-settings.lua lucid-specials.l
   assert_true "lucid hypr module: $_m" test -f "$REPO_DIR/payload/hypr/$_m"
 done
 assert_true "quickshell shell.qml exists" test -f "$REPO_DIR/payload/quickshell/shell.qml"
+assert_true ".chezmoiroot present" test -f "$REPO_DIR/.chezmoiroot"
+assert_file_has ".chezmoiroot points at chezmoi" "$REPO_DIR/.chezmoiroot" "chezmoi"
+assert_true "chezmoi quickshell source exists" test -f "$REPO_DIR/chezmoi/dot_config/quickshell/shell.qml"
+assert_file_has "prefs.json is ignored by chezmoi" "$REPO_DIR/chezmoi/.chezmoiignore" "lucidprefs/prefs.json"
 assert_true "quickshell translate pane exists" test -f "$REPO_DIR/payload/quickshell/luciddocks/TranslatePane.qml"
 # shell.qml's "./lucidbar" import shadows the root Theme, so the bar copy must
 # carry the same matugen surface-seed logic as Theme.qml or the notch flares
 # (drawn from shell.qml) keep the accent hue.
 assert_file_has "bar theme reads the surface seed" "$REPO_DIR/payload/quickshell/lucidbar/Theme.qml" "surface-seed.json"
 assert_file_has "bar theme tints from the seed" "$REPO_DIR/payload/quickshell/lucidbar/Theme.qml" "root.surfaceTintSource"
-assert_true "lucid apply-theme exists" test -f "$REPO_DIR/payload/lucid/apply-theme.sh"
+assert_true "lucid apply-theme exists" test -f "$REPO_DIR/chezmoi/dot_config/lucid/executable_apply-theme.sh"
 assert_true "pibble source retained (disabled)" test -f "$REPO_DIR/payload/pibble/pibble"
 assert_file_has "shader.lua manages Reading Mode" "$REPO_DIR/payload/hypr/shader.lua" "Reading Mode"
 assert_file_has "shader.lua binds K key" "$REPO_DIR/payload/hypr/shader.lua" "+ K"
@@ -379,7 +383,7 @@ if diff -q "$HOME/.zshrc" "$REPO_DIR/payload/zsh/dot.zshrc" >/dev/null 2>&1; the
 else FAIL=$((FAIL+1)); echo "NOT OK - payload zshrc identical to live .zshrc"; fi
 assert_true "oh-my-zsh pin recorded" test -f "$REPO_DIR/payload/oh-my-zsh/pin.txt"
 assert_file_has "oh-my-zsh pin is live HEAD" "$REPO_DIR/payload/oh-my-zsh/pin.txt" "146461f7c6d95f4ba1220559d66eb113418b40a8"
-assert_true "oh-my-zsh custom vendored" test -d "$REPO_DIR/payload/oh-my-zsh/custom"
+assert_true "oh-my-zsh custom vendored" test -d "$REPO_DIR/chezmoi/dot_oh-my-zsh/custom"
 
 echo "== 11c. opencode local config =="
 assert_true "install_opencode exists" declare -F install_opencode
@@ -409,7 +413,7 @@ assert_true "opencode openhooks plugin" test -f "$REPO_DIR/payload/config-openco
 assert_true "opencode-home commands" test -d "$REPO_DIR/payload/opencode-home/commands"
 assert_true "opencode-home perf command" test -f "$REPO_DIR/payload/opencode-home/commands/perf.md"
 assert_file_has "opencode key placeholder" "$REPO_DIR/payload/config-opencode/opencode.json" '${CONTEXT7_API_KEY}'
-assert_file_has "wallhaven key redacted" "$REPO_DIR/payload/quickshell/lucidprefs/prefs.json" '"wallhavenApiKey": ""'
+assert_true "prefs.json is machine-local (not managed)" test ! -e "$REPO_DIR/chezmoi/dot_config/quickshell/lucidprefs/prefs.json"
 # STANDING RULE guards: no live keys, no ssh secrets — in payload...
 # (self-safe: pattern requires an alnum after the prefix; this file only
 # holds the bare prefix inside brackets, and payload/ is scanned, not tests/)
@@ -444,11 +448,11 @@ assert_file_has "matugen has kitty template" "$REPO_DIR/payload/matugen/config.t
 assert_true "matugen templates non-empty" test -n "$(ls -A "$REPO_DIR/payload/matugen/templates")"
 assert_true "matugen kitty-font template exists" test -f "$REPO_DIR/payload/matugen/templates/kitty-font.conf"
 assert_true "lucid auto-brightness config exists" test -f "$REPO_DIR/payload/lucid/auto-brightness.json"
-assert_true "lucid kitty-tune helper exists" test -f "$REPO_DIR/payload/lucid/kitty-tune.py"
-assert_true "lucid surface-seed helper exists" test -f "$REPO_DIR/payload/lucid/surface-seed.py"
-assert_file_has "app surfaces need a PIL/numpy interpreter" "$REPO_DIR/payload/lucid/app-surface-sync.sh" "import PIL, numpy"
-assert_file_has "wallpaper script uses that interpreter" "$REPO_DIR/payload/hypr/scripts/wallpaper/set-wallpaper.sh" '"$PYTHON" "$LUCID_DIR/surface-seed.py"'
-assert_true "lucid theme-fanout helper exists" test -f "$REPO_DIR/payload/lucid/theme-fanout.sh"
+assert_true "lucid kitty-tune helper exists" test -f "$REPO_DIR/chezmoi/dot_config/lucid/executable_kitty-tune.py"
+assert_true "lucid surface-seed helper exists" test -f "$REPO_DIR/chezmoi/dot_config/lucid/executable_surface-seed.py"
+assert_file_has "app surfaces need a PIL/numpy interpreter" "$REPO_DIR/chezmoi/dot_config/lucid/executable_app-surface-sync.sh" "import PIL, numpy"
+assert_file_has "wallpaper script uses that interpreter" "$REPO_DIR/chezmoi/dot_config/hypr/scripts/wallpaper/executable_set-wallpaper.sh" '"$PYTHON" "$LUCID_DIR/surface-seed.py"'
+assert_true "lucid theme-fanout helper exists" test -f "$REPO_DIR/chezmoi/dot_config/lucid/executable_theme-fanout.sh"
 
 echo "== 13. phase F: tmux =="
 assert_true "phase_tmux exists" declare -F phase_tmux

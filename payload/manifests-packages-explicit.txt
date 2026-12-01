@@ -25,6 +25,7 @@ cachyos-v4-mirrorlist
 cage
 carla
 cava
+chezmoi
 clang
 cli11
 cliphist
